@@ -275,8 +275,8 @@ client.
   that name is offered instead of a duplicate)
 - A book of a series has "Add a book to this series" (search opened for
   the next number); "Where to get it" shows for a wishlist book only: its links grouped by what they lead to
-  (Paper, E-book, Audio, Free e-book download, Read online — no "buy", as in the v3
-  handoff), each with a badge per language of the link, and the same five kinds as a "Link type" filter —
+  (Paper, E-book, Audio, Read online — no "buy", as in the v3
+  handoff), each with a badge per language of the link, and the same four kinds as a "Link type" filter —
   [../designs/link-kinds.md](../designs/link-kinds.md). A link carries `languages`, an array;
   the book panel picks several; the details step still chooses one language and writes a
   one-element array, and changing the language of a link with several there replaces them with
@@ -385,6 +385,11 @@ both the filter every query uses and the sort `GET /` applies.
   JSON `400 { error: "Request body is not valid JSON" }`. Nothing within the documented limits
   gets near 512 KB, but the notes textarea has no `maxLength`, so the client translates the
   first; it never sends the second.
+- **The `free` link kind is retired without a fallback (2026-11-26).** "Free e-book download"
+  read as a fifth kind beside Paper, E-book, Audio and Online, and is now an e-book link. The
+  API refuses `free`, and a stored book still holding one fails Mongoose validation on its next
+  save, so the command under Recovery must run on a database before the code reaches it. No
+  read-time mapping is kept for books the command missed.
 - **No rate limiting, no idempotency key on `POST /`.** A double-submit creates two books. No
   concrete user action produces this today (one browser tab, no retry logic on the frontend
   yet), so it is not built — see `CLAUDE.md` principle 2.
@@ -416,6 +421,28 @@ db.books.updateMany(
   { review: { $nin: [null, ""] }, notes: { $in: [null, ""] } },
   [{ $set: { notes: "$review" } }, { $unset: "review" }],
 )
+```
+
+Links of the retired kind `free` become e-book links. Run it **before** deploying the code that
+drops `free`: the code already deployed accepts `ebook`, so there is no window in which a book
+cannot be saved. From `server/`, with `MONGODB_URI` pointing at the database:
+
+```bash
+node scripts/retire-free-links.js           # counts books and links of kind free
+node scripts/retire-free-links.js --apply   # changes them and counts again; "After" must be 0
+```
+
+The script prints the database name first; check it. Running it again changes nothing. The
+same change in mongosh, with the count before and after:
+
+```js
+db.books.countDocuments({ "links.kind": "free" })
+db.books.updateMany(
+  { "links.kind": "free" },
+  { $set: { "links.$[link].kind": "ebook" } },
+  { arrayFilters: [{ "link.kind": "free" }] },
+)
+db.books.countDocuments({ "links.kind": "free" })
 ```
 
 ## ADRs

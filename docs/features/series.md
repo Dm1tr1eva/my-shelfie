@@ -110,7 +110,7 @@ own. Design:
 [../designs/v3-data-model.md](../designs/v3-data-model.md).
 
 `Book` gains `ownership` (`owned | wanted`), `seriesId`, `seriesNumber`, `genres` (the same
-rule as on a series, in `validation/genre.js`), `tropes`, `links` (`{ kind, languages, url }` with `kind` one of `paper | ebook | audio | free | online`,
+rule as on a series, in `validation/genre.js`), `tropes`, `links` (`{ kind, languages, url }` with `kind` one of `paper | ebook | audio | online`,
 default `paper`; `languages` 1 to 4 distinct values of `ru | uk | en | other`; http(s) only — a
 body with the old single `language` answers `400`, and a link stored before reads as
 `languages: [language]`), `notes` and `annotation`; index `{ userId, seriesId, seriesNumber }`. The

@@ -19,6 +19,9 @@ a shop, and "Next to buy" cannot say which links lead to a purchase.
 
 A few links per wishlist book, at most ten (the existing limit).
 
+**Update 2026-11-26:** the `free` kind is retired; its links are e-book links (Recovery in
+[../features/books.md](../features/books.md)).
+
 ## Approach
 
 **Data.** A link gains `kind`: `paper`, `ebook`, `free` or `online`, with `paper` as the model
