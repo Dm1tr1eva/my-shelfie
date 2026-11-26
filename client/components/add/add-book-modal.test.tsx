@@ -122,6 +122,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   act(() => dismissFlashToast());
   vi.unstubAllGlobals();
   localStorage.clear();
@@ -230,7 +231,7 @@ describe("the Add a book window", () => {
     expect(await screen.findByText("Added 2 books to “Шестерка воронов”")).toBeInTheDocument();
   });
 
-  it("undoes the add: deletes the new books and the new series, and leaves its page", async () => {
+  it("undoes the add: deletes the new books and the new series, and goes back to the page it was opened from", async () => {
     show();
     await searchAndPick();
     fireEvent.click(await screen.findByRole("button", { name: "Add" }));
@@ -239,9 +240,69 @@ describe("the Add a book window", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
 
-    await waitFor(() => expect(router.replace).toHaveBeenLastCalledWith("/library"));
+    await waitFor(() => expect(router.back).toHaveBeenCalledOnce());
+    expect(router.replace).toHaveBeenCalledTimes(1);
     expect(sent("DELETE", "/api/books/new-book-1")).toHaveLength(1);
     expect(sent("DELETE", "/api/series/new-series")).toHaveLength(1);
+  });
+
+  it("returns to the library on Undo after a direct visit to /add", async () => {
+    show("library");
+    await searchAndPick();
+    fireEvent.click(await screen.findByRole("button", { name: "Add" }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/new-series"));
+    window.history.replaceState({}, "", "/series/new-series");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenLastCalledWith("/library"));
+    expect(router.back).not.toHaveBeenCalled();
+  });
+
+  it("leaves the reader where they are when Undo is pressed after they went on to another page", async () => {
+    show();
+    await searchAndPick();
+    fireEvent.click(await screen.findByRole("button", { name: "Add" }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/new-series"));
+    window.history.replaceState({}, "", "/wishlist");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+
+    await waitFor(() => expect(sent("DELETE", "/api/series/new-series")).toHaveLength(1));
+    expect(router.back).not.toHaveBeenCalled();
+    expect(router.replace).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [
+      "adding",
+      async () => {
+        await searchAndPick();
+        fireEvent.click(await screen.findByRole("button", { name: "Add" }));
+      },
+    ],
+    [
+      "moving a wishlist book to the library",
+      async () => {
+        fireEvent.change(await screen.findByRole("searchbox", { name: "Search Google Books" }), {
+          target: { value: "шестерка" },
+        });
+        fireEvent.click(await screen.findByRole("button", { name: "Have it now" }));
+      },
+    ],
+  ])("keeps the Undo toast after %s for ten seconds", async (_, run) => {
+    world.books = [
+      book({ id: "w", title: "Другая книга", ownership: "wanted", googleVolumeId: "vol-other" }),
+    ];
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    show();
+    await run();
+    await screen.findByRole("button", { name: "Undo" });
+
+    act(() => vi.advanceTimersByTime(8000));
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(2100));
+    expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
   });
 
   it("adds to the reader's own series instead of making a second one", async () => {

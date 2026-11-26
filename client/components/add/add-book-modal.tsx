@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Drawer } from "@/components/drawer";
 import { ArrowLeftIcon } from "@/components/icons";
+import { UNDO_TOAST_DURATION_MS } from "@/components/toast";
 import { useAddBooks, type Added, type AddPlan } from "@/lib/add-books";
 import { useBookActions, useBooks, type Book } from "@/lib/books";
 import { showFlashToast } from "@/lib/flash-toast";
@@ -62,18 +63,21 @@ function AddWindow({
     else router.replace("/library");
   }
 
-  async function undoAdded(added: Added) {
-    const createdSeries = added.createdSeriesId;
+  function returnFrom(destination: string) {
+    if (window.location.pathname !== destination) return;
+    if (closeBy === "back") router.back();
+    else if (destination !== "/library") router.replace("/library");
+  }
+
+  async function undoAdded(added: Added, destination: string) {
     try {
       await undo(added);
-      if (createdSeries && window.location.pathname === `/series/${createdSeries}`) {
-        router.replace("/library");
-      }
+      returnFrom(destination);
     } catch {
       showFlashToast({
         text: t("add.done.undoFailed"),
         tone: "error",
-        onRetry: () => void undoAdded(added),
+        onRetry: () => void undoAdded(added, destination),
       });
     }
   }
@@ -89,14 +93,18 @@ function AddWindow({
         : t(main.ownership === "wanted" ? "add.done.wishlist" : "add.done.library", {
             title: main.title,
           });
-      router.replace(
-        added.seriesId
-          ? `/series/${added.seriesId}`
-          : main.ownership === "wanted"
-            ? "/wishlist"
-            : "/library",
-      );
-      showFlashToast({ text, tone: "done", onUndo: () => void undoAdded(added) });
+      const destination = added.seriesId
+        ? `/series/${added.seriesId}`
+        : main.ownership === "wanted"
+          ? "/wishlist"
+          : "/library";
+      router.replace(destination);
+      showFlashToast({
+        text,
+        tone: "done",
+        durationMs: UNDO_TOAST_DURATION_MS,
+        onUndo: () => void undoAdded(added, destination),
+      });
     } catch (err) {
       setError(`${t("add.place.saveFailed")} ${translateError(err, t)}`);
       setSaving(false);
@@ -122,6 +130,7 @@ function AddWindow({
       showFlashToast({
         text: t("add.done.moved", { title: book.title }),
         tone: "done",
+        durationMs: UNDO_TOAST_DURATION_MS,
         onUndo: () => void moveBack(book),
       });
     } catch (err) {
