@@ -49,11 +49,11 @@ export function SlotList({ series, books }: { series: Series; books: Book[] }) {
           return (
             <li
               key={number}
-              className="flex items-center gap-3 border-b border-mist px-3 py-3 last:border-b-0 sm:px-4"
+              className="grid grid-cols-[2rem_2.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-b border-mist px-3 py-3 last:border-b-0 sm:grid-cols-[2rem_2.5rem_minmax(0,1fr)_auto] sm:px-4"
             >
-              <span className="num w-8 shrink-0 text-sm text-ink-soft">#{number}</span>
+              <span className="num text-sm text-ink-soft">#{number}</span>
               <BookCover title={t("add.slot.unknownTitle")} size="sm" />
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0">
                 <p className="font-semibold leading-snug">{t("add.slot.unknownTitle")}</p>
                 <p className="text-sm text-muted">
                   {series.title} · {when}
@@ -64,7 +64,7 @@ export function SlotList({ series, books }: { series: Series; books: Book[] }) {
                   type="button"
                   disabled={pending !== null}
                   onClick={() => void wait(number)}
-                  className="inline-flex min-h-10 shrink-0 items-center rounded-pill border border-slate bg-card px-4 text-sm font-semibold text-navy hover:bg-beige disabled:opacity-50"
+                  className="col-start-3 sm:col-start-4 sm:row-start-1 inline-flex min-h-10 items-center justify-self-start rounded-pill border border-slate bg-card px-4 text-sm font-semibold text-navy hover:bg-beige disabled:opacity-50"
                 >
                   {t("add.slot.wait")}
                 </button>

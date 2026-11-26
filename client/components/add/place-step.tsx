@@ -80,7 +80,7 @@ function ChoiceButton({
       type="button"
       aria-pressed={pressed}
       onClick={onClick}
-      className={`inline-flex min-h-11 items-center rounded-pill border px-4 font-semibold transition-colors ${
+      className={`inline-flex min-h-11 items-center rounded-pill border px-4 text-sm font-semibold transition-colors md:text-base ${
         pressed ? "border-navy bg-navy text-page" : "border-slate bg-card text-navy hover:bg-beige"
       }`}
     >
@@ -282,7 +282,7 @@ export function PlaceStep({
   const offerGuess = showWhere && found !== null && found.confidence === "low";
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex min-h-full flex-col gap-5">
       <PickRow pick={pick} onOwnership={onOwnership} />
 
       {lookup.state === "loading" && (
@@ -319,7 +319,7 @@ export function PlaceStep({
             </p>
             <Sources sources={found.sources} />
           </div>
-          <h3 className="text-[26px] font-semibold leading-tight md:text-[28px]">
+          <h3 className="font-serif text-[26px] font-semibold leading-tight md:text-[28px]">
             {found.series.name}
           </h3>
           <p className="text-sm text-ink-soft">
@@ -363,11 +363,11 @@ export function PlaceStep({
             {others.map((book) => (
               <li
                 key={book.number}
-                className="flex flex-wrap items-center gap-3 border-b border-mist px-3 py-3 last:border-b-0 sm:px-4"
+                className="grid grid-cols-[2rem_2.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-b border-mist px-3 py-3 last:border-b-0 sm:grid-cols-[2rem_2.5rem_minmax(0,1fr)_auto] sm:px-4"
               >
-                <span className="num w-8 shrink-0 text-sm text-ink-soft">#{book.number}</span>
+                <span className="num text-sm text-ink-soft">#{book.number}</span>
                 <BookCover title={book.title} size="sm" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0">
                   <p className="font-semibold leading-snug">{book.title}</p>
                   {!book.released && book.expectedYear !== undefined && (
                     <p className="text-sm text-muted">
@@ -375,24 +375,26 @@ export function PlaceStep({
                     </p>
                   )}
                 </div>
-                {ownNumbers.has(book.number) ? (
-                  <span className="text-sm text-muted">{t("add.place.onShelf")}</span>
-                ) : !book.released ? (
-                  <span className="text-sm text-muted">{t("add.place.notOut")}</span>
-                ) : (
-                  <HaveWant
-                    value={extras.get(book.number) ?? null}
-                    label={t("add.place.whose", { title: book.title })}
-                    onChange={(value) =>
-                      setExtras((current) => {
-                        const next = new Map(current);
-                        if (value) next.set(book.number, value);
-                        else next.delete(book.number);
-                        return next;
-                      })
-                    }
-                  />
-                )}
+                <div className="col-start-3 sm:col-start-4 sm:row-start-1">
+                  {ownNumbers.has(book.number) ? (
+                    <span className="text-sm text-muted">{t("add.place.onShelf")}</span>
+                  ) : !book.released ? (
+                    <span className="text-sm text-muted">{t("add.place.notOut")}</span>
+                  ) : (
+                    <HaveWant
+                      value={extras.get(book.number) ?? null}
+                      label={t("add.place.whose", { title: book.title })}
+                      onChange={(value) =>
+                        setExtras((current) => {
+                          const next = new Map(current);
+                          if (value) next.set(book.number, value);
+                          else next.delete(book.number);
+                          return next;
+                        })
+                      }
+                    />
+                  )}
+                </div>
               </li>
             ))}
           </ul>
