@@ -1,0 +1,523 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { BookCover } from "@/components/book-cover";
+import type { AddPlan } from "@/lib/add-books";
+import type { Book, NewBook, Ownership } from "@/lib/books";
+import { useT } from "@/lib/i18n";
+import { useDomain } from "@/lib/i18n/domain";
+import { translateError } from "@/lib/i18n/server-errors";
+import {
+  findOwnSeries,
+  lookUpSeries,
+  type LookupResult,
+  type LookupSource,
+} from "@/lib/series-lookup";
+import type { ExpectedBook, Series } from "@/lib/series";
+import { HaveWant, PickRow, authorOf, newBookFrom, type Pick } from "./pick";
+
+type Lookup =
+  | { state: "loading" }
+  | { state: "done"; result: LookupResult }
+  | { state: "failed"; reason: string | null };
+
+type Choice = "this" | "other" | "standalone";
+
+type Where =
+  | { kind: "guess" }
+  | { kind: "new"; title: string; number: string }
+  | { kind: "standalone" }
+  | { kind: "library"; seriesId: string; number: string };
+
+type FoundSeries = Extract<LookupResult, { result: "series" }>;
+
+function parseNumber(text: string) {
+  if (text.trim() === "") return undefined;
+  const value = Number(text.replace(",", "."));
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+function whereAfter(result: LookupResult, title: string): Where {
+  if (result.result === "series" && result.confidence === "low") {
+    return { kind: "new", title, number: result.number ? String(result.number) : "1" };
+  }
+  return { kind: "standalone" };
+}
+
+function Sources({ sources }: { sources: LookupSource[] }) {
+  const t = useT();
+  if (sources.length === 0) return null;
+
+  return (
+    <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
+      {t("add.place.according")}
+      {sources.slice(0, 2).map((source) => (
+        <a
+          key={source.url}
+          href={source.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="rounded-pill border border-mist bg-card px-2 py-0.5 font-semibold text-navy hover:bg-beige"
+        >
+          {source.domain}
+        </a>
+      ))}
+    </p>
+  );
+}
+
+function ChoiceButton({
+  pressed,
+  onClick,
+  children,
+}: {
+  pressed: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onClick}
+      className={`inline-flex min-h-11 items-center rounded-pill border px-4 font-semibold transition-colors ${
+        pressed ? "border-navy bg-navy text-page" : "border-slate bg-card text-navy hover:bg-beige"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function RadioCard({
+  checked,
+  onSelect,
+  label,
+  hint,
+  children,
+}: {
+  checked: boolean;
+  onSelect: () => void;
+  label: string;
+  hint: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div
+      className={`rounded-card p-4 ${checked ? "border-2 border-navy bg-card" : "border-2 border-transparent bg-note"}`}
+    >
+      <label className="flex cursor-pointer items-start gap-3">
+        <input
+          type="radio"
+          name="add-where"
+          checked={checked}
+          onChange={onSelect}
+          className="mt-1 h-5 w-5 shrink-0 accent-navy"
+        />
+        <span className="flex flex-col">
+          <span className="font-semibold">{label}</span>
+          <span className="text-sm text-ink-soft">{hint}</span>
+        </span>
+      </label>
+      {checked && children && <div className="mt-3 pl-8">{children}</div>}
+    </div>
+  );
+}
+
+function NumberField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const t = useT();
+  return (
+    <label className="flex w-28 shrink-0 flex-col gap-1">
+      <span className="text-xs text-ink-soft">{t("add.where.number")}</span>
+      <input
+        inputMode="decimal"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="field"
+      />
+    </label>
+  );
+}
+
+export function PlaceStep({
+  pick,
+  series,
+  books,
+  saving,
+  error,
+  onOwnership,
+  onBack,
+  onSave,
+}: {
+  pick: Pick;
+  series: Series[];
+  books: Book[];
+  saving: boolean;
+  error: string | null;
+  onOwnership: (ownership: Ownership) => void;
+  onBack: () => void;
+  onSave: (plan: AddPlan) => void;
+}) {
+  const t = useT();
+  const d = useDomain();
+  const canLookUp = pick.authors.length > 0;
+  const [lookup, setLookup] = useState<Lookup>(
+    canLookUp ? { state: "loading" } : { state: "done", result: { result: "unknown" } },
+  );
+  const [choice, setChoice] = useState<Choice>("this");
+  const [where, setWhere] = useState<Where>({ kind: "standalone" });
+  const [extras, setExtras] = useState<Map<number, Ownership>>(new Map());
+  const controller = useRef<AbortController | null>(null);
+  const translate = useRef(t);
+
+  useEffect(() => {
+    translate.current = t;
+  }, [t]);
+
+  useEffect(() => {
+    if (!canLookUp) return;
+    const request = new AbortController();
+    controller.current = request;
+
+    lookUpSeries(
+      { title: pick.title, authors: pick.authors, googleVolumeId: pick.googleVolumeId },
+      request.signal,
+    )
+      .then((result) => {
+        if (request.signal.aborted) return;
+        setLookup({ state: "done", result });
+        setWhere(whereAfter(result, pick.title));
+      })
+      .catch((err) => {
+        if (request.signal.aborted) return;
+        setLookup({ state: "failed", reason: translateError(err, translate.current) });
+      });
+
+    return () => request.abort();
+  }, [canLookUp, pick.title, pick.authors, pick.googleVolumeId]);
+
+  function cancelLookup() {
+    controller.current?.abort();
+    setLookup({ state: "failed", reason: null });
+  }
+
+  const result = lookup.state === "done" ? lookup.result : null;
+  const found: FoundSeries | null = result?.result === "series" ? result : null;
+  const confident = found !== null && found.confidence !== "low";
+  const own = found ? findOwnSeries(series, found.series, pick.authors) : undefined;
+  const ownNumbers = new Set(
+    books
+      .filter((book) => own && book.seriesId === own.id)
+      .map((book) => book.seriesNumber)
+      .filter((n): n is number => n !== undefined),
+  );
+  const unknownAuthor = t("add.search.unknownAuthor");
+  const author = authorOf(pick, unknownAuthor);
+  const showCard = confident && lookup.state === "done";
+  const showWhere = lookup.state !== "loading" && (!showCard || choice === "other");
+  const others = found ? found.series.books.filter((book) => book.number !== found.number) : [];
+
+  function seriesTargetFrom(lookupFound: FoundSeries): AddPlan["target"] {
+    const expected: ExpectedBook[] = lookupFound.series.books
+      .filter((book) => !book.released && !ownNumbers.has(book.number))
+      .map((book) => ({
+        number: book.number,
+        ...(book.expectedYear !== undefined && { expectedYear: book.expectedYear }),
+        source: "ai" as const,
+      }));
+    if (own) return { kind: "existing", series: own, addExpected: expected };
+    return {
+      kind: "new",
+      data: {
+        title: lookupFound.series.name,
+        author,
+        status: lookupFound.series.status,
+        ...(expected.length > 0 && { expected }),
+      },
+    };
+  }
+
+  function plan(): AddPlan | null {
+    const main = (number?: number): NewBook => newBookFrom(pick, unknownAuthor, number);
+
+    if (showCard && found && choice === "this") {
+      const extraBooks: NewBook[] = others
+        .filter((book) => book.released && !ownNumbers.has(book.number) && extras.has(book.number))
+        .map((book) => ({
+          title: book.title,
+          author,
+          ownership: extras.get(book.number)!,
+          seriesNumber: book.number,
+        }));
+      return { target: seriesTargetFrom(found), books: [main(found.number), ...extraBooks] };
+    }
+    if (showCard && choice === "standalone") return { target: { kind: "none" }, books: [main()] };
+
+    if (where.kind === "standalone") return { target: { kind: "none" }, books: [main()] };
+    if (where.kind === "guess" && found) {
+      return { target: seriesTargetFrom(found), books: [main(found.number)] };
+    }
+    if (where.kind === "new") {
+      const number = parseNumber(where.number);
+      if (where.title.trim() === "" || number === null) return null;
+      return {
+        target: { kind: "new", data: { title: where.title.trim(), author } },
+        books: [main(number)],
+      };
+    }
+    if (where.kind === "library") {
+      const target = series.find((item) => item.id === where.seriesId);
+      const number = parseNumber(where.number);
+      if (!target || number === null) return null;
+      return {
+        target: { kind: "existing", series: target, addExpected: [] },
+        books: [main(number)],
+      };
+    }
+    return null;
+  }
+
+  const ready = plan();
+  const count = ready?.books.length ?? 1;
+  const offerGuess = showWhere && found !== null && found.confidence === "low";
+
+  return (
+    <div className="flex flex-col gap-5">
+      <PickRow pick={pick} onOwnership={onOwnership} />
+
+      {lookup.state === "loading" && (
+        <div
+          role="status"
+          aria-busy="true"
+          className="flex items-center justify-between gap-3 rounded-card border border-mist p-4"
+        >
+          <span className="flex flex-col gap-2">
+            <span className="font-semibold">{t("add.place.looking")}</span>
+            <span aria-hidden="true" className="h-3 w-48 animate-pulse rounded-full bg-mist" />
+          </span>
+          <button type="button" onClick={cancelLookup} className="btn-outline">
+            {t("add.place.cancel")}
+          </button>
+        </div>
+      )}
+
+      {showCard && found && (
+        <section
+          aria-label={found.series.name}
+          className="flex flex-col gap-3 rounded-card border border-mist bg-input-strong p-4 md:p-5"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <p className="text-sm text-ink-soft">
+              {found.number !== undefined
+                ? t("add.place.numberInSeries", { number: found.number })
+                : t("add.place.inSeries")}
+            </p>
+            <Sources sources={found.sources} />
+          </div>
+          <h3 className="text-[26px] font-semibold leading-tight md:text-[28px]">
+            {found.series.name}
+          </h3>
+          <p className="text-sm text-ink-soft">
+            {[
+              author,
+              t("add.place.books", { count: found.series.books.length }),
+              d.seriesStatus(found.series.status).toLowerCase(),
+            ].join(" · ")}
+          </p>
+          {own && (
+            <p className="chip self-start border border-navy text-navy">
+              {t("add.place.alreadyYours")}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <ChoiceButton pressed={choice === "this"} onClick={() => setChoice("this")}>
+              {t("add.place.yes")}
+            </ChoiceButton>
+            <ChoiceButton
+              pressed={choice === "other"}
+              onClick={() => {
+                setChoice("other");
+                setWhere({ kind: "new", title: "", number: "" });
+              }}
+            >
+              {t("add.place.another")}
+            </ChoiceButton>
+            <ChoiceButton pressed={choice === "standalone"} onClick={() => setChoice("standalone")}>
+              {t("add.place.standalone")}
+            </ChoiceButton>
+          </div>
+        </section>
+      )}
+
+      {showCard && found && choice === "this" && others.length > 0 && (
+        <section aria-label={t("add.place.othersHeading")} className="flex flex-col gap-2">
+          <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">
+            {t("add.place.othersHeading")}
+          </h3>
+          <ul className="overflow-hidden rounded-card bg-note">
+            {others.map((book) => (
+              <li
+                key={book.number}
+                className="flex flex-wrap items-center gap-3 border-b border-mist px-3 py-3 last:border-b-0 sm:px-4"
+              >
+                <span className="num w-8 shrink-0 text-sm text-ink-soft">#{book.number}</span>
+                <BookCover title={book.title} size="sm" />
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold leading-snug">{book.title}</p>
+                  {!book.released && book.expectedYear !== undefined && (
+                    <p className="text-sm text-muted">
+                      {t("add.place.announced", { year: book.expectedYear })}
+                    </p>
+                  )}
+                </div>
+                {ownNumbers.has(book.number) ? (
+                  <span className="text-sm text-muted">{t("add.place.onShelf")}</span>
+                ) : !book.released ? (
+                  <span className="text-sm text-muted">{t("add.place.notOut")}</span>
+                ) : (
+                  <HaveWant
+                    value={extras.get(book.number) ?? null}
+                    label={t("add.place.whose", { title: book.title })}
+                    onChange={(value) =>
+                      setExtras((current) => {
+                        const next = new Map(current);
+                        if (value) next.set(book.number, value);
+                        else next.delete(book.number);
+                        return next;
+                      })
+                    }
+                  />
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {showWhere && (
+        <fieldset className="flex flex-col gap-3">
+          <legend className="sr-only">{t("add.where.heading")}</legend>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p aria-hidden="true" className="font-semibold">
+              {t("add.where.heading")}
+            </p>
+            {offerGuess && (
+              <span className="chip border border-burgundy text-xs font-semibold text-burgundy">
+                {t("add.where.notSure")}
+              </span>
+            )}
+          </div>
+          {lookup.state === "failed" && lookup.reason && (
+            <p role="alert" className="text-sm text-ink-soft">
+              {t("add.where.lookupFailed", { reason: lookup.reason })}
+            </p>
+          )}
+          {result?.result === "unknown" && canLookUp && (
+            <p className="text-sm text-ink-soft">{t("add.where.notFound")}</p>
+          )}
+          {result?.result === "standalone" && <Sources sources={result.sources} />}
+
+          {offerGuess && found && (
+            <RadioCard
+              checked={where.kind === "guess"}
+              onSelect={() => setWhere({ kind: "guess" })}
+              label={
+                found.number !== undefined
+                  ? t("add.where.guess", { title: found.series.name, number: found.number })
+                  : t("add.where.guessPlain", { title: found.series.name })
+              }
+              hint={t("add.where.guessHint")}
+            />
+          )}
+          <RadioCard
+            checked={where.kind === "new"}
+            onSelect={() => setWhere({ kind: "new", title: pick.title, number: "1" })}
+            label={t("add.where.newSeries")}
+            hint={t("add.where.newSeriesHint")}
+          >
+            {where.kind === "new" && (
+              <div className="flex gap-3">
+                <label className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="text-xs text-ink-soft">{t("add.where.seriesName")}</span>
+                  <input
+                    value={where.title}
+                    maxLength={200}
+                    onChange={(event) => setWhere({ ...where, title: event.target.value })}
+                    className="field"
+                  />
+                </label>
+                <NumberField
+                  value={where.number}
+                  onChange={(number) => setWhere({ ...where, number })}
+                />
+              </div>
+            )}
+          </RadioCard>
+          <RadioCard
+            checked={where.kind === "standalone"}
+            onSelect={() => setWhere({ kind: "standalone" })}
+            label={t("add.where.standalone")}
+            hint={t("add.where.standaloneHint")}
+          />
+          {series.length > 0 && (
+            <RadioCard
+              checked={where.kind === "library"}
+              onSelect={() =>
+                setWhere({ kind: "library", seriesId: own?.id ?? series[0].id, number: "" })
+              }
+              label={t("add.where.library")}
+              hint={t("add.where.libraryHint")}
+            >
+              {where.kind === "library" && (
+                <div className="flex gap-3">
+                  <label className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="text-xs text-ink-soft">{t("add.where.pickSeries")}</span>
+                    <select
+                      value={where.seriesId}
+                      onChange={(event) => setWhere({ ...where, seriesId: event.target.value })}
+                      className="field"
+                    >
+                      {series.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <NumberField
+                    value={where.number}
+                    onChange={(number) => setWhere({ ...where, number })}
+                  />
+                </div>
+              )}
+            </RadioCard>
+          )}
+        </fieldset>
+      )}
+
+      {error && (
+        <p role="alert" className="font-semibold text-burgundy">
+          {error}
+        </p>
+      )}
+
+      <div className="sticky bottom-0 -mx-5 -mb-4 mt-auto flex items-center justify-between gap-3 border-t border-mist bg-card px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:-mx-6 md:px-6">
+        <button type="button" onClick={onBack} className="btn-outline">
+          {t("add.where.cancel")}
+        </button>
+        <button
+          type="button"
+          disabled={!ready || saving || lookup.state === "loading"}
+          onClick={() => ready && onSave(ready)}
+          className="btn-primary"
+        >
+          {saving
+            ? t("add.place.adding")
+            : count > 1
+              ? t("add.place.addMany", { count })
+              : t("add.place.addOne")}
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,116 @@
+"use client";
+
+import { BookCover } from "@/components/book-cover";
+import type { BookSearchResult } from "@/lib/book-search";
+import type { NewBook, Ownership } from "@/lib/books";
+import { useT } from "@/lib/i18n";
+
+export type Pick = {
+  title: string;
+  authors: string[];
+  ownership: Ownership;
+  coverUrl?: string;
+  googleVolumeId?: string;
+  year?: number;
+};
+
+export function pickFromResult(result: BookSearchResult, ownership: Ownership): Pick {
+  return {
+    title: result.title,
+    authors: result.authors,
+    ownership,
+    coverUrl: result.coverUrl,
+    googleVolumeId: result.volumeId,
+    year: result.year,
+  };
+}
+
+export function authorOf(pick: Pick, unknownAuthor: string) {
+  return pick.authors.join(", ") || unknownAuthor;
+}
+
+export function newBookFrom(pick: Pick, unknownAuthor: string, seriesNumber?: number): NewBook {
+  return {
+    title: pick.title,
+    author: authorOf(pick, unknownAuthor),
+    ownership: pick.ownership,
+    ...(pick.coverUrl && { coverUrl: pick.coverUrl }),
+    ...(pick.googleVolumeId && { googleVolumeId: pick.googleVolumeId }),
+    ...(seriesNumber !== undefined && { seriesNumber }),
+  };
+}
+
+export function HaveWant({
+  value,
+  onChange,
+  disabled = false,
+  label,
+}: {
+  value: Ownership | null;
+  onChange: (value: Ownership | null) => void;
+  disabled?: boolean;
+  label: string;
+}) {
+  const t = useT();
+
+  function toggle(choice: Ownership) {
+    onChange(value === choice ? null : choice);
+  }
+
+  return (
+    <div role="group" aria-label={label} className="flex shrink-0 gap-2">
+      <button
+        type="button"
+        aria-pressed={value === "owned"}
+        disabled={disabled}
+        onClick={() => toggle("owned")}
+        className={`inline-flex min-h-10 items-center rounded-pill border px-4 text-sm font-semibold transition-colors disabled:opacity-50 ${
+          value === "owned"
+            ? "border-burgundy bg-burgundy text-card"
+            : "border-burgundy bg-card text-burgundy hover:bg-note"
+        }`}
+      >
+        {t("add.have")}
+      </button>
+      <button
+        type="button"
+        aria-pressed={value === "wanted"}
+        disabled={disabled}
+        onClick={() => toggle("wanted")}
+        className={`inline-flex min-h-10 items-center rounded-pill border px-4 text-sm font-semibold transition-colors disabled:opacity-50 ${
+          value === "wanted"
+            ? "border-mist bg-mist text-navy"
+            : "border-slate bg-card text-navy hover:bg-beige"
+        }`}
+      >
+        {t("add.want")}
+      </button>
+    </div>
+  );
+}
+
+export function PickRow({
+  pick,
+  onOwnership,
+}: {
+  pick: Pick;
+  onOwnership: (o: Ownership) => void;
+}) {
+  const t = useT();
+  const meta = [pick.authors.join(", "), pick.year].filter(Boolean).join(" · ");
+
+  return (
+    <div className="flex items-center gap-4">
+      <BookCover url={pick.coverUrl} title={pick.title} size="md" />
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold leading-snug">{pick.title}</p>
+        {meta && <p className="text-sm text-muted">{meta}</p>}
+      </div>
+      <HaveWant
+        value={pick.ownership}
+        onChange={(value) => onOwnership(value ?? pick.ownership)}
+        label={t("add.place.whose", { title: pick.title })}
+      />
+    </div>
+  );
+}

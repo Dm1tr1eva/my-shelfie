@@ -30,6 +30,22 @@ describe("translateServerError", () => {
     );
   });
 
+  it("translates the series lookup's limit, outage, missing key and failure", () => {
+    const ru = translator("ru");
+    const uk = translator("uk");
+
+    expect(translateServerError("Daily series lookup limit reached", ru)).toBe(
+      "Поиски серий на сегодня закончились. Добавьте книгу вручную или попробуйте завтра",
+    );
+    expect(translateServerError("Series lookup is unavailable right now", uk)).toBe(
+      "Пошук серій зараз не працює. Спробуйте трохи пізніше",
+    );
+    expect(translateServerError("Series lookup is not configured", ru)).toBe(
+      "Поиск серий на этом сервере не настроен",
+    );
+    expect(translateServerError("Failed to look up the series", uk)).toBe("Не вийшло знайти серію");
+  });
+
   it("translates every message the auth endpoints and the client can produce", () => {
     const t = translator("ru");
     const english = [

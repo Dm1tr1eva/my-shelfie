@@ -5,7 +5,6 @@ import { book, booksResponse, mockApi, renderApp, series } from "@/test/helpers"
 import { resetLocale, setLocale } from "@/lib/i18n";
 import { BookPanel } from "./book-panel";
 import { GenreMultiSelect } from "./genre-multi-select";
-import { ShopLinkEditor, type LinkRow } from "./shop-link-editor";
 import { StarRating } from "./form-controls";
 import { TagInput } from "./tag-input";
 
@@ -45,11 +44,6 @@ function TagHarness() {
       ]}
     />
   );
-}
-
-function LinksHarness() {
-  const [rows, setRows] = useState<LinkRow[]>([{ kind: "paper", languages: ["uk"], url: "nope" }]);
-  return <ShopLinkEditor rows={rows} onChange={setRows} />;
 }
 
 describe("book screens in other languages", () => {
@@ -151,18 +145,10 @@ describe("book screens in other languages", () => {
     expect(screen.getByRole("group", { name: "Жанри" })).toBeInTheDocument();
   });
 
-  it("names the rating stars and the link fields in Russian", () => {
+  it("names the rating stars in Russian", () => {
     act(() => setLocale("ru"));
-    render(
-      <>
-        <StarRating value={undefined} onChange={() => {}} />
-        <LinksHarness />
-      </>,
-    );
+    render(<StarRating value={undefined} onChange={() => {}} />);
 
     expect(screen.getByRole("button", { name: "Поставить оценку 3 из 5" })).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "Тип ссылки 1" })).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Адрес ссылки 1" })).toBeInTheDocument();
-    expect(screen.getByText("Ссылка должна начинаться с https://")).toBeInTheDocument();
   });
 });

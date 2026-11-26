@@ -33,6 +33,10 @@ const SERVER_MESSAGES: Record<string, MessageKey> = {
   "Failed to fetch stats": "errors.server.failedFetchStats",
   "Failed to save progress": "errors.server.failedSaveProgress",
   "Failed to save the goal": "errors.server.failedSaveGoal",
+  "Daily series lookup limit reached": "errors.server.lookupLimit",
+  "Series lookup is unavailable right now": "errors.server.lookupUnavailable",
+  "Series lookup is not configured": "errors.server.lookupNotConfigured",
+  "Failed to look up the series": "errors.server.failedLookup",
   "unknown series": "errors.server.unknownSeries",
   "needs a seriesId": "errors.server.needsSeriesId",
 };

@@ -60,6 +60,7 @@ export type NewSeries = {
   genres?: Genre[];
   tropes?: string[];
   annotation?: string;
+  expected?: ExpectedBook[];
 };
 
 export type SeriesChanges = Partial<{

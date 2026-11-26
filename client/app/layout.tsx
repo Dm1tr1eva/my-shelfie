@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
 import { AppFrame } from "@/components/app-frame";
+import { FlashToast } from "@/components/flash-toast";
 import { LocaleEffects } from "@/components/locale-effects";
 import { AuthProvider } from "@/lib/auth-context";
 import { APP_NAME } from "@/lib/brand";
@@ -42,6 +43,7 @@ export default function RootLayout({
         <AuthProvider>
           <AppFrame>{children}</AppFrame>
           {panel}
+          <FlashToast />
         </AuthProvider>
       </body>
     </html>

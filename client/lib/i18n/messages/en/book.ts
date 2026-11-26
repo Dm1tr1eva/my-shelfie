@@ -32,14 +32,6 @@ export const book = {
     limit: "Up to {max} genres.",
     hint: "Pick from the list or add your own.",
   },
-  shopLinks: {
-    legend: "Links",
-    kind: "Kind of link {number}",
-    language: "Language of link {number}",
-    url: "URL of link {number}",
-    remove: "Remove link {number}",
-    add: "Add another link",
-  },
   panel: {
     seriesNumber: "{series} #{number}",
     standalone: "Standalone book",

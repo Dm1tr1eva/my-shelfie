@@ -34,6 +34,11 @@ export const errors: Localized<typeof en> = {
     failedFetchStats: "Не получилось загрузить статистику",
     failedSaveProgress: "Не получилось сохранить прогресс",
     failedSaveGoal: "Не получилось сохранить цель",
+    lookupLimit:
+      "Поиски серий на сегодня закончились. Добавьте книгу вручную или попробуйте завтра",
+    lookupUnavailable: "Поиск серий сейчас не работает. Попробуйте чуть позже",
+    lookupNotConfigured: "Поиск серий на этом сервере не настроен",
+    failedLookup: "Не получилось найти серию",
     unknownSeries: "такой серии нет",
     needsSeriesId: "сначала нужно выбрать серию",
   },

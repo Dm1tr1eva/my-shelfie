@@ -523,6 +523,20 @@ describe("BookPanel", () => {
       await waitFor(() => expect(patches(calls).at(-1)).toEqual({ links: [] }));
     });
 
+    it("offers paper, e-book, audio and online links, and no free download", async () => {
+      await open(book({ id: "b1", title: "Ash" }));
+
+      fireEvent.click(screen.getByRole("button", { name: "link" }));
+      fireEvent.click(screen.getByRole("combobox", { name: "Type" }));
+
+      expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+        "Paper",
+        "E-book",
+        "Audio",
+        "Online",
+      ]);
+    });
+
     it("asks for a language before adding a link", async () => {
       const calls = await open(book({ id: "b1", title: "Ash" }));
 

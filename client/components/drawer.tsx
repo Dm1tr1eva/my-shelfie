@@ -29,6 +29,7 @@ export function Drawer({
   className = "md:w-[420px]",
   tall = false,
   lightScrim = false,
+  centered = false,
 }: {
   label: string;
   header: React.ReactNode;
@@ -39,6 +40,7 @@ export function Drawer({
   className?: string;
   tall?: boolean;
   lightScrim?: boolean;
+  centered?: boolean;
 }) {
   const t = useT();
   const panel = useRef<HTMLDivElement>(null);
@@ -61,7 +63,7 @@ export function Drawer({
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    panel.current?.focus();
+    (panel.current?.querySelector<HTMLElement>("[data-autofocus]") ?? panel.current)?.focus();
 
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape" && !event.defaultPrevented) void requestLater.current();
@@ -105,7 +107,13 @@ export function Drawer({
   if (!onClient) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end md:items-stretch md:justify-end">
+    <div
+      className={`fixed inset-0 z-50 flex ${
+        centered
+          ? "items-stretch md:items-start md:justify-center md:px-6 md:pt-[min(84px,8dvh)]"
+          : "items-end md:items-stretch md:justify-end"
+      }`}
+    >
       <div
         aria-hidden="true"
         onClick={() => void requestLeave()}
@@ -119,9 +127,18 @@ export function Drawer({
         tabIndex={-1}
         onKeyDown={trapTab}
         onAnimationEnd={onAnimationEnd}
-        className={`relative flex w-full flex-col rounded-t-modal bg-card shadow-modal outline-none md:h-full md:max-h-none md:rounded-none ${tall ? "h-[calc(100dvh-2rem)]" : "max-h-[92dvh]"} ${leaving ? "animate-sheet-out md:animate-panel-out" : "animate-sheet-in md:animate-panel-in"} ${className}`}
+        className={`relative flex w-full flex-col bg-card shadow-modal outline-none ${
+          centered
+            ? `h-dvh md:h-auto md:max-h-[calc(100dvh-7rem)] md:rounded-modal ${leaving ? "animate-sheet-out md:animate-pop-out" : "animate-sheet-in md:animate-pop-in"}`
+            : `rounded-t-modal md:h-full md:max-h-none md:rounded-none ${tall ? "h-[calc(100dvh-2rem)]" : "max-h-[92dvh]"} ${leaving ? "animate-sheet-out md:animate-panel-out" : "animate-sheet-in md:animate-panel-in"}`
+        } ${className}`}
       >
-        <span aria-hidden="true" className="mx-auto mt-2 h-1 w-10 rounded-full bg-mist md:hidden" />
+        {!centered && (
+          <span
+            aria-hidden="true"
+            className="mx-auto mt-2 h-1 w-10 rounded-full bg-mist md:hidden"
+          />
+        )}
         <div className="flex items-center justify-between gap-3 px-5 pt-3 md:px-6 md:pt-6">
           <div className="min-w-0">{header}</div>
           <button

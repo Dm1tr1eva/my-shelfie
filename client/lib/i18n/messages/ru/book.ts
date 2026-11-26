@@ -48,14 +48,6 @@ export const book: Localized<typeof en> = {
     limit: "Не больше {max} жанров.",
     hint: "Можно выбрать из списка или добавить свой.",
   },
-  shopLinks: {
-    legend: "Ссылки",
-    kind: "Тип ссылки {number}",
-    language: "Язык ссылки {number}",
-    url: "Адрес ссылки {number}",
-    remove: "Удалить ссылку {number}",
-    add: "Добавить ещё ссылку",
-  },
   panel: {
     seriesNumber: "{series} #{number}",
     standalone: "Отдельная книга",
