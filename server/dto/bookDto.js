@@ -70,4 +70,4 @@ function toBookDto(book, series) {
   return dto;
 }
 
-module.exports = { toBookDto };
+module.exports = { toBookDto, languagesOf };
