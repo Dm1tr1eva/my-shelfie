@@ -5,7 +5,7 @@ export const library: Localized<typeof en> = {
   title: "Бібліотека",
   searchAll: "Назва, автор або серія",
   shelf: {
-    notPartOfSeries: "Не входять до серії",
+    notPartOfSeries: "Поза серіями",
     notInCatalogue: "Немає в каталозі",
     add: "+ додати",
     gapLabel: "Додати {range} до «{series}», немає в каталозі",
@@ -35,21 +35,21 @@ export const library: Localized<typeof en> = {
     chip: { age: "Вік: {value}", language: "Мова посилання: {value}" },
   },
   loadError: {
-    title: "Не вдалося завантажити книги",
-    text: "Перевір з’єднання та спробуй ще раз.",
+    title: "Не вийшло завантажити книжки",
+    text: "Перевірте з’єднання й спробуйте ще раз.",
   },
   noMatch: {
-    title: "Нічого не знайдено",
-    query: "У цьому списку немає нічого за запитом «{query}».",
-    queryAndFilters: "У цьому списку немає нічого за запитом «{query}» з вибраними фільтрами.",
-    filters: "У цьому списку немає книг, що підходять під фільтри.",
+    title: "Нічого не знайшлося",
+    query: "За запитом «{query}» тут нічого немає.",
+    queryAndFilters: "За запитом «{query}» із цими фільтрами тут нічого немає.",
+    filters: "Тут нічого не відповідає цим фільтрам.",
   },
   emptyLibrary: {
-    title: "Твоя бібліотека порожня",
-    text: "Додай книги, які у тебе є або які хочеться прочитати, і вони зберуться тут, полиця за полицею.",
+    title: "У бібліотеці поки порожньо",
+    text: "Додайте книжки, які вже маєте, і ті, які хочеться мати, — вони стануть тут на полиці.",
   },
   standalone: {
-    title: "Окремі книги",
+    title: "Окремі книжки",
   },
   rating: "Оцінка: {rating} з 5",
   progress: {
@@ -58,13 +58,13 @@ export const library: Localized<typeof en> = {
   filters: {
     title: "Фільтри",
     withCount: "Фільтри · {count}",
-    nothingFound: "Нічого не знайдено.",
+    nothingFound: "Нічого не знайшлося.",
     more: "ще {count}",
     show: {
-      one: "Показати {count} книгу",
-      few: "Показати {count} книги",
-      many: "Показати {count} книг",
-      other: "Показати {count} книги",
+      one: "Показати {count} книжку",
+      few: "Показати {count} книжки",
+      many: "Показати {count} книжок",
+      other: "Показати {count} книжки",
     },
     remove: "Прибрати фільтр «{label}»",
     searchForOne: {

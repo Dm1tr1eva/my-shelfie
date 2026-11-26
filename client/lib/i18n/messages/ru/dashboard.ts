@@ -4,9 +4,9 @@ import type { dashboard as en } from "../en/dashboard";
 export const dashboard: Localized<typeof en> = {
   title: "Главная",
   greeting: "С возвращением",
-  lead: "Как поживает твоя полка.",
-  loading: "Загружаем твою полку…",
-  loadFailed: "Главная не загрузилась",
+  lead: "Что нового на полке.",
+  loading: "Загружаем полку…",
+  loadFailed: "Не получилось загрузить главную",
   tiles: {
     read: "Прочитано в {year}",
     pages: "Страниц за год",
@@ -22,11 +22,11 @@ export const dashboard: Localized<typeof en> = {
     markProgress: "Отметить прогресс",
     finished: "Дочитано",
     listened: "Прослушано",
-    empty: "Сейчас ты ничего не читаешь.",
+    empty: "Сейчас в чтении ничего нет.",
     openLibrary: "Открыть библиотеку",
   },
   where: {
-    title: "Где ты сейчас?",
+    title: "На чём вы остановились?",
     unit: "Считать в",
     pages: "Страницы",
     percent: "Проценты",

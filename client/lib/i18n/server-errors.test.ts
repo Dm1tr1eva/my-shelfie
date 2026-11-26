@@ -7,26 +7,26 @@ describe("translateServerError", () => {
     const t = translator("uk");
 
     expect(translateServerError("Invalid email or password", t)).toBe(
-      "Неправильний email або пароль",
+      "Email або пароль не підходять",
     );
-    expect(translateServerError("User already exists", t)).toBe("Користувач уже існує");
+    expect(translateServerError("User already exists", t)).toBe("На цей email уже є акаунт");
   });
 
   it("translates a known server message into Russian", () => {
     expect(translateServerError("Not authenticated", translator("ru"))).toBe(
-      "Вход в аккаунт не выполнен",
+      "Сначала нужно войти в аккаунт",
     );
   });
 
   it("translates the failures of Home's stats, progress and goal requests", () => {
     expect(translateServerError("Failed to fetch stats", translator("ru"))).toBe(
-      "Не удалось загрузить статистику",
+      "Не получилось загрузить статистику",
     );
     expect(translateServerError("Failed to save progress", translator("uk"))).toBe(
-      "Не вдалося зберегти прогрес",
+      "Не вийшло зберегти прогрес",
     );
     expect(translateServerError("Failed to save the goal", translator("ru"))).toBe(
-      "Не удалось сохранить цель",
+      "Не получилось сохранить цель",
     );
   });
 
@@ -53,7 +53,7 @@ describe("translateServerError", () => {
 
   it("translates the answer to a body over the server's size limit", () => {
     expect(translateServerError("Request body is too large", translator("ru"))).toBe(
-      "Слишком много текста, чтобы сохранить",
+      "Слишком много текста, чтобы сохранить за раз",
     );
   });
 
@@ -69,7 +69,9 @@ describe("translateServerError", () => {
     );
   });
 
-  it("returns the English message in English", () => {
-    expect(translateServerError("Invalid token", translator("en"))).toBe("Invalid token");
+  it("words a server message for people in English too", () => {
+    expect(translateServerError("Invalid token", translator("en"))).toBe(
+      "Your session has ended. Sign in again",
+    );
   });
 });

@@ -20,6 +20,13 @@ function placeholders(message: Message) {
 
 const english = leaves(messages.en);
 
+const NOT_YET_REWRITTEN = ["add."];
+
+const INFORMAL = {
+  ru: "ты|тебя|тебе|тобой|твой|твоя|твоё|твои|твоих|твоим|твоими|твою|твоей|твоего|твоему|добавь|попробуй|проверь|введи|войди|выбери|нажми|отметь|напиши|открой|сохрани|заведи|создай|повтори|укажи|найди",
+  uk: "ти|тебе|тобою|тобі|твій|твоя|твоє|твої|твого|твоїх|твоїм|твою|твоєї|твоєму|додай|спробуй|перевір|введи|увійди|обери|вибери|натисни|познач|напиши|відкрий|збережи|заведи|створи|повтори|вкажи|знайди",
+};
+
 describe.each(["ru", "uk"] as const)("the %s messages", (locale) => {
   const translated = new Map(leaves(messages[locale]));
 
@@ -42,6 +49,17 @@ describe.each(["ru", "uk"] as const)("the %s messages", (locale) => {
       expect(other && placeholders(other).filter((name) => wanted.includes(name)), key).toEqual(
         wanted,
       );
+    }
+  });
+
+  it("address the reader politely, never with the informal you", () => {
+    const informal = new RegExp(`(?<!\\p{L})(${INFORMAL[locale]})(?!\\p{L})`, "iu");
+
+    for (const [key, message] of translated) {
+      if (NOT_YET_REWRITTEN.some((prefix) => key.startsWith(prefix))) continue;
+      for (const text of texts(message)) {
+        expect(text.match(informal)?.[0], `${key}: ${text}`).toBeUndefined();
+      }
     }
   });
 

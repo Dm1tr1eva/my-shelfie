@@ -23,11 +23,11 @@ describe("home and sign-in screens in other languages", () => {
     renderApp(<Home />);
 
     expect(
-      screen.getByRole("heading", { level: 1, name: /Твої книги, розставлені за серіями\./ }),
+      screen.getByRole("heading", { level: 1, name: /Ваші книжки, розставлені за серіями\./ }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 3, name: "Знаходь пропуски" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: "Пропуски на виду" })).toBeInTheDocument();
     expect(screen.getByText("Є 2 з 4")).toBeInTheDocument();
-    expect(await screen.findByRole("link", { name: /Заведи свою полицю/ })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: /Завести полицю/ })).toHaveAttribute(
       "href",
       "/register",
     );
@@ -38,7 +38,7 @@ describe("home and sign-in screens in other languages", () => {
     mockApi(() => undefined, true);
     renderApp(<Home />);
 
-    expect(await screen.findByRole("link", { name: /Открыть мою библиотеку/ })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: /Открыть библиотеку/ })).toHaveAttribute(
       "href",
       "/library",
     );
@@ -53,7 +53,7 @@ describe("home and sign-in screens in other languages", () => {
     expect(screen.getByRole("heading", { name: "С возвращением" })).toBeInTheDocument();
     expect(screen.getByLabelText("Пароль")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Войти" }));
-    expect(await screen.findByText("Введи email и пароль.")).toBeInTheDocument();
+    expect(await screen.findByText("Нужны email и пароль.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Показать пароль" })).toBeInTheDocument();
   });
 
@@ -67,23 +67,23 @@ describe("home and sign-in screens in other languages", () => {
     }, false);
     renderApp(<RegisterForm />);
 
-    expect(await screen.findByText("Не менше 8 символів.")).toBeInTheDocument();
+    expect(await screen.findByText("Щонайменше 8 символів.")).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Пароль"), { target: { value: "short" } });
     fireEvent.click(screen.getByRole("button", { name: "Створити акаунт" }));
-    expect(
-      await screen.findByText("Занадто короткий: 5 з 8 потрібних символів."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Потрібно щонайменше 8 символів, зараз 5.")).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Ім’я"), { target: { value: "Аліса" } });
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "alice@example.com" } });
     fireEvent.change(screen.getByLabelText("Пароль"), { target: { value: "secret123" } });
-    fireEvent.change(screen.getByLabelText("Повтори пароль"), {
+    fireEvent.change(screen.getByLabelText("Пароль ще раз"), {
       target: { value: "secret123" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Створити акаунт" }));
 
-    expect(await screen.findByText("має бути дійсним email")).toBeInTheDocument();
+    expect(
+      await screen.findByText("потрібна адреса на кшталт name@example.com"),
+    ).toBeInTheDocument();
     expect(calls.some((call) => call.path === "/api/auth/register")).toBe(true);
   });
 });

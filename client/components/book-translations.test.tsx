@@ -60,13 +60,13 @@ describe("book screens in other languages", () => {
     act(() => resetLocale());
   });
 
-  it("shows the book panel in Ukrainian with audiobook words and «ти» texts", async () => {
+  it("shows the book panel in Ukrainian with audiobook words and «ви» texts", async () => {
     act(() => setLocale("uk"));
     serve();
     renderApp(<BookPanel id="w1" closeBy="back" />);
 
     expect(await screen.findByRole("heading", { name: "Ash One" })).toBeInTheDocument();
-    expect(screen.getByText("Окрема книга")).toBeInTheDocument();
+    expect(screen.getByText("Окрема книжка")).toBeInTheDocument();
     expect(screen.getByRole("radiogroup", { name: "У мене" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Є" })).toBeChecked();
     expect(screen.getByRole("combobox", { name: "Формат" })).toHaveTextContent("Аудіокнига");
@@ -79,9 +79,11 @@ describe("book screens in other languages", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Захоплює" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Можливо" })).toBeInTheDocument();
-    expect(screen.getByPlaceholderText("Думки про книгу, звідки вона, у кого зараз")).toBeVisible();
+    expect(
+      screen.getByPlaceholderText("Думки про книжку, звідки вона, у кого зараз"),
+    ).toBeVisible();
 
-    fireEvent.click(screen.getByRole("button", { name: "Видалити книгу" }));
+    fireEvent.click(screen.getByRole("button", { name: "Видалити книжку" }));
     expect(screen.getByRole("alertdialog", { name: "Видалити «Ash One»?" })).toBeInTheDocument();
   });
 
@@ -142,7 +144,7 @@ describe("book screens in other languages", () => {
     }
 
     renderApp(<Harness />);
-    fireEvent.click(screen.getByRole("button", { name: /Обери жанри/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Вибрати жанри/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Фентезі" }));
 
     expect(chosen.at(-1)).toEqual(["Fantasy"]);

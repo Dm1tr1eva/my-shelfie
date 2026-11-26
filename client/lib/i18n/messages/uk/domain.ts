@@ -9,8 +9,8 @@ export const domain: Localized<typeof en> = {
     paper: "Паперова",
     ebook: "Електронна",
     audio: "Аудіокнига",
-    paperBook: "Паперова книга",
-    ebookBook: "Електронна книга",
+    paperBook: "Паперова книжка",
+    ebookBook: "Електронна книжка",
     audioBook: "Аудіокнига",
   },
   seriesStatus: {
@@ -32,8 +32,8 @@ export const domain: Localized<typeof en> = {
     online: "Читати онлайн",
   },
   linkKindShort: {
-    paper: "Папір",
-    ebook: "Ел. книга",
+    paper: "Паперова",
+    ebook: "Електронна",
     audio: "Аудіо",
     online: "Онлайн",
   },

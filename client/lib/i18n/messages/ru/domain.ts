@@ -32,8 +32,8 @@ export const domain: Localized<typeof en> = {
     online: "Читать онлайн",
   },
   linkKindShort: {
-    paper: "Бумага",
-    ebook: "Эл. книга",
+    paper: "Бумажная",
+    ebook: "Электронная",
     audio: "Аудио",
     online: "Онлайн",
   },

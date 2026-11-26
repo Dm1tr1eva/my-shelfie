@@ -52,7 +52,7 @@ describe("the series page in other languages", () => {
     expect(within(title).getByText("Вік 16+")).toBeInTheDocument();
     expect(screen.getByText("Можна читати")).toBeInTheDocument();
     expect(screen.getByText("з 5 є")).toBeInTheDocument();
-    const books = screen.getByRole("region", { name: "Книги" });
+    const books = screen.getByRole("region", { name: "Книжки" });
     expect(within(books).getByText("У вішлісті")).toBeInTheDocument();
     expect(within(books).getAllByText("У планах")).toHaveLength(2);
     expect(within(books).getByText("Ще немає в каталозі")).toBeInTheDocument();
@@ -74,7 +74,7 @@ describe("the series page in other languages", () => {
     expect(within(form).getByRole("radio", { name: "Можно читать" })).toBeChecked();
     expect(within(form).getByRole("radio", { name: "Не указан" })).not.toBeChecked();
     expect(within(form).getByRole("button", { name: "Готово" })).toBeInTheDocument();
-    expect(within(form).getByRole("button", { name: "Отменить" })).toBeInTheDocument();
+    expect(within(form).getByRole("button", { name: "Отмена" })).toBeInTheDocument();
   });
 
   it("asks before deleting in the language of the interface, with the title filled in", async () => {
@@ -87,7 +87,7 @@ describe("the series page in other languages", () => {
 
     const dialog = screen.getByRole("alertdialog", { name: "Видалити серію «Saga of Ash»?" });
     expect(dialog).toHaveAccessibleDescription(
-      "Книжки залишаться в бібліотеці як окремі, і до них перейдуть жанри та тропи серії. Скасувати це буде неможливо.",
+      "Книжки залишаться в бібліотеці як окремі й отримають жанри та тропи серії. Скасувати це вже не вийде.",
     );
     expect(within(dialog).getByRole("button", { name: "Скасувати" })).toHaveFocus();
   });

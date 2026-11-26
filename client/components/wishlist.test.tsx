@@ -479,7 +479,7 @@ describe("Wishlist", () => {
     expect(await screen.findByRole("heading", { name: "Продолжить серию" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Отдельные книги" })).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Желание: Очень хочу. Нажми, чтобы сменить" }),
+      screen.getByRole("button", { name: "Желание: Очень хочу. Нажмите, чтобы сменить" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("searchbox", { name: "Поиск по вишлисту" })).toBeInTheDocument();
     unmount();
@@ -489,7 +489,7 @@ describe("Wishlist", () => {
     renderApp(<Wishlist />);
     expect(await screen.findByRole("heading", { name: "Нові серії" })).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Бажання: Колись. Натисни, щоб змінити" }),
+      screen.getByRole("button", { name: "Бажання: Коли-небудь. Натисніть, щоб змінити" }),
     ).toBeInTheDocument();
   });
 });

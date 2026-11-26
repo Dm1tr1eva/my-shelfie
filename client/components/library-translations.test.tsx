@@ -49,8 +49,8 @@ describe("Library in Russian and Ukrainian", () => {
     expect(
       within(section).getByRole("link", { name: "Додати #2 до «Saga of Ash», немає в каталозі" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Окремі книги" })).toBeInTheDocument();
-    expect(screen.getByText("Не входять до серії")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Окремі книжки" })).toBeInTheDocument();
+    expect(screen.getByText("Поза серіями")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Оцінка: 4 з 5" })).toBeInTheDocument();
   });
 
@@ -81,7 +81,7 @@ describe("Library in Russian and Ukrainian", () => {
       target: { value: "zzz" },
     });
 
-    expect(screen.getByText("Нічого не знайдено")).toBeInTheDocument();
-    expect(screen.getByText("У цьому списку немає нічого за запитом «zzz».")).toBeInTheDocument();
+    expect(screen.getByText("Нічого не знайшлося")).toBeInTheDocument();
+    expect(screen.getByText("За запитом «zzz» тут нічого немає.")).toBeInTheDocument();
   });
 });

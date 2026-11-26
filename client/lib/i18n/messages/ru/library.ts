@@ -5,7 +5,7 @@ export const library: Localized<typeof en> = {
   title: "Библиотека",
   searchAll: "Название, автор или серия",
   shelf: {
-    notPartOfSeries: "Не входят в серию",
+    notPartOfSeries: "Вне серий",
     notInCatalogue: "Нет в каталоге",
     add: "+ добавить",
     gapLabel: "Добавить {range} в «{series}», нет в каталоге",
@@ -35,18 +35,18 @@ export const library: Localized<typeof en> = {
     chip: { age: "Возраст: {value}", language: "Язык ссылки: {value}" },
   },
   loadError: {
-    title: "Не удалось загрузить книги",
-    text: "Проверь подключение и попробуй ещё раз.",
+    title: "Не получилось загрузить книги",
+    text: "Проверьте подключение и попробуйте ещё раз.",
   },
   noMatch: {
-    title: "Ничего не найдено",
-    query: "В этом списке нет ничего по запросу «{query}».",
-    queryAndFilters: "В этом списке нет ничего по запросу «{query}» с выбранными фильтрами.",
-    filters: "В этом списке нет книг, подходящих под фильтры.",
+    title: "Ничего не нашлось",
+    query: "По запросу «{query}» здесь ничего нет.",
+    queryAndFilters: "По запросу «{query}» с этими фильтрами здесь ничего нет.",
+    filters: "Под эти фильтры здесь ничего не подходит.",
   },
   emptyLibrary: {
-    title: "Твоя библиотека пуста",
-    text: "Добавь книги, которые у тебя есть или которые хочется прочитать, и они соберутся здесь, полка за полкой.",
+    title: "В библиотеке пока пусто",
+    text: "Добавьте книги, которые уже есть, и те, что хочется иметь, — они встанут здесь по полкам.",
   },
   standalone: {
     title: "Отдельные книги",
@@ -58,7 +58,7 @@ export const library: Localized<typeof en> = {
   filters: {
     title: "Фильтры",
     withCount: "Фильтры · {count}",
-    nothingFound: "Ничего не найдено.",
+    nothingFound: "Ничего не нашлось.",
     more: "ещё {count}",
     show: {
       one: "Показать {count} книгу",

@@ -359,7 +359,7 @@ describe("Home after sign-in", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Дочитано" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Не удалось обновить книгу");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Не получилось сохранить книгу");
     expect(screen.getByRole("button", { name: "Дочитано" })).toBeEnabled();
     await waitFor(() => expect(statsLoads(calls)).toBe(2));
   });
@@ -454,11 +454,11 @@ describe("Home after sign-in", () => {
     renderApp(<Dashboard />);
     await screen.findByRole("heading", { name: "Зараз читаю" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Змінити ціль" }));
-    const dialog = screen.getByRole("dialog", { name: "Ціль на 2026" });
+    fireEvent.click(screen.getByRole("button", { name: "Змінити мету" }));
+    const dialog = screen.getByRole("dialog", { name: "Мета на 2026" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
 
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Не вдалося зберегти ціль");
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Не вийшло зберегти мету");
     expect(within(dialog).getByRole("button", { name: "Зберегти" })).toBeEnabled();
   });
 
@@ -663,11 +663,11 @@ describe("Home after sign-in", () => {
     renderApp(<Dashboard />);
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Главная не загрузилась");
-    expect(alert).toHaveTextContent("Не удалось загрузить статистику");
+    expect(alert).toHaveTextContent("Не получилось загрузить главную");
+    expect(alert).toHaveTextContent("Не получилось загрузить статистику");
 
     failing = false;
-    fireEvent.click(within(alert).getByRole("button", { name: "Попробовать снова" }));
+    fireEvent.click(within(alert).getByRole("button", { name: "Попробовать ещё раз" }));
     expect(await screen.findByRole("heading", { name: "Сейчас читаю" })).toBeInTheDocument();
   });
 
