@@ -83,6 +83,15 @@ recorded here instead. How to run the suites is in [README.md](README.md).
   `failDeletes` / `failDeleteOf` make the rollback or Undo fail too. `mockApi` rejects with an
   `AbortError` when the request's `signal` aborts, as `fetch` does; a reply marked `late: true`
   ignores the signal, to prove that an answer arriving after a cancel is dropped.
+- **Speed is measured in a real browser, not in the app's hidden pane.** A hidden browser pane
+  runs as a background page: `IntersectionObserver` never fires, so Next prefetches nothing and
+  every navigation looks ~250 ms slower than it is. The perceived-speed numbers come from a
+  production build driven by headless Chrome over the DevTools protocol, with a proxy adding
+  production-like delays (see the design doc).
+- **jsdom merges a second request that a browser sends.** The panel asked for its book twice in
+  Chrome (SWR dropped the first answer), but in jsdom the forced revalidation joined the request
+  already in flight, so a unit test cannot see the double request; the single request was
+  checked in the browser by counting the server's log lines.
 
 - **A date rule needs a time zone where it can fail.** `localDate` passed with `toISOString`
   on a machine in UTC; `lib/stats.test.ts` sets `process.env.TZ` to a zone on each side of UTC

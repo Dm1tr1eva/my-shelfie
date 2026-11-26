@@ -56,7 +56,9 @@ anything unexpected reaches the central handler, which answers `500` with the ro
 an issue about the whole body (an unknown field) reads `: Unrecognized key: "x"` here, with no
 `body` in front, unlike the other modules. Frontend
 (`client/`): `lib/api.ts` (a `fetch` wrapper — always `credentials: "include"`, throws
-`ApiError` with the backend's message) and `lib/auth-context.tsx` (`AuthProvider`/`useAuth`,
+`ApiError` with the backend's message) and `lib/auth-context.tsx` (`AuthProvider`/`useAuth`;
+signing in and out also clears the SWR cache, whose keys are not per reader, so another account's
+lists never show as cached data,
 the single source of session state, checks `/me` once on mount). `app/login`,
 `app/register` are thin pages around Client Components (`login-form.tsx`,
 `register-form.tsx`, with show/hide password in `auth-fields.tsx`) — no Server Actions. Both

@@ -92,6 +92,11 @@ or wanted, is missing, and each run of them is one dashed gap tile, which shows 
   (the add modal is the next step).
 - **States:** a skeleton while loading, "Series not found" for a `404`, "Could not load this
   series" with Try again, and "No books in this series yet" with "Add a book" for an empty series.
+  A series in the cached `/api/series` list is drawn at once with its books from the cached book
+  list (`fallbackData` in `useSeries`) and refreshed when its own request answers; a click shows
+  `series/[id]/loading.tsx` (the skeleton) at once, and `@panel/series/[id]/loading.tsx` (empty)
+  keeps the panel slot from holding the navigation back —
+  [../designs/perceived-speed.md](../designs/perceived-speed.md).
 
 ## Data
 

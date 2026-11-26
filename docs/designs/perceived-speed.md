@@ -4,10 +4,9 @@
 
 Opening a book or a page feels slow. Measured 2026-11-26.
 
-**Production, unauthenticated requests from Germany:** Render's first request after a pause
-took 22.9 s (free tier asleep). Warm, `/api/health` through the Vercel rewrite takes ~0.3 s, a
-request with one Mongo query (a failed login) ~0.44 s: Render sits far from both the reader and
-Atlas (17 ms from here), so every query adds ~0.14 s. Static pages come from Vercel's Frankfurt
+**Production, unauthenticated, from Germany:** Render's first request after a pause took 22.9 s
+(free tier asleep). Warm, `/api/health` takes ~0.3 s, a failed login (one query) ~0.44 s: Render
+is far from the reader and from Atlas (17 ms from here). Static pages come from Vercel's Frankfurt
 cache in ~0.08 s; `/books/[id]` and `/series/[id]` are dynamic and run a function in `iad1`:
 0.2–0.33 s warm, ~1 s cold.
 
@@ -21,17 +20,16 @@ dynamic route's server response; medians of three):
 | → Wishlist / → Home | 6–10 ms | 511–523 ms |
 | Full load: library / series / book | — | 1236 / 1152 / 1336 ms |
 
-Causes found: the panel's book and the series page wait for their own request although the
-library's list already holds the same objects; the panel asks for its book twice and SWR drops
-the first answer (`book-panel.tsx`, `reload` on mount); dynamic routes have no `loading.tsx`, so
-a click shows nothing until the server answers; every full load waits for `/api/auth/me` before
-asking for data (keys are `null` until `authenticated`); `GET /api/books` runs find, count and
-series one after another.
+Causes: the panel and the series page wait for their own request although the library's list
+holds the same objects; the panel asks twice and SWR drops the first answer (`reload` on mount
+in `book-panel.tsx`); dynamic routes lack `loading.tsx`, so a click shows nothing until the
+server answers; full loads wait for `/api/auth/me` before any data; `GET /api/books` queries
+one after another.
 
 ## Out of scope
 
-Moving Render or Vercel functions to Frankfurt and the Render plan (the author's decisions, see
-Open questions), Cache Components, service workers, other endpoints.
+Render's or Vercel's region and plan (the author's call, see Open questions), Cache
+Components, service workers, other endpoints.
 
 ## Scale assumptions
 
@@ -40,31 +38,42 @@ One reader, hundreds of books, the list capped at 500.
 ## Approach
 
 1. **Show what is cached.** `useBook` and `useSeries` take `fallbackData` from the library's
-   cached `/api/books` and `/api/series` (same DTOs; a series' books sorted as the server sorts
-   them). The panel and the series page draw at once and refresh when their request answers.
-   The panel stops asking twice: it asks again only when the address comes back to it.
-2. **React to the click.** `loading.tsx` for the panel and the series route: Next prefetches
-   the boundary, so a click shows the panel or the page skeleton immediately.
-3. **No auth waterfall.** After a session was seen, a `localStorage` hint lets the data requests
-   and the app frame start together with `/api/auth/me` on a full load.
+   cached `/api/books` and `/api/series` (same DTOs; the series page orders its rows itself).
+   The panel and the series page draw at once and refresh when their request answers. The
+   panel asks again only when the address comes back to it, not twice on opening.
+2. **React to the click.** `loading.tsx` in `@panel/(.)books/[id]` (a dialog with the cached
+   title and series, a skeleton and no fields), `series/[id]` (a skeleton) and an empty one in
+   `@panel/series/[id]`, without which the series link still waited. Next prefetches them.
+3. **Forget on sign-in and sign-out.** The SWR cache is not per reader, so `login` and `logout`
+   clear it; otherwise a second account would see the first one's books as a fallback.
 4. **Parallel queries.** `GET /api/books` runs find and count together.
+
+**After** (same setup, medians of five):
+
+| Step | First change | Content |
+|---|---|---|
+| Library → book panel | 27 ms | 350 ms |
+| Library → series | 11 ms | 333 ms |
+| Full load: library / series / book | — | 898 / 748 / 785 ms |
+
+Wishlist and Home are unchanged. A panel opening sends one request.
 
 ## Trade-offs accepted
 
-- A list copy can be up to one request old; the fresh answer replaces it within one round trip.
-- With the hint, an expired session sends a few `401`s (console errors) before the redirect.
-- The loading shell is replaced by the real panel, which mounts a second dialog; focus lands on
-  the panel twice.
-- A series of a shelf past 500 books may draw partly until its own answer.
+- A list copy can be up to one request old; a failed refresh behind it shows no error.
+- The placeholder dialog is replaced by the panel, so a dialog mounts twice.
+- Full loads still wait for `/api/auth/me`; a `localStorage` hint would save ~0.3 s.
 
 ## Cost
 
-About six client files, one server line, tests for the cached panel and series, the hint and
-the single request. No dependency.
+Six client files, three `loading.tsx`, one server line, six tests. No dependency.
+
+## Review
+
+Cut after review: the sign-in hint and a client copy of the server's sort.
 
 ## Open questions
 
-- Recreate the Render service in Frankfurt? Expected: ~0.3 → ~0.05 s per call, ~0.14 s → ~5 ms
-  per query.
-- Keep Render awake (paid instance or a scheduled ping) to remove the 23 s first request?
-- Set Vercel's function region to `fra1` for the dynamic routes?
+- Recreate Render in Frankfurt? ~0.3 → ~0.05 s a call, ~0.14 s → ~5 ms a query.
+- Keep Render awake (paid instance or a ping) against the 23 s first request?
+- Vercel functions in `fra1` for the dynamic routes?

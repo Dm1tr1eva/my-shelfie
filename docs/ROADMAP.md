@@ -255,7 +255,15 @@ in steps, each on its own branch:
    toast for ten seconds that goes back to where the window was opened; the two add pages and
    their details step are gone —
    [designs/v3-add-modal.md](designs/v3-add-modal.md), [features/add-book.md](features/add-book.md)
-18. ⬜ The following steps: to be planned
+18. ✅ **Perceived speed, 2026-11-26** — measured first: Render sleeps (23 s first request),
+   sits far from the reader and from Atlas (~0.3 s a call, ~0.14 s a query), and dynamic routes
+   run in `iad1`. In code: the book panel and the series page draw from the library's cached
+   lists, the panel asks for its book once, `loading.tsx` makes a click show the panel or the
+   page at once, the cache is cleared on sign-in and sign-out, and the book list and its count
+   are read together. Library → book panel: content 1038 → 350 ms locally with production-like
+   delays. Region and plan are open questions for the author —
+   [designs/perceived-speed.md](designs/perceived-speed.md)
+19. ⬜ The following steps: to be planned
 
 ## Course submission MVP — done 2026-10-09
 

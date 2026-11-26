@@ -210,7 +210,12 @@ client.
   the `Drawer` at 460 px from 768 px and 500 px from 1024 px over a lighter scrim
   (`scrim-light`, 0.28), and a sheet from 32 px below the top with a grab handle on phones.
   Inside, while loading: a skeleton; a `404` (another user's, deleted or malformed id): "Book
-  not found" and Close; any other failure: "Could not load this book" and Try again.
+  not found" and Close; any other failure: "Could not load this book" and Try again. A book
+  already in the library's cached list (`BOOK_LIST_KEY`) is drawn from it at once
+  (`fallbackData` in `useBook`) and refreshed when its own request answers; opening sends that
+  request once. A click shows `@panel/(.)books/[id]/loading.tsx` at once: `BookPanelLoading`, a
+  dialog with the cached title and series, a skeleton and no fields, replaced by the panel when
+  the route answers — [../designs/perceived-speed.md](../designs/perceived-speed.md).
   - Top: the series and `#N` (a link to the series) or "Standalone book"; the cover with
     "Change cover" (covers of the same title and author from the existing Google Books search,
     with the "Powered by Google" mark; a link; a plain cover, which clears `coverUrl`); the
