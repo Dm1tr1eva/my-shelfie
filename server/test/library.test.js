@@ -696,13 +696,12 @@ describe("library fields on books", () => {
     assert.equal(response.body.seriesNumber, undefined);
   });
 
-  it("keeps what each link leads to: paper, e-book, audio, free download or reading online", async () => {
+  it("keeps what each link leads to: paper, e-book, audio or reading online", async () => {
     const alice = await signIn("alice@example.com");
     const links = [
       { kind: "paper", languages: ["uk"], url: "https://shop.example/paper" },
       { kind: "ebook", languages: ["uk"], url: "https://shop.example/ebook" },
       { kind: "audio", languages: ["uk"], url: "https://shop.example/audio" },
-      { kind: "free", languages: ["en"], url: "https://library.example/free" },
       { kind: "online", languages: ["en"], url: "https://read.example/online" },
     ];
 
@@ -710,6 +709,26 @@ describe("library fields on books", () => {
     const fetched = await api(`/api/books/${book.id}`, { cookie: alice });
 
     assert.deepEqual(fetched.body.links, links);
+  });
+
+  it("refuses the retired free download kind, which is an e-book link now", async () => {
+    const alice = await signIn("alice@example.com");
+    const book = await addBook(alice, { ownership: "wanted" });
+    const free = { kind: "free", languages: ["en"], url: "https://library.example/free" };
+
+    const created = await api("/api/books", {
+      method: "POST",
+      cookie: alice,
+      body: { title: "Free", author: "Someone", links: [free] },
+    });
+    const updated = await api(`/api/books/${book.id}`, {
+      method: "PATCH",
+      cookie: alice,
+      body: { links: [free] },
+    });
+
+    assert.equal(created.status, 400);
+    assert.equal(updated.status, 400);
   });
 
   it("makes a link a paper book link when it does not say, and reads old links that way too", async () => {
