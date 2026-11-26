@@ -22,7 +22,7 @@ export const dashboard: Localized<typeof en> = {
     markProgress: "Отметить прогресс",
     finished: "Дочитано",
     listened: "Прослушано",
-    empty: "Сейчас в чтении ничего нет.",
+    empty: "В чтении пока ничего нет.",
     openLibrary: "Открыть библиотеку",
   },
   where: {
