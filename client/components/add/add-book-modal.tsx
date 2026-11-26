@@ -103,6 +103,18 @@ function AddWindow({
     }
   }
 
+  async function moveBack(book: Book) {
+    try {
+      await updateBook(book.id, { ownership: "wanted" });
+    } catch {
+      showFlashToast({
+        text: t("add.done.undoFailed"),
+        tone: "error",
+        onRetry: () => void moveBack(book),
+      });
+    }
+  }
+
   async function move(book: Book) {
     setSaving(true);
     try {
@@ -110,7 +122,7 @@ function AddWindow({
       showFlashToast({
         text: t("add.done.moved", { title: book.title }),
         tone: "done",
-        onUndo: () => void updateBook(book.id, { ownership: "wanted" }).catch(() => undefined),
+        onUndo: () => void moveBack(book),
       });
     } catch (err) {
       showFlashToast({ text: translateError(err, t), tone: "error" });

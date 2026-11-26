@@ -473,6 +473,12 @@ describe("the Add a book window", () => {
       expect(sent("PATCH", "/api/books/w")[0]?.body).toEqual({ ownership: "owned" }),
     );
     expect(sent("POST", "/api/series/lookup")).toHaveLength(0);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+
+    await waitFor(() =>
+      expect(sent("PATCH", "/api/books/w")[1]?.body).toEqual({ ownership: "wanted" }),
+    );
   });
 
   it("closes back to the page underneath, or to the library on a direct visit", async () => {
