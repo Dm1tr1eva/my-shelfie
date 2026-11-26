@@ -260,6 +260,9 @@ client.
     save or a delete every library key (`/api/books…`, `/api/series…`, `/api/wishlist`,
     `/api/tropes`) is revalidated, so the page underneath shows the change.
   - `components/toast.tsx` and `components/confirm-dialog.tsx` are shared for the series page.
+    A toast waits while the pointer or the keyboard focus is on it and then goes on with the time
+    it had left; a toast may ask for longer than five seconds (the Add a book window's Undo asks
+    for ten).
     Escape inside the panel closes only the innermost thing that handles it (a list, a form,
     the dialog): `Drawer` ignores an Escape whose default was prevented.
 - `/add` — the Add a book window over the current page: search, the series found by series

@@ -2,10 +2,9 @@
 
 ## Problem
 
-Adding a book is two pages (`add-book.tsx`, `add-details.tsx`) blind to series; the reader
-types it by hand. The server can now look a series up ([series-lookup.md](../features/series-lookup.md)),
-and handoff decisions 26–30 draw one window: search, the series card, the other books, one
-"Add N books", then the series page with a toast and Undo.
+Adding a book is two pages (`add-book.tsx`, `add-details.tsx`) blind to series. The server can
+now look a series up ([series-lookup.md](../features/series-lookup.md)); handoff decisions 26–30
+draw one window: search, the series card, the other books, one "Add N books".
 
 ## Out of scope
 
@@ -26,10 +25,10 @@ its last match. `/add/[id]/details` goes.
 **Shell.** `Drawer` gains `centered`: full screen below 768px, 600px from 768, 680px from
 1280; it focuses a `data-autofocus` child.
 
-**Step 1.** Search as you type (400 ms, "Show more"), Have / Want per row, "Powered by
-Google"; a book on the shelf says where it is. "+ manually" opens title and author.
+**Step 1.** Search as you type, Have / Want per row, "Powered by Google"; a book on the shelf
+says where it is; "+ manually".
 
-**Step 2** asks the lookup (cancellable "Looking for the series…"):
+**Step 2** asks the lookup (cancellable):
 - `series`, `high` or `medium`: the card with "according to" two source links, "Yes, this
   series / Another series / Standalone", the other books with Have / Want, "not out yet" for
   unreleased ones, one "Add N books". A series of the reader's with the same title (or original
@@ -46,29 +45,30 @@ the plain search), the missing numbers with "Wait for release" (a `PATCH` of `ex
 **Saving** uses existing endpoints: `POST /api/series` (lookup status, unreleased numbers as
 `expected`, `source: ai`), `POST /api/books` per book, a `PATCH` adding missing `expected`
 numbers to an existing series; a failed step deletes what it created. Then `router.replace` to
-the series page (or Library / Wishlist), toast "Added N books to X" with Undo, which deletes
-them, a new series, and restores `expected`.
+the series page (or Library / Wishlist) and an Undo toast for ten seconds, paused under the
+pointer or focus (WCAG 2.2.1). Undo deletes what was added, restores `expected` and, unless the
+reader moved on, goes back where the window was opened. A number the series has is noted
+("#N is already in the series"), not blocked: paper plus e-book is normal.
 
-**Toast across navigation.** A store (`lib/flash-toast.ts`) and one `<FlashToast>` in the root
-layout: the window is gone when it shows.
+**Toast across navigation.** A store and one `<FlashToast>` in the root layout.
 
 ## Trade-offs accepted
 
 - **The lookup writes only what the reader saw**: status and unreleased numbers are on the card;
   a series she already has keeps its status.
-- **Rollback of a partial save is best-effort.**
 - **`router.replace` from the intercepted window** lists the page underneath twice in history
   when it is the destination.
 - **Series match is by normalised title and author**; "Сара Дж. Маас" ≠ "Sarah J. Maas", so
   the reader picks her library series by hand.
-- **The details step goes**: tags, status and links are set in the panel after adding.
+- **Rollback of a partial save is best-effort.**
+- **The details step goes**: the panel sets the rest after adding.
 
 ## Cost
 
 New: route, window, step and toast files, `lib/series-lookup.ts`, tests. Edited: `Drawer`,
-layout, `server-errors.ts`, i18n. Removed: `add-book`, `add-details`, `series-picker`,
-`shop-link-editor`, their tests. No dependency, no server change.
+`Toast`, layout, i18n. Removed: the two add pages, `series-picker`, `shop-link-editor`. No
+dependency, no server change.
 
 ## Open questions
 
-- Should Undo also return to where the window was opened?
+- None; Undo's destination, the toast's time and second editions were decided 2026-11-26.

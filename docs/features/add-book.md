@@ -24,6 +24,9 @@ Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md).
 - A failed save deletes what that save created (books, a new series, added `expected`) and keeps
   the window open with the error. Undo does the same after a successful save; an Undo that fails
   shows an error toast with Retry, which continues from where it stopped.
+- A number the target series already has (a second edition: paper and e-book) is added like any
+  other, with a quiet "#N is already in the series" on the card, on the AI's guess and under
+  "To a series from my library".
 - Every search result links to its Google Books page, and the "Powered by Google" mark is shown
   beside the results (Google Books terms).
 
@@ -40,6 +43,10 @@ Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md).
 - `components/add/place-step.tsx` — the lookup (cancellable), the series card, the other books,
   "Where to add?".
 - `components/add/slot-list.tsx` — the missing numbers of a series and "Wait for release".
+- Every control in the window has hover, pressed (`active`), `focus-visible` and disabled states;
+  colours change with Tailwind's default transition duration and easing, and not at all under
+  `prefers-reduced-motion`. The shared `.btn-*`, `.btn-round` and `.field` in `app/globals.css`
+  carry the same states, so the rest of the app gets them too.
 - `lib/add-books.ts` (save and undo), `lib/series-lookup.ts` (request, matching, missing
   numbers), `lib/flash-toast.ts` with `components/flash-toast.tsx` in the root layout, so the
   toast outlives the window.
@@ -73,16 +80,21 @@ used, or the one after the highest.
 
 `router.replace` to `/series/<id>` (or `/library`, or `/wishlist` for a wanted standalone book)
 and a toast: "Added N books to “X”", "“X” is in your library" or "… in your wishlist", with
-Undo. Undo of a new series on its own page goes to `/library`.
+Undo for ten seconds; the toast waits while the pointer or the keyboard focus is on it. Undo goes
+back to the page the window was opened from (`router.back()`, since the replaced entry sits right
+after it), or to `/library` after a direct visit, but only while the reader is still on the page
+the add sent them to; after they have moved on, Undo removes the books and leaves them where they
+are. Moving a wishlist book to the library keeps the window open and has the same ten-second
+toast.
 
 ## Trade-offs accepted
 
-- **The toast lasts five seconds** (the shared `Toast`); after it is gone the books are removed
-  from their panel.
+- **The toast lasts ten seconds**; after it is gone the books are removed from their panel.
 - **Replacing the address from the intercepted window** leaves the page underneath twice in
-  history when it is also the destination (adding from a gap of the series page).
-- **A second edition of a number she has is added without a warning**; the number shows twice
-  on the series page.
+  history when it is also the destination (adding from a gap of the series page); Undo's
+  `router.back()` lands on the same page.
+- **A second edition is not blocked**, only noted; the number shows twice on the series page.
+  A slot opened with a number the series already has (only by typing the address) is not noted.
 - **Fractional numbers** (novellas such as #2.5) are offered as other books but never counted
   as missing.
 - **The old details step is gone**: format, status, rating, genres, tropes, links and the note
