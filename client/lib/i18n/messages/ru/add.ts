@@ -13,6 +13,7 @@ export const add: Localized<typeof en> = {
     slotPlaceholder: "Название книги",
     found: "Найдено в Google Books",
     poweredBy: "Работает на Google",
+    viewOnGoogle: "«{title}» в Google Книгах",
     searching: "Ищу...",
     none: "Ничего не нашлось. Попробуй меньше слов или добавь книгу вручную.",
     failed: "Google Книги не отвечают.",

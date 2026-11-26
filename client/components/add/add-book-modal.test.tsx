@@ -6,7 +6,7 @@ import { resetLocale, setLocale } from "@/lib/i18n";
 import type { Book } from "@/lib/books";
 import type { LookupResult } from "@/lib/series-lookup";
 import type { Series } from "@/lib/series";
-import { book, booksResponse, mockApi, renderApp, series, type Call } from "@/test/helpers";
+import { book, booksResponse, choose, mockApi, renderApp, series, type Call } from "@/test/helpers";
 import { AddBookModal, type CloseBy } from "./add-book-modal";
 
 const route = vi.hoisted(() => ({ params: new URLSearchParams(), pathname: "/add" }));
@@ -19,7 +19,13 @@ vi.mock("next/navigation", () => ({
 }));
 
 const RESULTS = [
-  { volumeId: "vol-six", title: "Шестерка воронов", authors: ["Ли Бардуго"], year: 2017 },
+  {
+    volumeId: "vol-six",
+    title: "Шестерка воронов",
+    authors: ["Ли Бардуго"],
+    year: 2017,
+    link: "https://books.google.com/books?id=vol-six",
+  },
   { volumeId: "vol-other", title: "Другая книга", authors: ["Кто-то"], year: 2020 },
 ];
 
@@ -135,6 +141,9 @@ describe("the Add a book window", () => {
     expect(within(results).getAllByRole("button", { name: "Have" })).toHaveLength(2);
     expect(within(results).getAllByRole("button", { name: "Want" })).toHaveLength(2);
     expect(within(results).getByRole("img", { name: "Powered by Google" })).toBeInTheDocument();
+    expect(
+      within(results).getByRole("link", { name: "“Шестерка воронов” on Google Books" }),
+    ).toHaveAttribute("href", "https://books.google.com/books?id=vol-six");
     expect(
       sent("GET", "/api/books/search?q=%D1%88%D0%B5%D1%81%D1%82%D0%B5%D1%80%D0%BA%D0%B0"),
     ).toHaveLength(1);
@@ -342,7 +351,7 @@ describe("the Add a book window", () => {
     await searchAndPick();
 
     fireEvent.click(await screen.findByRole("radio", { name: /To a series from my library/ }));
-    fireEvent.change(screen.getByRole("combobox", { name: "Series" }), { target: { value: "b" } });
+    choose(screen.getByRole("combobox", { name: "Series" }), "Beta");
     fireEvent.change(screen.getByRole("textbox", { name: "Book number" }), {
       target: { value: "2" },
     });

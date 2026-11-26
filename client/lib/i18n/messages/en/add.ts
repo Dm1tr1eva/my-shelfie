@@ -10,6 +10,7 @@ export const add = {
     slotPlaceholder: "Title of the book",
     found: "Found in Google Books",
     poweredBy: "Powered by Google",
+    viewOnGoogle: "“{title}” on Google Books",
     searching: "Searching...",
     none: "No books found. Try fewer words, or add it by hand.",
     failed: "Google Books is not answering.",

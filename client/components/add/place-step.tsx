@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BookCover } from "@/components/book-cover";
+import { Select } from "@/components/select";
 import type { AddPlan } from "@/lib/add-books";
 import type { Book, NewBook, Ownership } from "@/lib/books";
 import { useT } from "@/lib/i18n";
@@ -477,20 +478,15 @@ export function PlaceStep({
             >
               {where.kind === "library" && (
                 <div className="flex gap-3">
-                  <label className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="text-xs text-ink-soft">{t("add.where.pickSeries")}</span>
-                    <select
+                  <div className="min-w-0 flex-1">
+                    <Select
+                      label={t("add.where.pickSeries")}
+                      className="text-sm"
                       value={where.seriesId}
-                      onChange={(event) => setWhere({ ...where, seriesId: event.target.value })}
-                      className="field"
-                    >
-                      {series.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.title}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                      onChange={(seriesId) => setWhere({ ...where, seriesId })}
+                      options={series.map((item) => ({ value: item.id, label: item.title }))}
+                    />
+                  </div>
                   <NumberField
                     value={where.number}
                     onChange={(number) => setWhere({ ...where, number })}

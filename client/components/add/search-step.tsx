@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BookCover } from "@/components/book-cover";
-import { SearchIcon, XIcon } from "@/components/icons";
+import { ExternalLinkIcon, SearchIcon, XIcon } from "@/components/icons";
 import type { BookSearchResult } from "@/lib/book-search";
 import type { Book, Ownership } from "@/lib/books";
 import { useT } from "@/lib/i18n";
@@ -41,7 +41,18 @@ function ResultRow({
           )}
         </div>
       </div>
-      <div className="pl-[3.25rem] sm:pl-0">
+      <div className="flex items-center gap-2 pl-[3.25rem] sm:pl-0">
+        {result.link && (
+          <a
+            href={result.link}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={t("add.search.viewOnGoogle", { title: result.title })}
+            className="btn-round h-10 w-10 shrink-0"
+          >
+            <ExternalLinkIcon size={16} />
+          </a>
+        )}
         {existing ? (
           existing.ownership === "wanted" && (
             <button
