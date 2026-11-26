@@ -44,6 +44,7 @@ export const add = {
   place: {
     looking: "Looking for the series...",
     cancel: "Cancel",
+    stopLooking: "Cancel the series search",
     numberInSeries: "This is #{number} in the series",
     inSeries: "This book is in a series",
     books: { one: "{count} book", other: "{count} books" },

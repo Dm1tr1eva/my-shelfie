@@ -295,7 +295,12 @@ export function PlaceStep({
             <span className="font-semibold">{t("add.place.looking")}</span>
             <span aria-hidden="true" className="h-3 w-48 animate-pulse rounded-full bg-mist" />
           </span>
-          <button type="button" onClick={cancelLookup} className="btn-outline">
+          <button
+            type="button"
+            aria-label={t("add.place.stopLooking")}
+            onClick={cancelLookup}
+            className="btn-outline"
+          >
             {t("add.place.cancel")}
           </button>
         </div>

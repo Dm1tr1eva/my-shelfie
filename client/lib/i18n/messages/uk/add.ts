@@ -47,6 +47,7 @@ export const add: Localized<typeof en> = {
   place: {
     looking: "Шукаю серію...",
     cancel: "Скасувати",
+    stopLooking: "Скасувати пошук серії",
     numberInSeries: "Це #{number} у серії",
     inSeries: "Ця книга із серії",
     books: {
