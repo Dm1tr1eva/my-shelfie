@@ -5,7 +5,7 @@ import { AuthProvider } from "@/lib/auth-context";
 import { BOOK_LIST_KEY } from "@/lib/books";
 import { book, booksResponse, mockApi, renderApp, series, type Call } from "@/test/helpers";
 import type { Series } from "@/lib/series";
-import { SeriesPage } from "./series-page";
+import { SeriesPage, SeriesPageLoading } from "./series-page";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 
@@ -116,6 +116,12 @@ describe("SeriesPage", () => {
   });
 
   describe("header", () => {
+    it("says the series is loading while its page opens", () => {
+      render(<SeriesPageLoading />);
+
+      expect(screen.getByText("Loading the series…")).toBeInTheDocument();
+    });
+
     it("draws the series from the library's lists at once, its books in series order", async () => {
       let arrive: () => void = () => {};
       const arrived = new Promise<void>((resolve) => {

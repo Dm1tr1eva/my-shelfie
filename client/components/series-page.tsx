@@ -199,6 +199,16 @@ function SeriesView({ series, books }: { series: Series; books: Book[] }) {
   );
 }
 
+export function SeriesPageLoading() {
+  const t = useT();
+
+  return (
+    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8">
+      <RowsSkeleton label={t("series.loading")} />
+    </main>
+  );
+}
+
 export function SeriesPage({ id }: { id: string }) {
   const t = useT();
   const { user, status } = useRequireAuth();

@@ -15,7 +15,7 @@ import {
   type Call,
 } from "@/test/helpers";
 import { BOOK_LIST_KEY, useBooks, type Book } from "@/lib/books";
-import { BookPanel } from "./book-panel";
+import { BookPanel, BookPanelLoading } from "./book-panel";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }));
 const location = vi.hoisted(() => ({ pathname: "/books/b1" }));
@@ -23,6 +23,7 @@ const location = vi.hoisted(() => ({ pathname: "/books/b1" }));
 vi.mock("next/navigation", () => ({
   useRouter: () => router,
   usePathname: () => location.pathname,
+  useParams: () => ({ id: location.pathname.split("/")[2] }),
 }));
 
 const saga = series({ id: "saga", title: "Saga of Ash" });
@@ -846,6 +847,47 @@ describe("BookPanel", () => {
         </SWRConfig>
       );
     }
+
+    it("opens a placeholder panel at once with the book's series from the cached lists, and no fields yet", async () => {
+      const cache = new Map<string, unknown>([
+        [
+          BOOK_LIST_KEY,
+          {
+            data: booksResponse([
+              book({ id: "b1", title: "Ash", seriesId: "saga", seriesNumber: 2 }),
+            ]).body,
+          },
+        ],
+        ["/api/series", { data: { series: [saga] } }],
+      ]);
+      render(
+        <SWRConfig value={{ provider: () => cache as never }}>
+          <BookPanelLoading />
+        </SWRConfig>,
+      );
+
+      const dialog = screen.getByRole("dialog", { name: "Ash" });
+      expect(within(dialog).getByRole("link", { name: "Saga of Ash #2" })).toHaveAttribute(
+        "href",
+        "/series/saga",
+      );
+      expect(within(dialog).getByText("Loading the book…")).toBeInTheDocument();
+      expect(within(dialog).queryByRole("textbox")).not.toBeInTheDocument();
+
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(router.back).toHaveBeenCalled();
+    });
+
+    it("opens a placeholder panel named Book when the book is not in the cached list", () => {
+      render(
+        <SWRConfig value={{ provider: () => new Map() }}>
+          <BookPanelLoading />
+        </SWRConfig>,
+      );
+
+      expect(screen.getByRole("dialog", { name: "Book" })).toBeInTheDocument();
+      expect(screen.getByText("Loading the book…")).toBeInTheDocument();
+    });
 
     it("draws the book from the library's list at once and asks for its own copy only once", async () => {
       let arrive: () => void = () => {};

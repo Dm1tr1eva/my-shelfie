@@ -97,12 +97,14 @@ function byNumberThenAge(a: Book, b: Book) {
   return Date.parse(a.createdAt) - Date.parse(b.createdAt);
 }
 
-function useCachedSeries(id: string) {
+export function useCachedSeriesList(): Series[] | undefined {
   const { cache } = useSWRConfig();
+  return (cache.get(SERIES_LIST_KEY)?.data as { series: Series[] } | undefined)?.series;
+}
+
+function useCachedSeries(id: string) {
   const books = useCachedBooks();
-  const series = (
-    cache.get(SERIES_LIST_KEY)?.data as { series: Series[] } | undefined
-  )?.series.find((item) => item.id === id);
+  const series = useCachedSeriesList()?.find((item) => item.id === id);
   if (!series || !books) return undefined;
   return { series, books: books.filter((book) => book.seriesId === id).sort(byNumberThenAge) };
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useParams, usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AutoTextarea } from "@/components/auto-textarea";
 import { BookCover } from "@/components/book-cover";
@@ -18,10 +18,10 @@ import { EditIcon, TrashIcon } from "@/components/icons";
 import { TagInput } from "@/components/tag-input";
 import { Toast } from "@/components/toast";
 import { ApiError } from "@/lib/api";
-import { useBook, useBookActions, useBooks, type Book } from "@/lib/books";
+import { useBook, useBookActions, useBooks, useCachedBooks, type Book } from "@/lib/books";
 import { tropeSuggestions } from "@/lib/genres";
 import { useT } from "@/lib/i18n";
-import { useSeriesList, type Series } from "@/lib/series";
+import { useCachedSeriesList, useSeriesList, type Series } from "@/lib/series";
 import {
   FlushContext,
   useBookAutosave,
@@ -395,6 +395,27 @@ function PanelContent({
       />
       <Toast toast={toast} onDismiss={dismiss} />
     </div>
+  );
+}
+
+export function BookPanelLoading() {
+  const t = useT();
+  const router = useRouter();
+  const { id } = useParams<{ id: string }>();
+  const book = useCachedBooks()?.find((item) => item.id === id);
+  const series = useCachedSeriesList()?.find((item) => item.id === book?.seriesId);
+
+  return (
+    <Drawer
+      label={book?.title ?? t("shell.titles.book")}
+      header={<PanelHeader book={book} series={series} />}
+      onClose={() => router.back()}
+      tall
+      lightScrim
+      className="md:w-[460px] lg:w-[500px]"
+    >
+      <PanelSkeleton />
+    </Drawer>
   );
 }
 
