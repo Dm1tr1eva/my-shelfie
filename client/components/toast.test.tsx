@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { TOAST_DURATION_MS, Toast, type ToastMessage } from "./toast";
+import { TOAST_DURATION_MS, Toast, UNDO_TOAST_DURATION_MS, type ToastMessage } from "./toast";
 import { finishAnimation, pretendAnimations } from "@/test/helpers";
 
 function renderToast(toast: ToastMessage) {
@@ -22,6 +22,53 @@ describe("Toast", () => {
     act(() => vi.advanceTimersByTime(TOAST_DURATION_MS - 1));
     expect(onDismiss).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(1));
+    expect(onDismiss).toHaveBeenCalledOnce();
+  });
+
+  it("stays for its own duration when it asks for a longer one", () => {
+    vi.useFakeTimers();
+    const onDismiss = renderToast({
+      id: 1,
+      tone: "done",
+      text: "Added",
+      durationMs: UNDO_TOAST_DURATION_MS,
+      onUndo: vi.fn(),
+    });
+
+    act(() => vi.advanceTimersByTime(UNDO_TOAST_DURATION_MS - 1));
+    expect(onDismiss).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1));
+    expect(onDismiss).toHaveBeenCalledOnce();
+  });
+
+  it("waits while the pointer is on it and goes on with the time that was left", () => {
+    vi.useFakeTimers();
+    const onDismiss = renderToast({ id: 1, tone: "done", text: "Saved", onUndo: vi.fn() });
+    const card = screen.getByText("Saved").parentElement!;
+
+    act(() => vi.advanceTimersByTime(TOAST_DURATION_MS - 1000));
+    fireEvent.pointerEnter(card);
+    act(() => vi.advanceTimersByTime(TOAST_DURATION_MS * 4));
+    expect(onDismiss).not.toHaveBeenCalled();
+
+    fireEvent.pointerLeave(card);
+    act(() => vi.advanceTimersByTime(999));
+    expect(onDismiss).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1));
+    expect(onDismiss).toHaveBeenCalledOnce();
+  });
+
+  it("waits while the keyboard focus is on its button", () => {
+    vi.useFakeTimers();
+    const onDismiss = renderToast({ id: 1, tone: "done", text: "Saved", onUndo: vi.fn() });
+    const undo = screen.getByRole("button", { name: "Undo" });
+
+    act(() => undo.focus());
+    act(() => vi.advanceTimersByTime(TOAST_DURATION_MS * 4));
+    expect(onDismiss).not.toHaveBeenCalled();
+
+    act(() => undo.blur());
+    act(() => vi.advanceTimersByTime(TOAST_DURATION_MS));
     expect(onDismiss).toHaveBeenCalledOnce();
   });
 
