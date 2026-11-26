@@ -424,6 +424,55 @@ describe("the Add a book window", () => {
     expect(await screen.findByText("Added 1 book to “Beta”")).toBeInTheDocument();
   });
 
+  it("adds a second edition of a number the series already has, with a quiet note", async () => {
+    world.series = [series({ id: "own", title: "Шестерка воронов", author: "Ли Бардуго" })];
+    world.books = [
+      book({ id: "paper", title: "Шестерка воронов", seriesId: "own", seriesNumber: 1 }),
+    ];
+    show();
+    await searchAndPick();
+
+    const card = await screen.findByRole("region", { name: "Шестерка воронов" });
+    expect(within(card).getByText("#1 is already in the series")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/own"));
+    expect(sent("POST", "/api/books")[0].body).toMatchObject({ seriesId: "own", seriesNumber: 1 });
+  });
+
+  it("notes a number the chosen library series already has, without blocking it", async () => {
+    world.lookup = { body: { result: "unknown" } };
+    world.series = [series({ id: "a", title: "Alpha" }), series({ id: "b", title: "Beta" })];
+    world.books = [
+      book({ id: "two", title: "Second", seriesId: "a", seriesNumber: 2 }),
+      book({ id: "three", title: "Third of Beta", seriesId: "b", seriesNumber: 3 }),
+    ];
+    show();
+    await searchAndPick();
+
+    fireEvent.click(await screen.findByRole("radio", { name: /To a series from my library/ }));
+    const number = screen.getByRole("textbox", { name: "Book number" });
+    fireEvent.change(number, { target: { value: "3" } });
+    expect(screen.queryByText("#3 is already in the series")).not.toBeInTheDocument();
+    fireEvent.change(number, { target: { value: "2" } });
+    expect(screen.getByText("#2 is already in the series")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add" })).toBeEnabled();
+  });
+
+  it("notes the AI's guess when its number is already in the reader's series", async () => {
+    world.lookup = { body: { ...SIX, confidence: "low" } };
+    world.series = [series({ id: "own", title: "Шестерка воронов", author: "Ли Бардуго" })];
+    world.books = [
+      book({ id: "paper", title: "Шестерка воронов", seriesId: "own", seriesNumber: 1 }),
+    ];
+    show();
+    await searchAndPick();
+
+    fireEvent.click(await screen.findByRole("radio", { name: /Series “Шестерка воронов” #1/ }));
+
+    expect(screen.getByText("#1 is already in the series")).toBeInTheDocument();
+  });
+
   it("shows a low-confidence series as an AI guess to check, not as the card", async () => {
     world.lookup = { body: { ...SIX, confidence: "low" } };
     show();

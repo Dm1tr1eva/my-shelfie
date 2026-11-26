@@ -125,6 +125,12 @@ function RadioCard({
   );
 }
 
+function TakenNote({ number }: { number: number | undefined }) {
+  const t = useT();
+  if (number === undefined) return null;
+  return <p className="text-sm text-muted">{t("add.place.numberTaken", { number })}</p>;
+}
+
 function NumberField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const t = useT();
   return (
@@ -212,6 +218,12 @@ export function PlaceStep({
       .map((book) => book.seriesNumber)
       .filter((n): n is number => n !== undefined),
   );
+  function taken(seriesId: string | undefined, number: number | null | undefined) {
+    if (!seriesId || number === null || number === undefined) return undefined;
+    return books.some((book) => book.seriesId === seriesId && book.seriesNumber === number)
+      ? number
+      : undefined;
+  }
   const unknownAuthor = t("add.search.unknownAuthor");
   const author = authorOf(pick, unknownAuthor);
   const showCard = confident && lookup.state === "done";
@@ -323,6 +335,7 @@ export function PlaceStep({
           <h3 className="font-serif text-[26px] font-semibold leading-tight md:text-[28px]">
             {found.series.name}
           </h3>
+          {choice === "this" && <TakenNote number={taken(own?.id, found.number)} />}
           <p className="text-sm text-ink-soft">
             {[
               author,
@@ -435,7 +448,11 @@ export function PlaceStep({
                   : t("add.where.guessPlain", { title: found.series.name })
               }
               hint={t("add.where.guessHint")}
-            />
+            >
+              {taken(own?.id, found.number) !== undefined && (
+                <TakenNote number={taken(own?.id, found.number)} />
+              )}
+            </RadioCard>
           )}
           <RadioCard
             checked={where.kind === "new"}
@@ -492,6 +509,9 @@ export function PlaceStep({
                     onChange={(number) => setWhere({ ...where, number })}
                   />
                 </div>
+              )}
+              {where.kind === "library" && (
+                <TakenNote number={taken(where.seriesId, parseNumber(where.number))} />
               )}
             </RadioCard>
           )}

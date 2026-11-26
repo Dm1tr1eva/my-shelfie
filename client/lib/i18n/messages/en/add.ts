@@ -59,6 +59,7 @@ export const add = {
     notOut: "not out yet",
     announced: "announced, {year}",
     onShelf: "on your shelf",
+    numberTaken: "#{number} is already in the series",
     addOne: "Add",
     addMany: { one: "Add {count} book", other: "Add {count} books" },
     adding: "Adding...",

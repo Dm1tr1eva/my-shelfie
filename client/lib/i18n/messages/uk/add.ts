@@ -67,6 +67,7 @@ export const add: Localized<typeof en> = {
     notOut: "ще не вийшла",
     announced: "анонс, {year}",
     onShelf: "уже на полиці",
+    numberTaken: "#{number} вже є",
     addOne: "Додати",
     addMany: {
       one: "Додати {count} книгу",
