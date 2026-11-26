@@ -36,12 +36,13 @@ async function create(userId, data) {
 async function findManyForUser(userId, { page, limit, ...filters } = {}) {
   const filter = buildFilter(userId, filters);
 
-  const books = await Book.find(filter)
-    .sort({ createdAt: -1 })
-    .limit(limit)
-    .skip((page - 1) * limit);
-
-  const total = await Book.countDocuments(filter);
+  const [books, total] = await Promise.all([
+    Book.find(filter)
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .skip((page - 1) * limit),
+    Book.countDocuments(filter),
+  ]);
 
   return { books, total };
 }
