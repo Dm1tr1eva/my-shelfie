@@ -1,7 +1,7 @@
 export type Ownership = "owned" | "wanted";
 export type Format = "paper" | "ebook" | "audio";
 export type LinkLanguage = "ru" | "uk" | "en" | "other";
-export type LinkKind = "paper" | "ebook" | "audio" | "free" | "online";
+export type LinkKind = "paper" | "ebook" | "audio" | "online";
 export type SeriesStatus = "ongoing" | "readable" | "complete" | "unknown";
 export type DesireLevel = "high" | "normal" | "someday";
 export type AgeRating = "none" | "12" | "16" | "18";
@@ -36,7 +36,6 @@ export const LINK_KINDS: { value: LinkKind; label: string; short: string }[] = [
   { value: "paper", label: "Paper", short: "Paper" },
   { value: "ebook", label: "E-book", short: "E-book" },
   { value: "audio", label: "Audio", short: "Audio" },
-  { value: "free", label: "Free e-book download", short: "Free" },
   { value: "online", label: "Read online", short: "Online" },
 ];
 

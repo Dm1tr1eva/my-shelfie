@@ -73,14 +73,14 @@ describe("filters by what a link leads to", () => {
     title: "M",
     links: [
       { kind: "online", languages: ["en"], url: "https://o.example" },
-      { kind: "free", languages: ["en"], url: "https://f.example" },
+      { kind: "audio", languages: ["en"], url: "https://f.example" },
     ],
   });
   const none = book({ title: "N" });
   const items: Subject[] = [paper, mixed, none].map((item) => ({ book: item }));
 
   it("keeps the books that have a link of a chosen kind", () => {
-    const kept = keep(items, only({ kind: ["free"] }));
+    const kept = keep(items, only({ kind: ["audio"] }));
 
     expect(kept.map((item) => item.book?.title)).toEqual(["M"]);
   });
@@ -183,7 +183,7 @@ describe("library filter groups", () => {
             genres: ["Fantasy"],
             tropes: ["Dragons"],
             ageRating: "16",
-            links: [{ kind: "free", languages: ["en"], url: "https://a.example" }],
+            links: [{ kind: "audio", languages: ["en"], url: "https://a.example" }],
           }),
         },
       ]),

@@ -18,10 +18,8 @@ import { hostOf, isHttpUrl } from "@/lib/links";
 
 const FRESH_LINK_MS = 1500;
 
-const WORDY_KINDS: LinkKind[] = ["free", "online"];
-
 function typeName(domain: Domain, kind: LinkKind) {
-  return WORDY_KINDS.includes(kind) ? domain.linkKindShort(kind) : domain.linkKind(kind);
+  return kind === "online" ? domain.linkKindShort(kind) : domain.linkKind(kind);
 }
 
 export const ADD_PILL =

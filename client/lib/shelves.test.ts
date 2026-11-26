@@ -192,12 +192,12 @@ describe("libraryShelves", () => {
       title: "Linked",
       seriesId: "saga",
       seriesNumber: 1,
-      links: [{ kind: "free", languages: ["en"], url: "https://a.example" }],
+      links: [{ kind: "audio", languages: ["en"], url: "https://a.example" }],
     });
 
     for (const filters of [
       { ...NO_FILTERS, language: ["en"] },
-      { ...NO_FILTERS, kind: ["free"] },
+      { ...NO_FILTERS, kind: ["audio"] },
     ]) {
       expect(describeSlots(libraryShelves([linked], [saga], "", filters).series[0].slots)).toEqual([
         "Linked",

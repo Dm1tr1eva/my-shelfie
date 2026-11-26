@@ -34,13 +34,26 @@ describe("ShopLinkEditor", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Add another link" }));
     fireEvent.change(screen.getByLabelText("URL of link 2"), {
-      target: { value: "https://library.example/free" },
+      target: { value: "https://read.example/online" },
     });
     fireEvent.click(screen.getByRole("combobox", { name: "Kind of link 2" }));
-    fireEvent.click(screen.getByRole("option", { name: "Free e-book download" }));
+    fireEvent.click(screen.getByRole("option", { name: "Read online" }));
 
     expect(JSON.parse(screen.getByTestId("saved").textContent ?? "")).toEqual([
-      { kind: "free", languages: ["uk"], url: "https://library.example/free" },
+      { kind: "online", languages: ["uk"], url: "https://read.example/online" },
+    ]);
+  });
+
+  it("offers paper, e-book, audio and reading online, and no free download", () => {
+    render(<Harness initial={[{ kind: "paper", languages: ["uk"], url: "" }]} />);
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Kind of link 1" }));
+
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+      "Paper",
+      "E-book",
+      "Audio",
+      "Read online",
     ]);
   });
 
