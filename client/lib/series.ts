@@ -90,13 +90,6 @@ export function useSeriesList() {
 
 const SERIES_LIST_KEY = "/api/series";
 
-function byNumberThenAge(a: Book, b: Book) {
-  const aNumber = a.seriesNumber ?? Infinity;
-  const bNumber = b.seriesNumber ?? Infinity;
-  if (aNumber !== bNumber) return aNumber - bNumber;
-  return Date.parse(a.createdAt) - Date.parse(b.createdAt);
-}
-
 export function useCachedSeriesList(): Series[] | undefined {
   const { cache } = useSWRConfig();
   return (cache.get(SERIES_LIST_KEY)?.data as { series: Series[] } | undefined)?.series;
@@ -106,7 +99,7 @@ function useCachedSeries(id: string) {
   const books = useCachedBooks();
   const series = useCachedSeriesList()?.find((item) => item.id === id);
   if (!series || !books) return undefined;
-  return { series, books: books.filter((book) => book.seriesId === id).sort(byNumberThenAge) };
+  return { series, books: books.filter((book) => book.seriesId === id) };
 }
 
 export function useSeries(id: string) {

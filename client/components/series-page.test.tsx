@@ -152,6 +152,7 @@ describe("SeriesPage", () => {
       );
 
       expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Roots of Ash");
+      expect(screen.queryByText("Loading the series…")).not.toBeInTheDocument();
       expect(
         screen
           .getAllByRole("link")
