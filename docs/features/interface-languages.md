@@ -18,13 +18,12 @@ Design and the reasons for an own small layer instead of a library:
 - What the user wrote (titles, authors, notes, tropes, custom genres) is never translated. The
   twelve default genres are stored in English and shown translated.
 - Tests render in English: outside a browser preference the language is English.
-- Russian and Ukrainian address the reader as «ты» («Добавь», «Войди», «Попробуй ещё раз»;
-  «Додай», «Увійди», «Спробуй ще раз»; «твоя полка», «твоя полиця»), the privacy page included.
-  No form may reveal a gender: a past tense about the reader is rephrased without a subject
-  («Вход в аккаунт не выполнен», «выбранная тобой книга», «спасибо за терпение»). No word for
-  buying («купить», «купити»): the wishlist's desire levels are «Очень хочу», «Хочу»,
-  «Когда-нибудь» / «Дуже хочу», «Хочу», «Колись». The rule
-  comes from the v3 handoff's `copy.md`; English is unaffected.
+- Russian and Ukrainian address the reader as «вы» / «ви» («Попробуйте ещё раз», «Спробуйте
+  ще раз»), leave the pronoun out where they can («Сначала нужно войти в аккаунт»), reveal no
+  gender, never say «купить» / «купити» and never mention the server in an error. Ukrainian
+  says «книжка». The voice, the rules and the glossary are in [../copy-guide.md](../copy-guide.md);
+  `messages.test.ts` fails on the informal «ты» / «ти» outside the add flow, which is rewritten
+  in its own step.
 
 ## Shape
 

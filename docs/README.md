@@ -13,6 +13,7 @@ the area you are about to change.
 | [adr/](adr/) | One decision per file: [0001, shared reference data](adr/0001-shared-reference-data.md) |
 | [design/](design/) | The design handoff: tokens, components, product decisions and HTML mockups at 375, 768 and 1440 |
 | [testing.md](testing.md) | Pitfalls hit while testing, recorded here because the code has no comments |
+| [copy-guide.md](copy-guide.md) | How interface texts are written: voice, rules and the EN · RU · UK glossary |
 | [../CLAUDE.md](../CLAUDE.md) | Working agreements: what precedes code, what counts as done |
 
 ## Bringing the project up
