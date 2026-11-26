@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { useSWRConfig } from "swr";
 import { apiFetch, ApiError } from "./api";
 
 export type User = { id: string; email: string; name: string };
@@ -20,6 +21,11 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [status, setStatus] = useState<Status>("loading");
+  const { mutate } = useSWRConfig();
+  const forgetCachedData = useCallback(
+    () => mutate(() => true, undefined, { revalidate: false }),
+    [mutate],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -41,14 +47,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const me = await apiFetch<User>("/api/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ email, password }),
-    });
-    setUser(me);
-    setStatus("authenticated");
-  }, []);
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const me = await apiFetch<User>("/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email, password }),
+      });
+      await forgetCachedData();
+      setUser(me);
+      setStatus("authenticated");
+    },
+    [forgetCachedData],
+  );
 
   const register = useCallback(
     async (email: string, password: string, name: string) => {
@@ -63,9 +73,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     await apiFetch<void>("/api/auth/logout", { method: "POST" });
+    await forgetCachedData();
     setUser(null);
     setStatus("anonymous");
-  }, []);
+  }, [forgetCachedData]);
 
   return (
     <AuthContext.Provider value={{ user, status, login, register, logout }}>

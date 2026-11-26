@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, waitFor, act } from "@testing-library/react";
+import { SWRConfig } from "swr";
 import { AuthProvider, useAuth } from "./auth-context";
+import { BOOK_LIST_KEY } from "./books";
 
 const ME_URL = "/api/auth/me";
 const LOGIN_URL = "/api/auth/login";
@@ -135,6 +137,36 @@ describe("AuthProvider / useAuth", () => {
     expect(result.current.status).toBe("authenticated");
     expect(calledUrls).toContain(REGISTER_URL);
     expect(calledUrls).toContain(LOGIN_URL);
+  });
+
+  it("forgets the previous reader's cached books on logout and on the next login", async () => {
+    vi.mocked(fetch).mockImplementation((url) => {
+      if (url === ME_URL) return jsonResponse(200, ALICE);
+      if (url === LOGOUT_URL) return Promise.resolve(new Response(null, { status: 204 }));
+      if (url === LOGIN_URL)
+        return jsonResponse(200, { ...ALICE, id: "2", email: "bob@example.com" });
+      throw new Error(`unexpected fetch: ${url}`);
+    });
+    const cache = new Map<string, unknown>([[BOOK_LIST_KEY, { data: { books: [{ id: "a1" }] } }]]);
+    const { result } = renderHook(() => useAuth(), {
+      wrapper: ({ children }) => (
+        <SWRConfig value={{ provider: () => cache as never }}>
+          <AuthProvider>{children}</AuthProvider>
+        </SWRConfig>
+      ),
+    });
+    await waitFor(() => expect(result.current.status).toBe("authenticated"));
+
+    await act(async () => {
+      await result.current.logout();
+    });
+    expect((cache.get(BOOK_LIST_KEY) as { data?: unknown } | undefined)?.data).toBeUndefined();
+
+    cache.set(BOOK_LIST_KEY, { data: { books: [{ id: "a1" }] } });
+    await act(async () => {
+      await result.current.login("bob@example.com", "secret123");
+    });
+    expect((cache.get(BOOK_LIST_KEY) as { data?: unknown } | undefined)?.data).toBeUndefined();
   });
 
   it("logout() clears the user and sets status to anonymous", async () => {
