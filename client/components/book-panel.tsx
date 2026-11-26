@@ -406,6 +406,7 @@ export function BookPanel({ id, closeBy }: { id: string; closeBy: CloseBy }) {
   const { book, error, isLoading, reload } = useBook(id);
   const { series: seriesList } = useSeriesList();
   const { register, flushAll } = useFlushRegistry();
+  const shown = useRef(false);
 
   const close = useCallback(() => {
     if (closeBy === "back") router.back();
@@ -415,7 +416,9 @@ export function BookPanel({ id, closeBy }: { id: string; closeBy: CloseBy }) {
   const here = pathname === `/books/${id}`;
 
   useEffect(() => {
-    if (here) void reload();
+    if (!here) return;
+    if (shown.current) void reload();
+    shown.current = true;
   }, [here, reload]);
 
   if (status !== "authenticated" || !user || !here) return null;
@@ -437,7 +440,7 @@ export function BookPanel({ id, closeBy }: { id: string; closeBy: CloseBy }) {
       className="md:w-[460px] lg:w-[500px]"
     >
       <FlushContext.Provider value={register}>
-        {isLoading && <PanelSkeleton />}
+        {isLoading && !book && <PanelSkeleton />}
         {notFound && (
           <div className="flex flex-col items-start gap-3 py-6">
             <h2 className="text-2xl font-semibold">{t("book.notFound.title")}</h2>

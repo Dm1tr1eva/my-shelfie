@@ -14,7 +14,7 @@ import {
   series,
   type Call,
 } from "@/test/helpers";
-import { useBooks, type Book } from "@/lib/books";
+import { BOOK_LIST_KEY, useBooks, type Book } from "@/lib/books";
 import { BookPanel } from "./book-panel";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }));
@@ -846,6 +846,35 @@ describe("BookPanel", () => {
         </SWRConfig>
       );
     }
+
+    it("draws the book from the library's list at once and asks for its own copy only once", async () => {
+      let arrive: () => void = () => {};
+      const arrived = new Promise<void>((resolve) => {
+        arrive = resolve;
+      });
+      const calls = mockApi(({ path }) => {
+        if (path === "/api/books/b1")
+          return { body: book({ id: "b1", title: "Ash, revised" }), wait: arrived };
+        if (path === "/api/series") return { body: { series: [] } };
+        if (path === "/api/progress") return { body: { entries: [] } };
+      });
+      const cache = new Map<string, unknown>([
+        [BOOK_LIST_KEY, { data: booksResponse([book({ id: "b1", title: "Ash" })]).body }],
+      ]);
+      render(
+        <SWRConfig value={{ provider: () => cache as never, dedupingInterval: 0 }}>
+          <AuthProvider>
+            <BookPanel id="b1" closeBy="back" />
+          </AuthProvider>
+        </SWRConfig>,
+      );
+
+      expect(await screen.findByRole("heading", { name: "Ash" })).toBeInTheDocument();
+      expect(screen.queryByText("Loading the book…")).not.toBeInTheDocument();
+      arrive();
+      expect(await screen.findByRole("heading", { name: "Ash, revised" })).toBeInTheDocument();
+      expect(calls.filter((call) => call.path === "/api/books/b1")).toHaveLength(1);
+    });
 
     it("closes again after it was closed and opened once more", async () => {
       serve(book({ id: "b1", title: "Ash" }));

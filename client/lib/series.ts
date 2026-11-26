@@ -4,7 +4,7 @@ import { useCallback } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { apiFetch } from "./api";
 import { useAuth } from "./auth-context";
-import { isLibraryKey, type Book, type Genre } from "./books";
+import { isLibraryKey, useCachedBooks, type Book, type Genre } from "./books";
 import {
   SERIES_STATUS_LABELS,
   type AgeRating,
@@ -81,19 +81,40 @@ export function useSeriesList() {
   const { status: authStatus } = useAuth();
 
   const { data, error, isLoading, mutate } = useSWR<{ series: Series[] }>(
-    authStatus === "authenticated" ? "/api/series" : null,
+    authStatus === "authenticated" ? SERIES_LIST_KEY : null,
     (path: string) => apiFetch<{ series: Series[] }>(path),
   );
 
   return { series: data?.series ?? [], isLoading, error, reload: () => mutate() };
 }
 
+const SERIES_LIST_KEY = "/api/series";
+
+function byNumberThenAge(a: Book, b: Book) {
+  const aNumber = a.seriesNumber ?? Infinity;
+  const bNumber = b.seriesNumber ?? Infinity;
+  if (aNumber !== bNumber) return aNumber - bNumber;
+  return Date.parse(a.createdAt) - Date.parse(b.createdAt);
+}
+
+function useCachedSeries(id: string) {
+  const { cache } = useSWRConfig();
+  const books = useCachedBooks();
+  const series = (
+    cache.get(SERIES_LIST_KEY)?.data as { series: Series[] } | undefined
+  )?.series.find((item) => item.id === id);
+  if (!series || !books) return undefined;
+  return { series, books: books.filter((book) => book.seriesId === id).sort(byNumberThenAge) };
+}
+
 export function useSeries(id: string) {
   const { status: authStatus } = useAuth();
+  const cached = useCachedSeries(id);
 
   const { data, error, isLoading, mutate } = useSWR<{ series: Series; books: Book[] }>(
     authStatus === "authenticated" ? `/api/series/${id}` : null,
     (path: string) => apiFetch<{ series: Series; books: Book[] }>(path),
+    { fallbackData: cached },
   );
 
   return {

@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { SWRConfig } from "swr";
+import { AuthProvider } from "@/lib/auth-context";
+import { BOOK_LIST_KEY } from "@/lib/books";
 import { book, booksResponse, mockApi, renderApp, series, type Call } from "@/test/helpers";
 import type { Series } from "@/lib/series";
 import { SeriesPage } from "./series-page";
@@ -113,6 +116,46 @@ describe("SeriesPage", () => {
   });
 
   describe("header", () => {
+    it("draws the series from the library's lists at once, its books in series order", async () => {
+      let arrive: () => void = () => {};
+      const arrived = new Promise<void>((resolve) => {
+        arrive = resolve;
+      });
+      const calls = mockApi(({ path }) => {
+        if (path === "/api/series/saga")
+          return { body: { series: SAGA, books: BOOKS }, wait: arrived };
+        if (path === "/api/progress") return { body: { entries: [] } };
+      });
+      const listed = [
+        { ...BOOKS[3], createdAt: "2026-01-01T00:00:00.000Z" },
+        { ...BOOKS[2], createdAt: "2026-01-02T00:00:00.000Z" },
+        { ...BOOKS[0], createdAt: "2026-01-04T00:00:00.000Z" },
+        book({ id: "other", title: "Not Ash", seriesId: "elsewhere", seriesNumber: 1 }),
+        { ...BOOKS[1], createdAt: "2026-01-03T00:00:00.000Z" },
+      ];
+      const cache = new Map<string, unknown>([
+        [BOOK_LIST_KEY, { data: booksResponse(listed).body }],
+        ["/api/series", { data: { series: [SAGA] } }],
+      ]);
+      render(
+        <SWRConfig value={{ provider: () => cache as never, dedupingInterval: 0 }}>
+          <AuthProvider>
+            <SeriesPage id="saga" />
+          </AuthProvider>
+        </SWRConfig>,
+      );
+
+      expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Roots of Ash");
+      expect(
+        screen
+          .getAllByRole("link")
+          .filter((link) => link.getAttribute("href")?.startsWith("/books/"))
+          .map((link) => link.getAttribute("href")),
+      ).toEqual(["/books/one", "/books/two", "/books/three", "/books/extra"]);
+      expect(calls.some((call) => call.path === "/api/series/saga")).toBe(true);
+      arrive();
+    });
+
     it("shows the title with its age, the author, the status and the series' own details", async () => {
       await open();
 

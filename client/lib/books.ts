@@ -166,6 +166,7 @@ type BooksResponse = {
 };
 
 const LIST_LIMIT = 500;
+export const BOOK_LIST_KEY = `/api/books?limit=${LIST_LIMIT}`;
 const LIBRARY_KEY = /^\/api\/(books|series|wishlist|tropes)(\/|\?|$)/;
 
 export function isLibraryKey(key: unknown) {
@@ -180,7 +181,7 @@ export function useBooks() {
   const { status: authStatus } = useAuth();
 
   const { data, error, isLoading, mutate } = useSWR<BooksResponse>(
-    authStatus === "authenticated" ? `/api/books?limit=${LIST_LIMIT}` : null,
+    authStatus === "authenticated" ? BOOK_LIST_KEY : null,
     (path: string) => apiFetch<BooksResponse>(path),
   );
 
@@ -193,12 +194,19 @@ export function useBooks() {
   };
 }
 
+export function useCachedBooks(): Book[] | undefined {
+  const { cache } = useSWRConfig();
+  return (cache.get(BOOK_LIST_KEY)?.data as BooksResponse | undefined)?.books;
+}
+
 export function useBook(id: string) {
   const { status: authStatus } = useAuth();
+  const listed = useCachedBooks()?.find((book) => book.id === id);
 
   const { data, error, isLoading, mutate } = useSWR<Book>(
     authStatus === "authenticated" ? bookKey(id) : null,
     (path: string) => apiFetch<Book>(path),
+    { fallbackData: listed },
   );
   const reload = useCallback(() => mutate(), [mutate]);
 
