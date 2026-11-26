@@ -241,8 +241,9 @@ in steps, each on its own branch:
    flow follows the rule in its own step —
    [features/interaction-states.md](features/interaction-states.md)
 15. ✅ **No "Free" link kind, 2026-11-26** — a link is Paper, E-book, Audio or Online; stored
-   `free` links become e-book links by `server/scripts/retire-free-links.js`, run before the
-   deploy — [features/books.md](features/books.md) (Recovery)
+   `free` links become e-book links by `server/scripts/retire-free-links.js`, run before and
+   again after the deploy, merging a free link into an e-book one with the same address —
+   [features/books.md](features/books.md) (Recovery)
 16. ⬜ The following steps: the add modal
 
 ## Course submission MVP — done 2026-10-09

@@ -387,9 +387,11 @@ both the filter every query uses and the sort `GET /` applies.
   first; it never sends the second.
 - **The `free` link kind is retired without a fallback (2026-11-26).** "Free e-book download"
   read as a fifth kind beside Paper, E-book, Audio and Online, and is now an e-book link. The
-  API refuses `free`, and a stored book still holding one fails Mongoose validation on its next
-  save, so the command under Recovery must run on a database before the code reaches it. No
-  read-time mapping is kept for books the command missed.
+  API refuses `free`. A stored book still holding one shows the bare key `domain.linkKind.free`
+  as that link's name (the client has no label for it, and `t` falls back to the key), and any change to its links answers `400`, because the panel sends
+  the whole list back; other fields still save, since `findOneAndUpdate` validates only the
+  paths it changes. The command under Recovery converts stored links; no read-time mapping is
+  kept for books it missed.
 - **No rate limiting, no idempotency key on `POST /`.** A double-submit creates two books. No
   concrete user action produces this today (one browser tab, no retry logic on the frontend
   yet), so it is not built — see `CLAUDE.md` principle 2.
@@ -423,25 +425,26 @@ db.books.updateMany(
 )
 ```
 
-Links of the retired kind `free` become e-book links. Run it **before** deploying the code that
-drops `free`: the code already deployed accepts `ebook`, so there is no window in which a book
-cannot be saved. From `server/`, with `MONGODB_URI` pointing at the database:
+Links of the retired kind `free` become e-book links. A free link whose address the book
+already has as an e-book link (or as another free link) is merged into that one, their
+languages joined, so no book ends up with two identical e-book links. Run the script twice:
+
+1. **Before the deploy** that drops `free`. The deployed code already accepts `ebook`, so books
+   stay savable throughout.
+2. **Again after the deploy.** Until then the old client still offers "Free e-book download",
+   and a link added in between would outlive the first run. The script is idempotent: a run with
+   nothing left changes nothing.
+
+From `server/`, with `MONGODB_URI` pointing at the database:
 
 ```bash
-node scripts/retire-free-links.js           # counts books and links of kind free
+node scripts/retire-free-links.js           # counts books, free links and duplicates to merge
 node scripts/retire-free-links.js --apply   # changes them and counts again; "After" must be 0
 ```
 
-The script prints the database name first; check it. Running it again changes nothing. The
-same change in mongosh, with the count before and after:
+The script prints the database name first; check it. To count in mongosh before and after:
 
 ```js
-db.books.countDocuments({ "links.kind": "free" })
-db.books.updateMany(
-  { "links.kind": "free" },
-  { $set: { "links.$[link].kind": "ebook" } },
-  { arrayFilters: [{ "link.kind": "free" }] },
-)
 db.books.countDocuments({ "links.kind": "free" })
 ```
 
