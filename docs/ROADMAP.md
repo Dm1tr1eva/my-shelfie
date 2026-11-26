@@ -192,12 +192,12 @@ in steps, each on its own branch:
    [designs/v3-wishlist-api.md](designs/v3-wishlist-api.md),
    [designs/v3-wishlist-page.md](designs/v3-wishlist-page.md),
    [features/wishlist.md](features/wishlist.md)
-7. 🟨 **Add a book: series detection** — server half done 2026-11-26: `POST /api/series/lookup`
+7. ✅ **Add a book: series detection, 2026-11-26** — `POST /api/series/lookup`
    asks Claude Haiku 5.5 with web search which series a book belongs to, with its number, the
    other books, announced ones, status, confidence and sources; a cache shared by all users
    ([ADR 0001](adr/0001-shared-reference-data.md)), a per-user daily limit, provider and model
    from env. Re-checked on 2026-11-26 with the trial's twelve hardest and control books: series
-   12/12, number 8/9, books listed 10/10, announced 2/4, $0.37. Next: the client flow (series card, confirm with one tap) —
+   12/12, number 8/9, books listed 10/10, announced 2/4, $0.37. The client is step 17 —
    [designs/series-lookup.md](designs/series-lookup.md),
    [features/series-lookup.md](features/series-lookup.md)
 8. ✅ **Reading dates set by the status, 2026-11-26** — a book that enters `reading` gets
@@ -248,7 +248,14 @@ in steps, each on its own branch:
    its own words, UK with «книжка»; errors say what failed and never mention the server; a test
    fails on the informal «ты» / «ти». The add flow's texts follow once that step is merged —
    [copy-guide.md](copy-guide.md)
-17. ⬜ The following steps: the add modal
+17. ✅ **Add a book window, 2026-12-03** — one window over the current page: search with
+   Have / Want, the series card with its sources and the other books, one "Add N books", "Where
+   to add?" when the series is unknown, unsure or the lookup fails, the slot of a series with
+   "Wait for release", a quiet "#N is already in the series" for a second edition, and an Undo
+   toast for ten seconds that goes back to where the window was opened; the two add pages and
+   their details step are gone —
+   [designs/v3-add-modal.md](designs/v3-add-modal.md), [features/add-book.md](features/add-book.md)
+18. ⬜ The following steps: to be planned
 
 ## Course submission MVP — done 2026-10-09
 

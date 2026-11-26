@@ -262,37 +262,25 @@ client.
   - `components/toast.tsx` and `components/confirm-dialog.tsx` are shared for the series page.
     Escape inside the panel closes only the innermost thing that handles it (a list, a form,
     the dialog): `Drawer` ignores an Escape whose default was prevented.
-- `/add` and `/add/[id]/details` — `components/add-book.tsx`, `components/add-details.tsx`:
-  step 1 finds a book and adds it in one click and goes straight to step 2 (opened from a
-  series, the book arrives with that series and number); step 2 adds series, genres, tropes,
-  links, reading status, rating and a note of your own, and can be skipped. Saving or skipping
-  goes to the page of the book's series when it has one (the new book is there in its place,
-  gaps included), otherwise to the Library or the Wishlist, whichever the book is in. Genres and tropes are those of the series when the book has one, and what you
-  edit there is written to the series; shop links are asked for a wishlist book only, and a book that is on the
-  shelf keeps whatever links it has. A book with
-  no series starts the series field from its own title, with its author ready in the "new
-  series" form, so a series named after its first book is one click (an existing series of
-  that name is offered instead of a duplicate)
+- `/add` — the Add a book window over the current page: search, the series found by series
+  lookup, the other books of the series, "Where to add?", the slot of a series and an Undo
+  toast — [add-book.md](add-book.md). It replaced the two add pages and their details step on
+  2026-11-26; format, status, rating, tags, links and the note are set in the book panel.
 - A book of a series has "Add a book to this series" (search opened for
   the next number); "Where to get it" shows for a wishlist book only: its links grouped by what they lead to
   (Paper, E-book, Audio, Read online — no "buy", as in the v3
   handoff), each with a badge per language of the link, and the same four kinds as a "Link type" filter —
   [../designs/link-kinds.md](../designs/link-kinds.md). A link carries `languages`, an array;
-  the book panel picks several; the details step still chooses one language and writes a
-  one-element array, and changing the language of a link with several there replaces them with
-  the one chosen. Filters and badges read every language of a link.
+  the book panel picks several. Filters and badges read every language of a link.
 - Every cover of a saved book carries a round mark in its top-right corner, an open book for
   paper, an e-reader for an e-book and headphones for an audiobook (the `format` prop of
   `BookCover`; the headphones are drawn in `book-cover.tsx` until the icon set is reworked). The
   mark is a `role="img"` labelled "Paper book", "E-book" or "Audiobook", so the format is also in
   words. A full-width cover narrower than 80 px (the phone library) leaves the mark out, as the
   v3 375 mockup does, so it cannot cover the `#N` pill. It shows in
-  the library tiles and rows, the series page, the wishlist rows, the book panel and the details step;
-  not on search results. The format is a three-option select in the book panel and a two-option
-  radio group, paper or e-book, "Format", on the details step (sent only when changed) —
-  [../designs/book-format.md](../designs/book-format.md). The details step also asks for the
-  reading status and the rating of a book that is in the library (not of a wishlist book), and
-  sends each only when it changed.
+  the library tiles and rows, the series page, the wishlist rows and the book panel; not on
+  search results. The format is a three-option select in the book panel —
+  [../designs/book-format.md](../designs/book-format.md).
 - `/series/[id]` — `components/series-page.tsx`, the v3 series page described in
   [series.md](series.md). `/next`, the old Next to buy, redirects permanently to `/wishlist`
   since the v3 Wishlist step
@@ -318,19 +306,16 @@ client.
 - The series state is chosen with pills (`SeriesStatePills`): "Still coming out", "Finished",
   "Don't know". Chips and the filters show Ongoing, Complete, Unknown.
 
-**Search.** `/add` calls `GET /api/books/search` on submit (three characters at least) and
-keeps nothing between searches — no SWR cache, because the results may not be stored. Below the
-results, "Show more results" asks for the next page of the text that was searched, appends it, and skips volumes it
-already listed; if that request fails the list stays and the button stays, with a message.
-Changing the text hides the button at once, and an answer that arrives after that (or after a
-newer search) is dropped, so a list never mixes two queries. The search starts by itself 400 ms after typing stops (three characters at least), aborting the
-previous request; Enter and the button search at once. While a new search runs the old list
-stays, dimmed, and is replaced when the answer arrives. A result
-already on the shelf shows "Already in your library", or "Already on your wishlist" with a
-"Move to library" action, instead of a second add. The "Powered by Google" mark
-(`client/public/powered-by-google.png`, unaltered) shows beside the covers in the book panel's
-cover picker; the add search stopped showing it in `786bd7c` (found 2026-11-26, not restored
-here). Each result links to Google, and a failed search says so and leaves adding by hand working. Covers are drawn
+**Search.** The Add a book window calls `GET /api/books/search` 400 ms after typing stops (three
+characters at least), aborting the previous request, and keeps nothing between searches — no SWR
+cache, because the results may not be stored. "Show more" asks for the next page of the text
+that was searched, appends it and skips volumes already listed; a failed page leaves the list
+and says so. Changing the text drops a late answer, so a list never mixes two queries; while a
+new search runs the old list stays, dimmed. A result already on the shelf says "In your library"
+or "In your wishlist", the latter with "Have it now". Every result links to its Google Books page
+and the "Powered by Google" mark (`client/public/powered-by-google.png`, unaltered) is shown
+beside the results again (it had been missing since `786bd7c`), as in the book panel's cover
+picker. A failed search says so and leaves adding by hand working. Covers are drawn
 through a plain `<img>` (`components/book-cover.tsx`); `next/image` would copy them into
 Vercel's optimizer. A book with no cover gets a generated one instead of an empty box: a
 palette colour picked from a hash of its title, so it never changes between renders, with the
@@ -365,15 +350,13 @@ both the filter every query uses and the sort `GET /` applies.
   one-off query under Recovery, not code.
 - **Nothing ties `durationMinutes` to an audiobook or `pages` to print.** A book switched to
   audio keeps its pages; the client decides which to show.
-- **The details step still offers two formats.** Its toggle keeps paper and e-book (three
-  overflow at 320 px); an audiobook is chosen in the book panel. The add modal replaces it.
 - **Text being typed is saved on leaving the field, not while typing.** Closing the panel or
   leaving it by Back or a link saves it, but closing or reloading the tab in the middle of a
   sentence loses that sentence.
 - **Undo reverts the latest save only.** There is no history of changes.
 - **A series book's genres and tropes, and the series a book is in, are not edited in the
-  panel.** They belong to the series; the details step still edits them, and the series page's
-  edit mode is next.
+  panel.** They belong to the series; the Add a book window puts a book into a series when it is
+  added, and the series page's edit mode is next.
 - **A direct visit always shows the library underneath**, whatever page the link was copied
   from, and `/books/*` highlights no nav item.
 - **A deploy briefly mixes link shapes.** The API now sends `links[].languages` and no longer

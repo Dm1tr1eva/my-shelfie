@@ -24,7 +24,7 @@ library underneath and closes to `/library`. The window hides off `/add`, since 
 its last match. `/add/[id]/details` goes.
 
 **Shell.** `Drawer` gains `centered`: full screen below 768px, 600px from 768, 680px from
-1440; it focuses a `data-autofocus` child.
+1280; it focuses a `data-autofocus` child.
 
 **Step 1.** Search as you type (400 ms, "Show more"), Have / Want per row, "Powered by
 Google"; a book on the shelf says where it is. "+ manually" opens title and author.

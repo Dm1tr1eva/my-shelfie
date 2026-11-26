@@ -144,7 +144,9 @@ at the existing entry and keeps the number from the answer.
   waits for the entry to expire (30 days for a series still coming out).
 - **Model and price are not checked at start.** A model id the API does not know answers `502`
   on the first lookup and is logged.
-- **The client does not translate the new error texts yet**; the client step adds them.
+- **The lookup's errors are shown, not retried**: the Add a book window translates the four
+  texts (`client/lib/i18n/server-errors.ts`) and falls back to "Where to add?" —
+  [add-book.md](add-book.md).
 
 ## Observability
 

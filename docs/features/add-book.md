@@ -1,0 +1,99 @@
+# Feature: the Add a book window
+
+**Last verified against code:** 2026-11-26
+
+## What it does
+
+One window adds a book, and with it the other books of its series, in a few taps: search Google
+Books, mark a result Have or Want, see which series it belongs to (from
+[series lookup](series-lookup.md)), mark what else of the series you have or want, add them all
+with one button and land on the series page with an Undo toast. When no series is known the
+window asks where the book goes. Opened from a gap of a series it adds straight into that number.
+Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md).
+
+## Invariants
+
+- The window writes only through existing endpoints: `POST /api/series`, `POST /api/books`,
+  `PATCH /api/series/:id` (`expected`), `PATCH /api/books/:id` (moving a wishlist book to the
+  library). The lookup's answer reaches the database only after "Add", and only what the window
+  showed: the series name, its status and its unreleased numbers.
+- A series of the reader's whose title (or the lookup's original title) matches, ignoring case,
+  `ё`, quotes and spaces, and whose author shares a name with the book's (or has no author), is
+  used instead of creating a second one. Its status is not changed; only `expected` numbers it
+  lacks are added, and numbers she already has are marked "on your shelf" and not offered.
+- A failed save deletes what that save created (books, a new series, added `expected`) and keeps
+  the window open with the error. Undo does the same after a successful save; an Undo that fails
+  shows an error toast with Retry, which continues from where it stopped.
+- Every search result links to its Google Books page, and the "Powered by Google" mark is shown
+  beside the results (Google Books terms).
+
+## Shape
+
+- Routes: `app/@panel/(.)add/page.tsx` intercepts a soft navigation to `/add` and renders the
+  window over the current page (closing with `router.back()`); `app/add/page.tsx` renders the
+  library with the window on a direct visit (closing to `/library`). The window renders nothing
+  off `/add`, because the slot keeps its last match on soft navigation.
+- `components/add/add-book-modal.tsx` — the shell (`Drawer` with `centered`: full screen below
+  768px, 600px from 768, 680px from 1280), slot mode, saving, Undo.
+- `components/add/use-book-search.ts` and `search-step.tsx` — search as you type (400 ms, three
+  characters), "Show more", Have / Want per row, a book already on the shelf, "+ manually".
+- `components/add/place-step.tsx` — the lookup (cancellable), the series card, the other books,
+  "Where to add?".
+- `components/add/slot-list.tsx` — the missing numbers of a series and "Wait for release".
+- `lib/add-books.ts` (save and undo), `lib/series-lookup.ts` (request, matching, missing
+  numbers), `lib/flash-toast.ts` with `components/flash-toast.tsx` in the root layout, so the
+  toast outlives the window.
+
+## What the lookup answer becomes
+
+| Answer | The window shows |
+|---|---|
+| `series`, confidence `high` or `medium` | The card "This is #N in the series", name, author · books · status, "according to" the first two source domains as links; "Yes, this series" (chosen), "Another series" (opens "Where to add?" without the guess), "Standalone book". With "Yes": the other books, released ones with Have / Want, unreleased ones "not out yet" with the year; the button counts the books. |
+| `series`, confidence `low` | "Where to add?" flagged "AI is not sure, check", the guess first as an option, "New series" chosen and filled with the book's title and #1 |
+| `standalone` | "Where to add?" with "Standalone book" chosen and the sources |
+| `unknown` | "Where to add?" with "Standalone book" chosen and "No series found for this book." |
+| `429`, `502`, `503`, a network error | the same, with "Series search did not work:" and the translated reason |
+| cancelled | the same, with no message |
+
+A book typed by hand is looked up the same way. A search result without authors is not looked
+up (the endpoint needs one) and goes straight to "Where to add?".
+
+## From a series slot
+
+`/add?series=<id>&number=<n>` (the series page and the library's gap tiles link here): the
+title "Add to series", the chip "In series: X · #n" (× returns to the plain search for this
+window), the missing numbers of the series while nothing is typed — from 1 to the highest of
+`totalBooks`, the books' whole numbers and `expected`, minus the numbers that have a book — with
+"announced, YEAR", "waiting for release" or "release date unknown", and "Wait for release",
+which adds `{ number, source: "manual" }` to `expected`. A picked or hand-typed book is added
+with that series and number without a lookup. Without `number` the first missing number is
+used, or the one after the highest.
+
+## After adding
+
+`router.replace` to `/series/<id>` (or `/library`, or `/wishlist` for a wanted standalone book)
+and a toast: "Added N books to “X”", "“X” is in your library" or "… in your wishlist", with
+Undo. Undo of a new series on its own page goes to `/library`.
+
+## Trade-offs accepted
+
+- **The toast lasts five seconds** (the shared `Toast`); after it is gone the books are removed
+  from their panel.
+- **Replacing the address from the intercepted window** leaves the page underneath twice in
+  history when it is also the destination (adding from a gap of the series page).
+- **A second edition of a number she has is added without a warning**; the number shows twice
+  on the series page.
+- **Fractional numbers** (novellas such as #2.5) are offered as other books but never counted
+  as missing.
+- **The old details step is gone**: format, status, rating, genres, tropes, links and the note
+  are set in the book panel after adding.
+
+## Recovery
+
+Nothing to repair: the window keeps no state of its own. A book added twice is deleted from its
+panel; a series created by mistake is deleted from its page, which keeps its books as
+standalone.
+
+## ADRs
+
+None.
