@@ -64,6 +64,21 @@ through it. `Drawer` also takes `beforeClose`, asked before the animation starts
 passes its "save what is unsaved" there, so a failed save keeps the panel open with its error
 instead of sliding it away first, and its `onClose` navigates and returns `true`.
 
+**Closing by an action** animates the same way, in `--duration-base` (every `-out` animation
+uses it). The action runs first; only when it succeeded does the overlay leave, so a failed save
+or delete keeps it open with its error. Content inside a `Drawer` or a popover card closes it with
+`useOverlayClose(fallback)` (the overlay's own exit, skipping `beforeClose`, since the action
+already decided; outside an overlay it calls the fallback): "Show N books" applies the filters at
+once and then slides the panel away, the series form's Done and Cancel, the goal editor's Save
+and Cancel, Where are you now's Save, Finished and Cancel. A confirmation is told by its parent:
+`ConfirmDialog` takes `closing` and `onClosed`, plays its exit when `closing` turns true and then
+calls `onClosed` instead of `onCancel`. Deleting a book slides the dialog and the panel away
+together, and the panel's `onClose` goes back once; deleting a series slides the dialog away and
+then goes to the library. A toast's Undo and Retry run at once and the toast slides away after,
+its buttons disabled meanwhile so a double click cannot undo twice. An exit already under way is
+not replaced: Escape pressed while a confirmation slides away after Delete still ends in
+`onClosed`.
+
 **Opening**: `Drawer` slides up as a sheet below 768px and in from the right above, with the
 scrim fading — unless it mounts with `appear={false}`, then it takes `animate-still` (an empty
 keyframe, so `useExit` still slides it out): the book panel does this when it replaces its
@@ -72,8 +87,10 @@ and tag-input lists pop in; toasts rise; the series details expand with a fade o
 
 ## Trade-offs accepted
 
-- **A close caused by the action itself is instant**: "Show N books", Save, Delete, Undo and
-  Retry unmount at once, because what the reader looks at next is the result.
+- **The series form on a wide screen switches back to the header at once.** It is part of the
+  page there, not an overlay, so Done and Cancel change the mode instead of closing anything.
+- **Deleting a series on a phone slides only the dialog away.** The form's sheet goes with the
+  page when the app moves to the library.
 - **The account menu and the list boxes close instantly.** The menu is a native `<details>`;
   animating its close needs script for one rarely used menu.
 - **A kept element slides back in.** When a parent keeps a closed drawer, dialog or popover,
