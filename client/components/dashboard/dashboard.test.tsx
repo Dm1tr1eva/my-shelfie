@@ -276,6 +276,27 @@ describe("Home after sign-in", () => {
     animations.mockRestore();
   });
 
+  it("slides Where are you now away at once on its Finished, and the card shows a failed finish", async () => {
+    useWideScreen();
+    const animations = pretendAnimations();
+    const calls = serve(fullStats(), (call) => {
+      if (call.method === "POST") return { status: 201, body: {} };
+      if (call.method === "PATCH") return { status: 500, body: { error: "Failed to update book" } };
+    });
+    await renderHome();
+
+    fireEvent.click(screen.getByRole("button", { name: "Mark page" }));
+    const dialog = screen.getByRole("dialog", { name: "Where are you now?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Finished" }));
+
+    expect(dialog.className).toContain("animate-pop-out");
+    finishAnimation(dialog);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Failed to update book");
+    expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
+    animations.mockRestore();
+  });
+
   it("adds the quick steps to the page, stops at the last page, and converts to a percent", async () => {
     const calls = serve(fullStats(), (call) =>
       call.method === "POST" && call.path === "/api/progress"
