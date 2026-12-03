@@ -109,4 +109,23 @@ describe("Toast", () => {
     expect(onDismiss).toHaveBeenCalledOnce();
     animations.mockRestore();
   });
+
+  it("runs Undo at once, once, and slides away before it is dismissed", () => {
+    const animations = pretendAnimations();
+    const onUndo = vi.fn();
+    const onDismiss = renderToast({ id: 1, tone: "done", text: "Saved", onUndo });
+    const card = screen.getByText("Saved").parentElement as HTMLElement;
+    const undo = screen.getByRole("button", { name: "Undo" });
+
+    fireEvent.click(undo);
+    fireEvent.click(undo);
+
+    expect(onUndo).toHaveBeenCalledOnce();
+    expect(undo).toBeDisabled();
+    expect(card.className).toContain("animate-rise-out");
+    expect(onDismiss).not.toHaveBeenCalled();
+    finishAnimation(card);
+    expect(onDismiss).toHaveBeenCalledOnce();
+    animations.mockRestore();
+  });
 });

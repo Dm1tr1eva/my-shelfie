@@ -74,12 +74,28 @@ function ToastCard({
       )}
       <span className="min-w-0 py-1 font-medium">{toast.text}</span>
       {onUndo && (
-        <button type="button" onClick={() => onAct(onUndo)} className={TOAST_BUTTON}>
+        <button
+          type="button"
+          disabled={leaving}
+          onClick={() => {
+            onAct(onUndo);
+            leave();
+          }}
+          className={TOAST_BUTTON}
+        >
           {t("shell.toast.undo")}
         </button>
       )}
       {onRetry && (
-        <button type="button" onClick={() => onAct(onRetry)} className={TOAST_BUTTON}>
+        <button
+          type="button"
+          disabled={leaving}
+          onClick={() => {
+            onAct(onRetry);
+            leave();
+          }}
+          className={TOAST_BUTTON}
+        >
           {t("shell.toast.retry")}
         </button>
       )}
@@ -102,7 +118,6 @@ export function Toast({ toast, onDismiss }: { toast: ToastMessage | null; onDism
 
   function act(action: () => void) {
     const dialog = region.current?.closest<HTMLElement>('[role="dialog"]');
-    onDismiss();
     action();
     dialog?.focus();
   }
