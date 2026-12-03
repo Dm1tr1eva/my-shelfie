@@ -678,6 +678,10 @@ describe("BookPanel", () => {
       );
 
       expect(await screen.findByRole("alert")).toHaveTextContent("Could not delete the book.");
+      const dialog = screen.getByRole("alertdialog");
+      await waitFor(() => expect(dialog.className).toContain("animate-pop-out"));
+      finishAnimation(dialog);
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
       expect(panel.className).not.toContain("-out");
       expect(router.back).not.toHaveBeenCalled();
       animations.mockRestore();

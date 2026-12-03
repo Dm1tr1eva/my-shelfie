@@ -691,6 +691,27 @@ describe("SeriesPage", () => {
       animations.mockRestore();
     });
 
+    it("slides the dialog away and keeps the form with its error when the series cannot be deleted", async () => {
+      const animations = pretendAnimations();
+      await open(SAGA, { onDelete: () => ({ status: 500, body: { error: "Failed" } }) });
+      const form = await startEditing();
+      const sheet = screen.getByRole("dialog");
+
+      fireEvent.click(within(form).getByRole("button", { name: "Delete series" }));
+      const dialog = screen.getByRole("alertdialog");
+      fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+      expect(await within(form).findByRole("alert")).toHaveTextContent(
+        "Could not delete the series",
+      );
+      await waitFor(() => expect(dialog.className).toContain("animate-pop-out"));
+      finishAnimation(dialog);
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      expect(sheet.className).not.toContain("-out");
+      expect(router.push).not.toHaveBeenCalled();
+      animations.mockRestore();
+    });
+
     it("stays when the series could not be deleted", async () => {
       await open(SAGA, { onDelete: () => ({ status: 500, body: { error: "Failed" } }) });
       const form = await startEditing();
@@ -703,7 +724,7 @@ describe("SeriesPage", () => {
       expect(await within(form).findByRole("alert")).toHaveTextContent(
         "Could not delete the series",
       );
-      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
       expect(router.push).not.toHaveBeenCalled();
     });
   });

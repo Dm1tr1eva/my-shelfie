@@ -325,17 +325,17 @@ function DeleteBook({
   const closePanel = useOverlayClose(onDeleted);
   const [asking, setAsking] = useState(false);
   const [pending, setPending] = useState(false);
-  const [deleted, setDeleted] = useState(false);
+  const [outcome, setOutcome] = useState<"deleted" | "failed" | null>(null);
 
   async function confirm() {
     setPending(true);
     try {
       await deleteBook(book.id);
-      setDeleted(true);
+      setOutcome("deleted");
       closePanel();
     } catch {
       setPending(false);
-      setAsking(false);
+      setOutcome("failed");
       onFailed();
     }
   }
@@ -357,8 +357,15 @@ function DeleteBook({
           cancelLabel={t("book.panel.delete.cancel")}
           confirmLabel={t("book.panel.delete.confirm")}
           pending={pending}
-          closing={deleted}
-          onClosed={() => true}
+          closing={outcome !== null}
+          onClosed={
+            outcome === "deleted"
+              ? () => true
+              : () => {
+                  setAsking(false);
+                  setOutcome(null);
+                }
+          }
           onCancel={() => setAsking(false)}
           onConfirm={() => void confirm()}
         />
