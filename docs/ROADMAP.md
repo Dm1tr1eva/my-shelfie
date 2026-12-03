@@ -271,7 +271,6 @@ in steps, each on its own branch:
    wishlist or the library after "Add N books", like every other closing by an action (see the
    trade-off in [features/interaction-states.md](features/interaction-states.md)); the rest to be
    planned
-20. ⬜ The following steps: to be planned
 
 ## Course submission MVP — done 2026-10-09
 
