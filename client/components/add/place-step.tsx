@@ -166,7 +166,7 @@ export function PlaceStep({
   series: Series[];
   books: Book[];
   saving: boolean;
-  error: string | null;
+  error: React.ReactNode;
   onOwnership: (ownership: Ownership) => void;
   onBack: () => void;
   onSave: (plan: AddPlan) => void;
@@ -274,7 +274,10 @@ export function PlaceStep({
 
     if (where.kind === "standalone") return { target: { kind: "none" }, books: [main()] };
     if (where.kind === "guess" && found) {
-      return { target: seriesTargetFrom(found), books: [main(found.number)] };
+      const target: AddPlan["target"] = own
+        ? { kind: "existing", series: own, addExpected: [] }
+        : { kind: "new", data: { title: found.series.name, author } };
+      return { target, books: [main(found.number)] };
     }
     if (where.kind === "new") {
       const number = parseNumber(where.number);
@@ -524,14 +527,10 @@ export function PlaceStep({
         </fieldset>
       )}
 
-      {error && (
-        <p role="alert" className="font-semibold text-burgundy">
-          {error}
-        </p>
-      )}
+      {error}
 
       <div className="sticky bottom-0 -mx-5 -mb-4 mt-auto flex items-center justify-between gap-3 border-t border-mist bg-card px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:-mx-6 md:px-6">
-        <button type="button" onClick={onBack} className="btn-outline">
+        <button type="button" disabled={saving} onClick={onBack} className="btn-outline">
           {t("add.where.cancel")}
         </button>
         <button

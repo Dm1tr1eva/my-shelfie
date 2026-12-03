@@ -55,6 +55,8 @@ type World = {
   series: Series[];
   lookup: { status?: number; body?: unknown; wait?: Promise<unknown> };
   failBookAt?: number;
+  failDeletes?: boolean;
+  keepCreatedSeries?: boolean;
 };
 
 let world: World;
@@ -69,7 +71,9 @@ function serve() {
     if (method === "GET" && path === "/api/series") return { body: { series: world.series } };
     if (method === "POST" && path === "/api/series/lookup") return world.lookup;
     if (method === "POST" && path === "/api/series") {
-      return { body: series({ ...(body as Partial<Series>), id: "new-series" }) };
+      const created = series({ ...(body as Partial<Series>), id: "new-series" });
+      if (world.keepCreatedSeries) world.series = [...world.series, created];
+      return { body: created };
     }
     if (method === "POST" && path === "/api/books") {
       made += 1;
@@ -85,7 +89,11 @@ function serve() {
     if (method === "PATCH" && path.startsWith("/api/books/")) {
       return { body: book({ id: path.split("/").pop(), ...(body as Partial<Book>) }) };
     }
-    if (method === "DELETE") return { status: 204 };
+    if (method === "DELETE") {
+      return world.failDeletes
+        ? { status: 500, body: { error: "Failed to delete book" } }
+        : { status: 204 };
+    }
     return undefined;
   });
 }
@@ -487,16 +495,34 @@ describe("the Add a book window", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/new-series"));
-    expect(sent("POST", "/api/series")[0].body).toMatchObject({
+    expect(sent("POST", "/api/series")[0].body).toEqual({
       title: "Шестерка воронов",
-      status: "complete",
+      author: "Ли Бардуго",
     });
+    expect(sent("POST", "/api/books")[0].body).toMatchObject({
+      seriesId: "new-series",
+      seriesNumber: 1,
+    });
+  });
+
+  it("adds the AI's unsure guess to the reader's own series without touching its expected numbers", async () => {
+    world.lookup = { body: { ...SIX, confidence: "low" } };
+    world.series = [series({ id: "own", title: "Шестерка воронов", author: "Ли Бардуго" })];
+    show();
+    await searchAndPick();
+
+    fireEvent.click(await screen.findByRole("radio", { name: /Series “Шестерка воронов” #1/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/own"));
+    expect(sent("PATCH", "/api/series/own")).toHaveLength(0);
+    expect(sent("POST", "/api/books")[0].body).toMatchObject({ seriesId: "own", seriesNumber: 1 });
   });
 
   for (const [status, error, text] of [
     [429, "Daily series lookup limit reached", "You have used today's series searches"],
     [502, "Series lookup is unavailable right now", "Series search is unavailable right now"],
-    [503, "Series lookup is not configured", "Series search is not set up on this server"],
+    [503, "Series lookup is not configured", "Series search is not available right now"],
   ] as const) {
     it(`falls back to Where to add when the lookup answers ${status}, saying why`, async () => {
       world.lookup = { status, body: { error } };
@@ -567,6 +593,68 @@ describe("the Add a book window", () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
+  it("says some books may be saved when the rollback fails too, removes them on request, and a retry reuses the series", async () => {
+    world.failBookAt = 2;
+    world.failDeletes = true;
+    world.keepCreatedSeries = true;
+    show();
+    await searchAndPick();
+    const others = await screen.findByRole("region", {
+      name: "Other books of the series · mark what you have",
+    });
+    fireEvent.click(
+      within(within(others).getByText("Продажное королевство").closest("li")!).getByRole("button", {
+        name: "Have",
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 books" }));
+
+    expect(
+      await screen.findByText(/Not all the books were added, and some may have been saved./),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing was saved/)).not.toBeInTheDocument();
+    expect(await screen.findByText("Already in your library")).toBeInTheDocument();
+
+    world.failDeletes = false;
+    fireEvent.click(screen.getByRole("button", { name: "Remove what was saved" }));
+
+    expect(await screen.findByText("Removed. Nothing was added.")).toBeInTheDocument();
+    expect(sent("DELETE", "/api/books/new-book-1")).toHaveLength(2);
+    expect(sent("DELETE", "/api/series/new-series")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Remove what was saved" })).not.toBeInTheDocument();
+  });
+
+  it("cannot be closed or left while it is saving", async () => {
+    let finish: (value?: unknown) => void = () => {};
+    show();
+    await searchAndPick();
+    await screen.findByRole("region", { name: "Шестерка воронов" });
+    const holding = new Promise((resolve) => {
+      finish = resolve;
+    });
+    const fetchNow = globalThis.fetch;
+    vi.stubGlobal("fetch", async (...args: Parameters<typeof fetch>) => {
+      const [url, init] = args;
+      if (String(url).endsWith("/api/series") && init?.method === "POST") await holding;
+      return fetchNow(...args);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+
+    expect(await screen.findByRole("button", { name: "Adding..." })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Back to search" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.keyDown(document, { key: "Escape" });
+    await act(async () => {});
+    expect(router.back).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    finish();
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/new-series"));
+    expect(router.back).not.toHaveBeenCalled();
+  });
+
   it("moves a wanted book already on the wishlist to the library from the results", async () => {
     world.books = [
       book({ id: "w", title: "Шестерка воронов", ownership: "wanted", googleVolumeId: "vol-six" }),
@@ -594,12 +682,12 @@ describe("the Add a book window", () => {
   it("closes back to the page underneath, or to the library on a direct visit", async () => {
     const { unmount } = show();
     fireEvent.click(await screen.findByRole("button", { name: "Close" }));
-    expect(router.back).toHaveBeenCalled();
+    await waitFor(() => expect(router.back).toHaveBeenCalled());
     unmount();
 
     show("library");
     fireEvent.click(await screen.findByRole("button", { name: "Close" }));
-    expect(router.replace).toHaveBeenCalledWith("/library");
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/library"));
   });
 
   it("stays hidden off /add", async () => {

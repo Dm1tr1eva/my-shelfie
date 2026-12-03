@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Drawer } from "@/components/drawer";
 import { ArrowLeftIcon } from "@/components/icons";
 import { UNDO_TOAST_DURATION_MS } from "@/components/toast";
-import { useAddBooks, type Added, type AddPlan } from "@/lib/add-books";
+import { AddFailed, useAddBooks, type Added, type AddPlan } from "@/lib/add-books";
 import { useBookActions, useBooks, type Book } from "@/lib/books";
 import { showFlashToast } from "@/lib/flash-toast";
 import { useT } from "@/lib/i18n";
@@ -47,6 +47,7 @@ function AddWindow({
   const [pick, setPick] = useState<Pick | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [leftover, setLeftover] = useState<Added | null>(null);
 
   const slotSeries =
     seriesId && !slotLeft ? series.find((item) => item.id === seriesId) : undefined;
@@ -106,7 +107,24 @@ function AddWindow({
         onUndo: () => void undoAdded(added, destination),
       });
     } catch (err) {
-      setError(`${t("add.place.saveFailed")} ${translateError(err, t)}`);
+      const failed = err instanceof AddFailed ? err : new AddFailed(err, null);
+      setLeftover(failed.leftover);
+      setError(
+        `${t(failed.leftover ? "add.place.partlySaved" : "add.place.saveFailed")} ${translateError(failed.reason, t)}`,
+      );
+      setSaving(false);
+    }
+  }
+
+  async function removeLeftover(added: Added) {
+    setSaving(true);
+    try {
+      await undo(added);
+      setLeftover(null);
+      setError(t("add.place.leftoverRemoved"));
+    } catch (err) {
+      setError(`${t("add.place.partlySaved")} ${translateError(err, t)}`);
+    } finally {
       setSaving(false);
     }
   }
@@ -155,6 +173,7 @@ function AddWindow({
   const header = pick ? (
     <button
       type="button"
+      disabled={saving}
       onClick={() => setPick(null)}
       className="inline-flex min-h-11 items-center gap-2 rounded-pill px-2 font-semibold text-navy hover:bg-beige active:bg-mist"
     >
@@ -165,12 +184,29 @@ function AddWindow({
     <h2 className="text-[26px] font-semibold leading-tight md:text-[28px]">{title}</h2>
   );
 
+  const saveError = error && (
+    <div role="alert" className="flex flex-col items-start gap-2">
+      <p className="font-semibold text-burgundy">{error}</p>
+      {leftover && (
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => void removeLeftover(leftover)}
+          className="btn-outline"
+        >
+          {t("add.place.removeLeftover")}
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <Drawer
       centered
       label={title}
       header={header}
       onClose={close}
+      beforeClose={() => !saving}
       className="md:w-[600px] xl:w-[680px]"
     >
       {pick ? (
@@ -180,7 +216,7 @@ function AddWindow({
           series={series}
           books={books}
           saving={saving}
-          error={error}
+          error={saveError}
           onOwnership={(ownership) => setPick({ ...pick, ownership })}
           onBack={() => setPick(null)}
           onSave={(plan) => void commit(plan)}
@@ -211,11 +247,7 @@ function AddWindow({
             onPick={choose}
             onMove={(book) => void move(book)}
           />
-          {error && (
-            <p role="alert" className="mt-4 font-semibold text-burgundy">
-              {error}
-            </p>
-          )}
+          {saveError && <div className="mt-4">{saveError}</div>}
         </>
       )}
     </Drawer>

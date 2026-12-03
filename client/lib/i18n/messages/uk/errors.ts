@@ -36,7 +36,7 @@ export const errors: Localized<typeof en> = {
     failedSaveGoal: "Не вийшло зберегти мету",
     lookupLimit: "Пошуки серій на сьогодні закінчилися. Додайте книжку вручну або спробуйте завтра",
     lookupUnavailable: "Пошук серій зараз не працює. Спробуйте трохи пізніше",
-    lookupNotConfigured: "Пошук серій на цьому сервері не налаштовано",
+    lookupNotConfigured: "Пошук серій зараз недоступний",
     failedLookup: "Не вийшло знайти серію",
     unknownSeries: "такої серії немає",
     needsSeriesId: "спочатку потрібно вибрати серію",

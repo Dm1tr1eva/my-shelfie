@@ -77,6 +77,9 @@ export const add: Localized<typeof en> = {
     },
     adding: "Додаю...",
     saveFailed: "Не вдалося додати книгу. Нічого не збережено.",
+    partlySaved: "Не всі книжки додалися, і частина могла зберегтися.",
+    removeLeftover: "Прибрати збережене",
+    leftoverRemoved: "Прибрано. Нічого не додано.",
   },
   where: {
     heading: "Куди додати?",

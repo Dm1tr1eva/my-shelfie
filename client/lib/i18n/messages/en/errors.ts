@@ -33,7 +33,7 @@ export const errors = {
     failedSaveGoal: "Failed to save the goal",
     lookupLimit: "You have used today's series searches. Add the book by hand or try tomorrow",
     lookupUnavailable: "Series search is unavailable right now",
-    lookupNotConfigured: "Series search is not set up on this server",
+    lookupNotConfigured: "Series search is not available right now",
     failedLookup: "Failed to look up the series",
     unknownSeries: "unknown series",
     needsSeriesId: "needs a seriesId",

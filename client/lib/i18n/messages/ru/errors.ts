@@ -37,7 +37,7 @@ export const errors: Localized<typeof en> = {
     lookupLimit:
       "Поиски серий на сегодня закончились. Добавьте книгу вручную или попробуйте завтра",
     lookupUnavailable: "Поиск серий сейчас не работает. Попробуйте чуть позже",
-    lookupNotConfigured: "Поиск серий на этом сервере не настроен",
+    lookupNotConfigured: "Поиск серий сейчас недоступен",
     failedLookup: "Не получилось найти серию",
     unknownSeries: "такой серии нет",
     needsSeriesId: "сначала нужно выбрать серию",

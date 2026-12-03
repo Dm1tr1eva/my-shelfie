@@ -64,6 +64,9 @@ export const add = {
     addMany: { one: "Add {count} book", other: "Add {count} books" },
     adding: "Adding...",
     saveFailed: "Could not add the book. Nothing was saved.",
+    partlySaved: "Not all the books were added, and some may have been saved.",
+    removeLeftover: "Remove what was saved",
+    leftoverRemoved: "Removed. Nothing was added.",
   },
   where: {
     heading: "Where to add it?",

@@ -22,6 +22,15 @@ export type Added = {
   expectedBefore?: { seriesId: string; expected: ExpectedBook[] };
 };
 
+export class AddFailed extends Error {
+  constructor(
+    readonly reason: unknown,
+    readonly leftover: Added | null,
+  ) {
+    super("Adding the books failed");
+  }
+}
+
 function seriesPath(id: string) {
   return `/api/series/${id}`;
 }
@@ -89,9 +98,14 @@ export function useAddBooks() {
           added.bookIds.push(created.id);
         }
       } catch (err) {
-        await removeAdded(added).catch(() => undefined);
+        let leftover: Added | null = null;
+        try {
+          await removeAdded(added);
+        } catch {
+          leftover = added;
+        }
         await mutate(isLibraryKey);
-        throw err;
+        throw new AddFailed(err, leftover);
       }
 
       await mutate(isLibraryKey);

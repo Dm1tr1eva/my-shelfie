@@ -41,7 +41,7 @@ describe("translateServerError", () => {
       "Пошук серій зараз не працює. Спробуйте трохи пізніше",
     );
     expect(translateServerError("Series lookup is not configured", ru)).toBe(
-      "Поиск серий на этом сервере не настроен",
+      "Поиск серий сейчас недоступен",
     );
     expect(translateServerError("Failed to look up the series", uk)).toBe("Не вийшло знайти серію");
   });
