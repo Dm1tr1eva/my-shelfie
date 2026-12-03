@@ -20,8 +20,6 @@ function placeholders(message: Message) {
 
 const english = leaves(messages.en);
 
-const NOT_YET_REWRITTEN = ["add."];
-
 const INFORMAL = {
   ru: "ты|тебя|тебе|тобой|твой|твоя|твоё|твои|твоих|твоим|твоими|твою|твоей|твоего|твоему|добавь|попробуй|проверь|введи|войди|выбери|нажми|отметь|напиши|открой|сохрани|заведи|создай|повтори|укажи|найди|посмотри|смотри|удали|убери|оставь|подожди|прочитай|читай|загляни|глянь|верни|сбрось|\\p{L}+(?:ешь|ёшь|ишь)(?:ся)?",
   uk: "ти|тебе|тобою|тобі|твій|твоя|твоє|твої|твого|твоїх|твоїм|твою|твоєї|твоєму|додай|спробуй|перевір|введи|увійди|обери|вибери|натисни|познач|напиши|відкрий|збережи|заведи|створи|повтори|вкажи|знайди|подивись|дивись|видали|прибери|залиш|зачекай|прочитай|читай|зазирни|глянь|поверни|скинь|\\p{L}+(?:еш|єш|иш|їш)(?:ся)?",
@@ -58,7 +56,6 @@ describe.each(["ru", "uk"] as const)("the %s messages", (locale) => {
     const informal = new RegExp(`(?<!\\p{L})(${INFORMAL[locale]})(?!\\p{L})`, "iu");
 
     for (const [key, message] of translated) {
-      if (NOT_YET_REWRITTEN.some((prefix) => key.startsWith(prefix))) continue;
       for (const text of texts(message)) {
         const found = [...text.matchAll(new RegExp(informal, "giu"))]
           .map((match) => match[0])

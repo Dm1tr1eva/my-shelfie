@@ -166,7 +166,7 @@ describe("the Add a book window", () => {
 
     await searchAndPick();
 
-    expect(await screen.findByText("Looking for the series...")).toBeInTheDocument();
+    expect(await screen.findByText("Looking for the series…")).toBeInTheDocument();
     expect(sent("POST", "/api/series/lookup")[0].body).toEqual({
       title: "Шестерка воронов",
       authors: ["Ли Бардуго"],
@@ -487,7 +487,7 @@ describe("the Add a book window", () => {
     show();
     await searchAndPick();
 
-    expect(await screen.findByText("AI is not sure, check")).toBeInTheDocument();
+    expect(await screen.findByText("AI can be wrong — please check")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Шестерка воронов" })).not.toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /New series/ })).toBeChecked();
     expect(screen.getByRole("textbox", { name: "Series name" })).toHaveValue("Шестерка воронов");
@@ -546,7 +546,7 @@ describe("the Add a book window", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Cancel the series search" }));
     await act(async () => {});
 
-    expect(screen.queryByText("Looking for the series...")).not.toBeInTheDocument();
+    expect(screen.queryByText("Looking for the series…")).not.toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /Standalone book/ })).toBeChecked();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
@@ -739,7 +739,7 @@ describe("the Add a book window", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
 
-    expect(await screen.findByRole("button", { name: "Adding..." })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Adding…" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Back to search" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
@@ -876,7 +876,7 @@ describe("the window in other languages", () => {
     act(() => setLocale("ru"));
     show();
 
-    fireEvent.change(await screen.findByRole("searchbox", { name: "Поиск в Google Книгах" }), {
+    fireEvent.change(await screen.findByRole("searchbox", { name: "Поиск в Google Books" }), {
       target: { value: "шестерка" },
     });
     const row = (await screen.findByText("Шестерка воронов")).closest("li")!;
@@ -884,7 +884,9 @@ describe("the window in other languages", () => {
 
     expect(await screen.findByText("Это #1 в серии")).toBeInTheDocument();
     expect(screen.getByText("Ли Бардуго · 3 книги · завершена")).toBeInTheDocument();
-    const others = screen.getByRole("region", { name: "Остальные книги серии · отметь, что есть" });
+    const others = screen.getByRole("region", {
+      name: "Остальные книги серии · отметьте, что есть",
+    });
     fireEvent.click(
       within(within(others).getByText("Продажное королевство").closest("li")!).getByRole("button", {
         name: "Хочу",
@@ -892,5 +894,26 @@ describe("the window in other languages", () => {
     );
     expect(screen.getByRole("button", { name: "Добавить 2 книги" })).toBeInTheDocument();
     expect(within(others).getByText("ещё не вышла")).toBeInTheDocument();
+  });
+
+  it("speaks Ukrainian on the series card, says книжка and counts the books", async () => {
+    act(() => setLocale("uk"));
+    show();
+
+    fireEvent.change(await screen.findByRole("searchbox", { name: "Пошук у Google Books" }), {
+      target: { value: "шестерка" },
+    });
+    const row = (await screen.findByText("Шестерка воронов")).closest("li")!;
+    fireEvent.click(within(row).getByRole("button", { name: "Є" }));
+
+    expect(await screen.findByText("Це #1 у серії")).toBeInTheDocument();
+    expect(screen.getByText("Ли Бардуго · 3 книжки · завершена")).toBeInTheDocument();
+    const others = screen.getByRole("region", { name: "Інші книжки серії · позначте, що є" });
+    fireEvent.click(
+      within(within(others).getByText("Продажное королевство").closest("li")!).getByRole("button", {
+        name: "Хочу",
+      }),
+    );
+    expect(screen.getByRole("button", { name: "Додати 2 книжки" })).toBeInTheDocument();
   });
 });
