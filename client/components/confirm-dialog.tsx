@@ -42,26 +42,40 @@ export function ConfirmDialog({
     else leave();
   }
 
+  const dismissLater = useRef(dismiss);
+
+  useEffect(() => {
+    dismissLater.current = dismiss;
+  });
+
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     cancel.current?.focus();
-    return () => opener?.focus();
+
+    function onEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      dismissLater.current();
+    }
+    document.addEventListener("keydown", onEscape, true);
+
+    return () => {
+      document.removeEventListener("keydown", onEscape, true);
+      opener?.focus();
+    };
   }, []);
 
   function onKeyDown(event: React.KeyboardEvent) {
     event.stopPropagation();
 
-    if (event.key === "Escape") {
-      event.preventDefault();
-      dismiss();
-      return;
-    }
-
     if (event.key !== "Tab" || !box.current) return;
     const items = [...box.current.querySelectorAll<HTMLElement>("button:not([disabled])")];
     const first = items[0];
     const last = items[items.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
+    if (!first || !last) {
+      event.preventDefault();
+    } else if (event.shiftKey && document.activeElement === first) {
       event.preventDefault();
       last.focus();
     } else if (!event.shiftKey && document.activeElement === last) {

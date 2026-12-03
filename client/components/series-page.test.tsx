@@ -690,6 +690,9 @@ describe("SeriesPage", () => {
       expect(dialog).toHaveFocus();
       fireEvent.click(cancel);
       fireEvent.keyDown(dialog, { key: "Escape" });
+      fireEvent.click(dialog.previousElementSibling as HTMLElement);
+      act(() => (document.activeElement as HTMLElement).blur());
+      fireEvent.keyDown(document.body, { key: "Escape" });
       await act(() => later(20));
       expect(screen.getByRole("alertdialog")).toBe(dialog);
       expect(screen.getByRole("dialog")).toBeInTheDocument();

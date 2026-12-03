@@ -72,8 +72,9 @@ already decided; outside an overlay it calls the fallback): "Show N books" appli
 once and then slides the panel away, the series form's Done and Cancel, the goal editor's Save
 and Cancel, Where are you now's Save and Cancel. A confirmation runs its action itself:
 `ConfirmDialog` awaits `onConfirm`, which says whether it succeeded, with both buttons, Escape and
-the scrim unavailable meanwhile, so a slow delete cannot be cancelled into a deleted item the
-reader still looks at. On success it slides away and calls `onConfirmed`; on failure it slides
+the scrim unavailable and the focus on the dialog meanwhile, so a slow delete cannot be cancelled
+into a deleted item the reader still looks at. While it is open it takes Escape on `document` in
+the capture phase, so the panel or sheet under it never hears Escape, wherever the focus is. On success it slides away and calls `onConfirmed`; on failure it slides
 away as if cancelled and the parent shows the error. Deleting a book slides the dialog and the
 panel away together, and the panel's `onClose` goes back once; deleting a series slides the
 dialog away and then goes to the library. A toast's Undo and Retry run at once and the toast

@@ -79,17 +79,19 @@ describe("ConfirmDialog", () => {
     expect(opener).toHaveFocus();
   });
 
-  it("marks Escape as handled for listeners on the same root, so a panel under it stays", () => {
+  it("keeps Escape from the listeners under it, wherever the focus is, so a panel under it stays", () => {
     render(<Harness />);
     open();
-    const handled: boolean[] = [];
-    const listen = (event: KeyboardEvent) => handled.push(event.defaultPrevented);
-    document.body.addEventListener("keydown", listen);
+    const heard: string[] = [];
+    const listen = (event: KeyboardEvent) => heard.push(event.key);
+    document.addEventListener("keydown", listen);
 
-    fireEvent.keyDown(screen.getByRole("button", { name: "Cancel" }), { key: "Escape" });
-    document.body.removeEventListener("keydown", listen);
+    act(() => (document.activeElement as HTMLElement).blur());
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    document.removeEventListener("keydown", listen);
 
-    expect(handled).toEqual([true]);
+    expect(heard).toEqual([]);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   it("keeps Tab between its two buttons", () => {
