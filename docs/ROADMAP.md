@@ -267,6 +267,10 @@ in steps, each on its own branch:
    close their panel, sheet, popover, dialog or toast through the same exit as ×, in
    `--duration-base`, only after the action succeeded; a navigation waits for the exit —
    [features/interaction-states.md](features/interaction-states.md)
+20. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
+   wishlist or the library after "Add N books", like every other closing by an action (see the
+   trade-off in [features/interaction-states.md](features/interaction-states.md)); the rest to be
+   planned
 20. ⬜ The following steps: to be planned
 
 ## Course submission MVP — done 2026-10-09

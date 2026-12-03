@@ -109,6 +109,11 @@ and tag-input lists pop in; toasts rise; the series details expand with a fade o
 - **The Add a book window** follows the rule; its own controls are listed in
   [add-book.md](add-book.md). `Drawer` with `centered` slides up as a sheet on a phone and pops
   in from 768px. The toast waits while the pointer or the keyboard focus is on it.
+- **The Add a book window leaves at once when its books are added.** It goes to the series, the
+  wishlist or the library straight away, and the window goes with the page instead of sliding
+  away first. Its state and its save live in `AddWindow`, outside the `Drawer` it renders, so
+  `useOverlayClose` cannot reach the window; leaving first needs either that state moved inside
+  the `Drawer` or a way for an owner to close its `Drawer`. That is its own step in the roadmap.
 - **Hover on touch screens** follows the browser: some keep the hover look until the next tap.
 
 ## Recovery
