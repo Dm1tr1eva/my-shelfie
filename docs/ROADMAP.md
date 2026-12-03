@@ -244,9 +244,9 @@ in steps, each on its own branch:
    `free` links become e-book links by `server/scripts/retire-free-links.js`, run before and
    again after the deploy, merging a free link into an e-book one with the same address —
    [features/books.md](features/books.md) (Recovery)
-16. 🟡 **Interface texts, 2026-11-26** — Russian and Ukrainian rewritten on «вы» / «ви», each in
+16. ✅ **Interface texts, 2026-12-03** — Russian and Ukrainian rewritten on «вы» / «ви», each in
    its own words, UK with «книжка»; errors say what failed and never mention the server; a test
-   fails on the informal «ты» / «ти». The add flow's texts follow once that step is merged —
+   fails on the informal «ты» / «ти» everywhere, the Add a book window included —
    [copy-guide.md](copy-guide.md)
 17. ✅ **Add a book window, 2026-12-03** — one window over the current page: search with
    Have / Want, the series card with its sources and the other books, one "Add N books", "Where

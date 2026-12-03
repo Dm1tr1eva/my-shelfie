@@ -1,6 +1,6 @@
 # Feature: interface languages
 
-**Last verified against code:** 2026-11-26
+**Last verified against code:** 2026-12-03
 
 ## What it does
 
@@ -22,8 +22,7 @@ Design and the reasons for an own small layer instead of a library:
   ще раз»), leave the pronoun out where they can («Сначала нужно войти в аккаунт»), reveal no
   gender, never say «купить» / «купити» and never mention the server in an error. Ukrainian
   says «книжка». The voice, the rules and the glossary are in [../copy-guide.md](../copy-guide.md);
-  `messages.test.ts` fails on the informal «ты» / «ти» outside the add flow, which is rewritten
-  in its own step.
+  `messages.test.ts` fails on the informal «ты» / «ти» in every area.
 
 ## Shape
 

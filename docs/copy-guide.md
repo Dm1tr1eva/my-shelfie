@@ -1,6 +1,6 @@
 # Copy guide: voice, rules and glossary (EN · RU · UK)
 
-**Last verified against the messages:** 2026-11-26
+**Last verified against the messages:** 2026-12-03
 
 How every visible string is written. Strings live in `client/lib/i18n/messages/<locale>/`;
 English is the source of keys, `messages.test.ts` keeps the three locales in step. Decided with
@@ -141,11 +141,6 @@ bureaucratic ("данный", "выполнить запрос", "пользов
 | AI | ИИ | ШІ | |
 | AI can be wrong, please check | ИИ может ошибаться — пожалуйста, проверьте | ШІ може помилятися — перевірте, будь ласка | |
 | Found in Google Books | Найдено в Google Books | Знайдено в Google Books | |
-
-## Not yet rewritten
-
-The texts of the "Add a book" flow (`add.*`) keep the earlier "ты" until that flow's own
-rewrite; `messages.test.ts` skips them (`NOT_YET_REWRITTEN`) and must stop skipping them then.
 
 ## What the test cannot catch
 
