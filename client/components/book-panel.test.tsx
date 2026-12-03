@@ -687,6 +687,31 @@ describe("BookPanel", () => {
       animations.mockRestore();
     });
 
+    it("asks again with a dialog that stays, after a delete that failed while Cancel was pressed", async () => {
+      let release: () => void = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await open(book({ id: "b1", title: "Ash" }), {
+        onDelete: () => ({ status: 500, body: { error: "Failed to delete book" }, wait: held }),
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: "Delete book" }));
+      const dialog = screen.getByRole("alertdialog");
+      fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      await act(async () => {
+        release();
+        await later(20);
+      });
+      expect(await screen.findByRole("alert")).toHaveTextContent("Could not delete the book.");
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+
+      fireEvent.click(screen.getByRole("button", { name: "Delete book" }));
+      await act(() => later(20));
+      expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    });
+
     it("Escape in the dialog closes only the dialog", async () => {
       await open(book({ id: "b1", title: "Ash" }));
 

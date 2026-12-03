@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { AutoTextarea } from "@/components/auto-textarea";
 import { BookCover } from "@/components/book-cover";
 import { CoverPicker } from "@/components/book-cover-picker";
@@ -30,7 +30,7 @@ import {
   type SaveBook,
 } from "@/lib/use-book-autosave";
 import { useRequireAuth } from "@/lib/use-require-auth";
-import { useOverlayClose } from "@/lib/use-exit";
+import { OverlayClose } from "@/lib/use-exit";
 
 type CloseBy = "back" | "library";
 
@@ -312,31 +312,25 @@ function OwnTags({ book, save }: { book: Book; save: SaveBook }) {
 function DeleteBook({
   book,
   series,
-  onDeleted,
   onFailed,
 }: {
   book: Book;
   series?: Series;
-  onDeleted: () => void;
   onFailed: () => void;
 }) {
   const t = useT();
   const { deleteBook } = useBookActions();
-  const closePanel = useOverlayClose(onDeleted);
+  const closePanel = useContext(OverlayClose);
   const [asking, setAsking] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [outcome, setOutcome] = useState<"deleted" | "failed" | null>(null);
 
   async function confirm() {
-    setPending(true);
     try {
       await deleteBook(book.id);
-      setOutcome("deleted");
-      closePanel();
+      closePanel?.();
+      return true;
     } catch {
-      setPending(false);
-      setOutcome("failed");
       onFailed();
+      return false;
     }
   }
 
@@ -356,33 +350,16 @@ function DeleteBook({
           }
           cancelLabel={t("book.panel.delete.cancel")}
           confirmLabel={t("book.panel.delete.confirm")}
-          pending={pending}
-          closing={outcome !== null}
-          onClosed={
-            outcome === "deleted"
-              ? () => true
-              : () => {
-                  setAsking(false);
-                  setOutcome(null);
-                }
-          }
           onCancel={() => setAsking(false)}
-          onConfirm={() => void confirm()}
+          onConfirm={confirm}
+          onConfirmed={() => true}
         />
       )}
     </div>
   );
 }
 
-function PanelContent({
-  book,
-  series,
-  onDeleted,
-}: {
-  book: Book;
-  series?: Series;
-  onDeleted: () => void;
-}) {
+function PanelContent({ book, series }: { book: Book; series?: Series }) {
   const t = useT();
   const { save, toast, show, dismiss } = useBookAutosave(book.id);
 
@@ -403,7 +380,6 @@ function PanelContent({
       <DeleteBook
         book={book}
         series={series}
-        onDeleted={onDeleted}
         onFailed={() => show({ tone: "error", text: t("book.panel.deleteFailed") })}
       />
       <Toast toast={toast} onDismiss={dismiss} />
@@ -501,9 +477,7 @@ export function BookPanel({ id, closeBy }: { id: string; closeBy: CloseBy }) {
             onRetry={reload}
           />
         )}
-        {book && !notFound && (
-          <PanelContent key={book.id} book={book} series={series} onDeleted={close} />
-        )}
+        {book && !notFound && <PanelContent key={book.id} book={book} series={series} />}
       </FlushContext.Provider>
     </Drawer>
   );

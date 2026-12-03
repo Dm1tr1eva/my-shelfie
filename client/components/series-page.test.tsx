@@ -674,6 +674,59 @@ describe("SeriesPage", () => {
       expect(calls.filter((call) => call.method === "DELETE")).toHaveLength(1);
     });
 
+    it("cannot be cancelled while the delete is under way, and leaves for the library once it is done", async () => {
+      let release: () => void = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await open(SAGA, { onDelete: () => ({ status: 204, wait: held }) });
+      const form = await startEditing();
+
+      fireEvent.click(within(form).getByRole("button", { name: "Delete series" }));
+      const dialog = screen.getByRole("alertdialog");
+      fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+      const cancel = within(dialog).getByRole("button", { name: "Cancel" });
+      await waitFor(() => expect(cancel).toBeDisabled());
+      expect(dialog).toHaveFocus();
+      fireEvent.click(cancel);
+      fireEvent.keyDown(dialog, { key: "Escape" });
+      await act(() => later(20));
+      expect(screen.getByRole("alertdialog")).toBe(dialog);
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+      await act(async () => {
+        release();
+        await later(20);
+      });
+      expect(router.push).toHaveBeenCalledOnce();
+      expect(router.push).toHaveBeenCalledWith("/library");
+    });
+
+    it("asks again with a dialog that stays, after a delete that failed while Cancel was pressed", async () => {
+      let release: () => void = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await open(SAGA, {
+        onDelete: () => ({ status: 500, body: { error: "Failed" }, wait: held }),
+      });
+      const form = await startEditing();
+
+      fireEvent.click(within(form).getByRole("button", { name: "Delete series" }));
+      const dialog = screen.getByRole("alertdialog");
+      fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      await act(async () => {
+        release();
+        await later(20);
+      });
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+
+      fireEvent.click(within(form).getByRole("button", { name: "Delete series" }));
+      await act(() => later(20));
+      expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    });
+
     it("slides the dialog away before it leaves for the library, once the series is deleted", async () => {
       const animations = pretendAnimations();
       await open();

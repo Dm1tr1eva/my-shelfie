@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { TrashIcon } from "@/components/icons";
 import { useExit, type ExitDone } from "@/lib/use-exit";
@@ -12,34 +12,35 @@ export function ConfirmDialog({
   confirmLabel,
   onCancel,
   onConfirm,
-  pending = false,
-  closing = false,
-  onClosed,
+  onConfirmed,
 }: {
   title: string;
   text: string;
   cancelLabel: string;
   confirmLabel: string;
   onCancel: () => void;
-  onConfirm: () => void;
-  pending?: boolean;
-  closing?: boolean;
-  onClosed?: ExitDone;
+  onConfirm: () => Promise<boolean>;
+  onConfirmed?: ExitDone;
 }) {
   const titleId = useId();
   const textId = useId();
   const box = useRef<HTMLDivElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const { leaving, leave, leaveThen, onAnimationEnd } = useExit(box, onCancel);
-  const leaveAfterAction = useRef(() => leaveThen(onClosed));
+  const [pending, setPending] = useState(false);
 
-  useEffect(() => {
-    leaveAfterAction.current = () => leaveThen(onClosed);
-  });
+  function dismiss() {
+    if (!pending) leave();
+  }
 
-  useEffect(() => {
-    if (closing) leaveAfterAction.current();
-  }, [closing]);
+  async function confirm() {
+    setPending(true);
+    box.current?.focus();
+    const done = await onConfirm();
+    setPending(false);
+    if (done) leaveThen(onConfirmed);
+    else leave();
+  }
 
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -52,7 +53,7 @@ export function ConfirmDialog({
 
     if (event.key === "Escape") {
       event.preventDefault();
-      leave();
+      dismiss();
       return;
     }
 
@@ -76,12 +77,13 @@ export function ConfirmDialog({
     >
       <div
         aria-hidden="true"
-        onClick={leave}
+        onClick={dismiss}
         className={`absolute inset-0 bg-scrim ${leaving ? "animate-fade-out" : "animate-fade-in"}`}
       />
       <div
         ref={box}
         role="alertdialog"
+        tabIndex={-1}
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={textId}
@@ -95,10 +97,21 @@ export function ConfirmDialog({
           {text}
         </p>
         <div className="mt-2 flex items-center justify-between gap-3">
-          <button ref={cancel} type="button" onClick={leave} className="btn-outline">
+          <button
+            ref={cancel}
+            type="button"
+            onClick={dismiss}
+            disabled={pending}
+            className="btn-outline"
+          >
             {cancelLabel}
           </button>
-          <button type="button" onClick={onConfirm} disabled={pending} className="btn-primary">
+          <button
+            type="button"
+            onClick={() => void confirm()}
+            disabled={pending || leaving}
+            className="btn-primary"
+          >
             <TrashIcon size={18} />
             {confirmLabel}
           </button>

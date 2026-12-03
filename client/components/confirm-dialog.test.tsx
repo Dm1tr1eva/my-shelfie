@@ -1,10 +1,26 @@
 import { describe, it, expect, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { ConfirmDialog } from "./confirm-dialog";
 import { finishAnimation, pretendAnimations } from "@/test/helpers";
 
-function Harness({ onConfirm = () => {} }: { onConfirm?: () => void }) {
+function held() {
+  let settle: (done: boolean) => void = () => {};
+  const promise = new Promise<boolean>((resolve) => {
+    settle = resolve;
+  });
+  return { promise, settle };
+}
+
+function Harness({
+  onConfirm = async () => true,
+  onCancel = () => {},
+  onConfirmed,
+}: {
+  onConfirm?: () => Promise<boolean>;
+  onCancel?: () => void;
+  onConfirmed?: () => void;
+}) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -18,8 +34,18 @@ function Harness({ onConfirm = () => {} }: { onConfirm?: () => void }) {
           text="This cannot be undone."
           cancelLabel="Cancel"
           confirmLabel="Delete"
-          onCancel={() => setOpen(false)}
+          onCancel={() => {
+            onCancel();
+            setOpen(false);
+          }}
           onConfirm={onConfirm}
+          onConfirmed={
+            onConfirmed &&
+            (() => {
+              onConfirmed();
+              setOpen(false);
+            })
+          }
         />
       )}
     </>
@@ -79,8 +105,8 @@ describe("ConfirmDialog", () => {
     expect(remove).toHaveFocus();
   });
 
-  it("confirms only with the destructive button", () => {
-    const onConfirm = vi.fn();
+  it("confirms only with the destructive button", async () => {
+    const onConfirm = vi.fn(async () => true);
     render(<Harness onConfirm={onConfirm} />);
     open();
 
@@ -88,7 +114,9 @@ describe("ConfirmDialog", () => {
     expect(onConfirm).not.toHaveBeenCalled();
 
     open();
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    });
     expect(onConfirm).toHaveBeenCalledOnce();
   });
 
@@ -107,53 +135,76 @@ describe("ConfirmDialog", () => {
     animations.mockRestore();
   });
 
-  it("slides away when its action is done and then hands over, without cancelling", () => {
+  it("waits for its action with Cancel, Escape and the backdrop unavailable, then slides away and hands over", async () => {
     const animations = pretendAnimations();
+    const action = held();
     const onCancel = vi.fn();
-    const onClosed = vi.fn();
-    const props = {
-      title: "Delete “Ash”?",
-      text: "This cannot be undone.",
-      cancelLabel: "Cancel",
-      confirmLabel: "Delete",
-      onCancel,
-      onConfirm: () => {},
-      onClosed,
-    };
-    const { rerender } = render(<ConfirmDialog {...props} />);
+    const onConfirmed = vi.fn();
+    render(
+      <Harness onConfirm={() => action.promise} onCancel={onCancel} onConfirmed={onConfirmed} />,
+    );
+    open();
     const dialog = screen.getByRole("alertdialog");
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    const remove = screen.getByRole("button", { name: "Delete" });
 
-    rerender(<ConfirmDialog {...props} closing />);
+    fireEvent.click(remove);
+    expect(cancel).toBeDisabled();
+    expect(remove).toBeDisabled();
+    fireEvent.click(cancel);
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    fireEvent.click(dialog.previousElementSibling as HTMLElement);
+    expect(dialog.className).not.toContain("-out");
 
+    await act(async () => action.settle(true));
     expect(dialog.className).toContain("animate-pop-out");
-    expect(onClosed).not.toHaveBeenCalled();
+    expect(remove).toBeDisabled();
+    expect(onConfirmed).not.toHaveBeenCalled();
     finishAnimation(dialog);
-    expect(onClosed).toHaveBeenCalledOnce();
+    expect(onConfirmed).toHaveBeenCalledOnce();
     expect(onCancel).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     animations.mockRestore();
   });
 
-  it("keeps handing over when Escape is pressed while it slides away after its action", () => {
+  it("slides away as if cancelled when its action fails", async () => {
     const animations = pretendAnimations();
+    const action = held();
     const onCancel = vi.fn();
-    const onClosed = vi.fn();
-    const props = {
-      title: "Delete “Ash”?",
-      text: "This cannot be undone.",
-      cancelLabel: "Cancel",
-      confirmLabel: "Delete",
-      onCancel,
-      onConfirm: () => {},
-      onClosed,
-    };
-    const { rerender } = render(<ConfirmDialog {...props} />);
+    const onConfirmed = vi.fn();
+    render(
+      <Harness onConfirm={() => action.promise} onCancel={onCancel} onConfirmed={onConfirmed} />,
+    );
+    open();
     const dialog = screen.getByRole("alertdialog");
 
-    rerender(<ConfirmDialog {...props} closing />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await act(async () => action.settle(false));
+    expect(dialog.className).toContain("animate-pop-out");
+    finishAnimation(dialog);
+
+    expect(onCancel).toHaveBeenCalledOnce();
+    expect(onConfirmed).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    animations.mockRestore();
+  });
+
+  it("keeps handing over when Escape is pressed while it slides away after its action", async () => {
+    const animations = pretendAnimations();
+    const onCancel = vi.fn();
+    const onConfirmed = vi.fn();
+    render(<Harness onCancel={onCancel} onConfirmed={onConfirmed} />);
+    open();
+    const dialog = screen.getByRole("alertdialog");
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    });
+    expect(dialog.className).toContain("animate-pop-out");
     fireEvent.keyDown(dialog, { key: "Escape" });
     finishAnimation(dialog);
 
-    expect(onClosed).toHaveBeenCalledOnce();
+    expect(onConfirmed).toHaveBeenCalledOnce();
     expect(onCancel).not.toHaveBeenCalled();
     animations.mockRestore();
   });

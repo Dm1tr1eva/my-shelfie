@@ -119,7 +119,6 @@ function SeriesForm({
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [asking, setAsking] = useState(false);
-  const [outcome, setOutcome] = useState<"deleted" | "failed" | null>(null);
 
   const titleMissing = title.trim() === "";
   const totalWrong = total.trim() !== "" && !isWholeIn(total, 1, TOTAL_MAX);
@@ -151,14 +150,12 @@ function SeriesForm({
   }
 
   async function remove() {
-    setPending(true);
     try {
       await deleteSeries(series.id);
-      setOutcome("deleted");
+      return true;
     } catch (err) {
-      setOutcome("failed");
-      setPending(false);
       setError(failureText(err, t, t("series.page.delete.failed")));
+      return false;
     }
   }
 
@@ -289,21 +286,12 @@ function SeriesForm({
           text={t("series.page.delete.text")}
           cancelLabel={t("series.page.delete.cancel")}
           confirmLabel={t("series.page.delete.confirm")}
-          pending={pending}
-          closing={outcome !== null}
-          onClosed={
-            outcome === "deleted"
-              ? () => {
-                  router.push("/library");
-                  return true;
-                }
-              : () => {
-                  setAsking(false);
-                  setOutcome(null);
-                }
-          }
           onCancel={() => setAsking(false)}
-          onConfirm={() => void remove()}
+          onConfirm={remove}
+          onConfirmed={() => {
+            router.push("/library");
+            return true;
+          }}
         />
       )}
     </form>
