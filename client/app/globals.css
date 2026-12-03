@@ -57,6 +57,7 @@
   --animate-sheet-out: sheet-out var(--duration-base) var(--ease-exit) both;
   --animate-panel-in: panel-in var(--duration-slow) var(--ease-standard) both;
   --animate-panel-out: panel-out var(--duration-base) var(--ease-exit) both;
+  --animate-still: still var(--duration-fast) var(--ease-standard) both;
 
   @keyframes fade-in {
     from {
@@ -110,6 +111,11 @@
   @keyframes panel-out {
     to {
       transform: translateX(100%);
+    }
+  }
+  @keyframes still {
+    to {
+      opacity: 1;
     }
   }
 }

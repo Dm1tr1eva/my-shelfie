@@ -398,12 +398,21 @@ function PanelContent({
   );
 }
 
+let placeholderShowing = false;
+
 export function BookPanelLoading() {
   const t = useT();
   const router = useRouter();
   const { id } = useParams<{ id: string }>();
   const book = useCachedBooks()?.find((item) => item.id === id);
   const series = useCachedSeriesList()?.find((item) => item.id === book?.seriesId);
+
+  useEffect(() => {
+    placeholderShowing = true;
+    return () => {
+      placeholderShowing = false;
+    };
+  }, []);
 
   return (
     <Drawer
@@ -452,6 +461,7 @@ export function BookPanel({ id, closeBy }: { id: string; closeBy: CloseBy }) {
       label={book?.title ?? t("shell.titles.book")}
       header={<PanelHeader book={book} series={series} />}
       beforeClose={flushAll}
+      appear={!placeholderShowing}
       onClose={() => {
         close();
         return true;

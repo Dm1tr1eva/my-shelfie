@@ -878,6 +878,47 @@ describe("BookPanel", () => {
       expect(router.back).toHaveBeenCalled();
     });
 
+    it("hands the placeholder over to the panel without sliding in a second time, and still slides out", async () => {
+      const animations = pretendAnimations();
+      serve(book({ id: "b1", title: "Ash" }));
+      const cache = new Map<string, unknown>([
+        [BOOK_LIST_KEY, { data: booksResponse([book({ id: "b1", title: "Ash" })]).body }],
+      ]);
+      const tree = (child: React.ReactNode) => (
+        <SWRConfig value={{ provider: () => cache as never, dedupingInterval: 0 }}>
+          <AuthProvider>{child}</AuthProvider>
+        </SWRConfig>
+      );
+      const { rerender } = render(tree(<BookPanelLoading />));
+      expect(screen.getByRole("dialog").className).toContain("animate-sheet-in");
+      await act(() => later(20));
+
+      rerender(tree(<BookPanel id="b1" closeBy="back" />));
+      const panel = await screen.findByRole("dialog", { name: "Ash" });
+      expect(panel.className).toContain("animate-still");
+      expect(panel.className).not.toContain("animate-sheet-in");
+
+      fireEvent.click(within(panel).getByRole("button", { name: "Close" }));
+      await waitFor(() => expect(panel.className).toContain("animate-panel-out"));
+      finishAnimation(panel);
+      expect(router.back).toHaveBeenCalled();
+      animations.mockRestore();
+    });
+
+    it("slides in as usual when it opens without a placeholder before it", async () => {
+      const placeholder = render(
+        <SWRConfig value={{ provider: () => new Map() }}>
+          <BookPanelLoading />
+        </SWRConfig>,
+      );
+      placeholder.unmount();
+      serve(book({ id: "b1", title: "Ash" }));
+      renderApp(<BookPanel id="b1" closeBy="back" />);
+
+      const panel = await screen.findByRole("dialog", { name: "Ash" });
+      expect(panel.className).toContain("animate-sheet-in");
+    });
+
     it("opens a placeholder panel named Book when the book is not in the cached list", () => {
       render(
         <SWRConfig value={{ provider: () => new Map() }}>
@@ -1065,6 +1106,8 @@ describe("BookPanel", () => {
         </>,
       );
       await screen.findByText("1 on the shelf");
+      await screen.findByRole("heading", { name: "Ash" });
+      await act(() => later(50));
       const lists = () => calls.filter((call) => call.path.startsWith("/api/books?")).length;
       const before = lists();
 

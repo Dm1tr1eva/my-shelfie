@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { XIcon } from "@/components/icons";
 import { FOCUSABLE } from "@/lib/focusable";
@@ -30,6 +30,7 @@ export function Drawer({
   tall = false,
   lightScrim = false,
   centered = false,
+  appear = true,
 }: {
   label: string;
   header: React.ReactNode;
@@ -41,9 +42,11 @@ export function Drawer({
   tall?: boolean;
   lightScrim?: boolean;
   centered?: boolean;
+  appear?: boolean;
 }) {
   const t = useT();
   const panel = useRef<HTMLDivElement>(null);
+  const [entering] = useState(appear);
   const { leaving, leave, onAnimationEnd } = useExit(panel, onClose);
   const onClient = useOnClient();
 
@@ -117,7 +120,7 @@ export function Drawer({
       <div
         aria-hidden="true"
         onClick={() => void requestLeave()}
-        className={`absolute inset-0 ${lightScrim ? "bg-scrim-light" : "bg-scrim"} ${leaving ? "animate-fade-out" : "animate-fade-in"}`}
+        className={`absolute inset-0 ${lightScrim ? "bg-scrim-light" : "bg-scrim"} ${leaving ? "animate-fade-out" : entering ? "animate-fade-in" : "animate-still"}`}
       />
       <div
         ref={panel}
@@ -129,8 +132,8 @@ export function Drawer({
         onAnimationEnd={onAnimationEnd}
         className={`relative flex w-full flex-col bg-card shadow-modal outline-none ${
           centered
-            ? `h-dvh md:h-auto md:max-h-[calc(100dvh-7rem)] md:rounded-modal ${leaving ? "animate-sheet-out md:animate-pop-out" : "animate-sheet-in md:animate-pop-in"}`
-            : `rounded-t-modal md:h-full md:max-h-none md:rounded-none ${tall ? "h-[calc(100dvh-2rem)]" : "max-h-[92dvh]"} ${leaving ? "animate-sheet-out md:animate-panel-out" : "animate-sheet-in md:animate-panel-in"}`
+            ? `h-dvh md:h-auto md:max-h-[calc(100dvh-7rem)] md:rounded-modal ${leaving ? "animate-sheet-out md:animate-pop-out" : entering ? "animate-sheet-in md:animate-pop-in" : "animate-still"}`
+            : `rounded-t-modal md:h-full md:max-h-none md:rounded-none ${tall ? "h-[calc(100dvh-2rem)]" : "max-h-[92dvh]"} ${leaving ? "animate-sheet-out md:animate-panel-out" : entering ? "animate-sheet-in md:animate-panel-in" : "animate-still"}`
         } ${className}`}
       >
         {!centered && (
