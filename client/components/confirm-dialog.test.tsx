@@ -106,4 +106,55 @@ describe("ConfirmDialog", () => {
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     animations.mockRestore();
   });
+
+  it("slides away when its action is done and then hands over, without cancelling", () => {
+    const animations = pretendAnimations();
+    const onCancel = vi.fn();
+    const onClosed = vi.fn();
+    const props = {
+      title: "Delete “Ash”?",
+      text: "This cannot be undone.",
+      cancelLabel: "Cancel",
+      confirmLabel: "Delete",
+      onCancel,
+      onConfirm: () => {},
+      onClosed,
+    };
+    const { rerender } = render(<ConfirmDialog {...props} />);
+    const dialog = screen.getByRole("alertdialog");
+
+    rerender(<ConfirmDialog {...props} closing />);
+
+    expect(dialog.className).toContain("animate-pop-out");
+    expect(onClosed).not.toHaveBeenCalled();
+    finishAnimation(dialog);
+    expect(onClosed).toHaveBeenCalledOnce();
+    expect(onCancel).not.toHaveBeenCalled();
+    animations.mockRestore();
+  });
+
+  it("keeps handing over when Escape is pressed while it slides away after its action", () => {
+    const animations = pretendAnimations();
+    const onCancel = vi.fn();
+    const onClosed = vi.fn();
+    const props = {
+      title: "Delete “Ash”?",
+      text: "This cannot be undone.",
+      cancelLabel: "Cancel",
+      confirmLabel: "Delete",
+      onCancel,
+      onConfirm: () => {},
+      onClosed,
+    };
+    const { rerender } = render(<ConfirmDialog {...props} />);
+    const dialog = screen.getByRole("alertdialog");
+
+    rerender(<ConfirmDialog {...props} closing />);
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    finishAnimation(dialog);
+
+    expect(onClosed).toHaveBeenCalledOnce();
+    expect(onCancel).not.toHaveBeenCalled();
+    animations.mockRestore();
+  });
 });

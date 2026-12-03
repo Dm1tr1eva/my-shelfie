@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { XIcon } from "@/components/icons";
 import { FOCUSABLE } from "@/lib/focusable";
 import { useT } from "@/lib/i18n";
-import { useExit, type ExitDone } from "@/lib/use-exit";
+import { OverlayClose, useExit, type ExitDone } from "@/lib/use-exit";
 
 function subscribeToNothing() {
   return () => {};
@@ -153,12 +153,14 @@ export function Drawer({
             <XIcon size={18} />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 md:px-6">{children}</div>
-        {footer && (
-          <div className="border-t border-mist px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:px-6">
-            {footer}
-          </div>
-        )}
+        <OverlayClose.Provider value={leave}>
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 md:px-6">{children}</div>
+          {footer && (
+            <div className="border-t border-mist px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:px-6">
+              {footer}
+            </div>
+          )}
+        </OverlayClose.Provider>
       </div>
     </div>,
     document.body,

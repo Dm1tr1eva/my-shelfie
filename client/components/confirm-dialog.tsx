@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { TrashIcon } from "@/components/icons";
-import { useExit } from "@/lib/use-exit";
+import { useExit, type ExitDone } from "@/lib/use-exit";
 
 export function ConfirmDialog({
   title,
@@ -13,6 +13,8 @@ export function ConfirmDialog({
   onCancel,
   onConfirm,
   pending = false,
+  closing = false,
+  onClosed,
 }: {
   title: string;
   text: string;
@@ -21,12 +23,23 @@ export function ConfirmDialog({
   onCancel: () => void;
   onConfirm: () => void;
   pending?: boolean;
+  closing?: boolean;
+  onClosed?: ExitDone;
 }) {
   const titleId = useId();
   const textId = useId();
   const box = useRef<HTMLDivElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
-  const { leaving, leave, onAnimationEnd } = useExit(box, onCancel);
+  const { leaving, leave, leaveThen, onAnimationEnd } = useExit(box, onCancel);
+  const leaveAfterAction = useRef(() => leaveThen(onClosed));
+
+  useEffect(() => {
+    leaveAfterAction.current = () => leaveThen(onClosed);
+  });
+
+  useEffect(() => {
+    if (closing) leaveAfterAction.current();
+  }, [closing]);
 
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;

@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { Drawer } from "@/components/drawer";
 import { FOCUSABLE } from "@/lib/focusable";
-import { useExit } from "@/lib/use-exit";
+import { OverlayClose, useExit } from "@/lib/use-exit";
 import { useMediaQuery } from "@/lib/use-media-query";
 
 const WIDE = "(min-width: 48rem)";
@@ -78,7 +78,7 @@ function PopoverCard({
         className={`absolute -top-1.5 h-3 w-3 rotate-45 border-l border-t border-beige bg-card ${ARROW[align]}`}
       />
       <p className="font-serif text-lg font-semibold">{label}</p>
-      {children}
+      <OverlayClose.Provider value={leave}>{children}</OverlayClose.Provider>
     </div>
   );
 }
