@@ -53,9 +53,10 @@ const SIX: LookupResult = {
 type World = {
   books: Book[];
   series: Series[];
-  lookup: { status?: number; body?: unknown; wait?: Promise<unknown> };
+  lookup: { status?: number; body?: unknown; wait?: Promise<unknown>; late?: boolean };
   failBookAt?: number;
   failDeletes?: boolean;
+  failDeleteOf?: string;
   keepCreatedSeries?: boolean;
 };
 
@@ -90,7 +91,7 @@ function serve() {
       return { body: book({ id: path.split("/").pop(), ...(body as Partial<Book>) }) };
     }
     if (method === "DELETE") {
-      return world.failDeletes
+      return world.failDeletes || (world.failDeleteOf && path.endsWith(`/${world.failDeleteOf}`))
         ? { status: 500, body: { error: "Failed to delete book" } }
         : { status: 204 };
     }
@@ -543,10 +544,107 @@ describe("the Add a book window", () => {
     await searchAndPick();
 
     fireEvent.click(await screen.findByRole("button", { name: "Cancel the series search" }));
+    await act(async () => {});
 
     expect(screen.queryByText("Looking for the series...")).not.toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /Standalone book/ })).toBeChecked();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("ignores a series answer that arrives after the search was cancelled", async () => {
+    let release: () => void = () => {};
+    world.lookup = {
+      body: SIX,
+      late: true,
+      wait: new Promise((resolve) => (release = () => resolve(null))),
+    };
+    show();
+    await searchAndPick();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel the series search" }));
+    await act(async () => release());
+
+    expect(screen.queryByText("This is #1 in the series")).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Standalone book/ })).toBeChecked();
+  });
+
+  it("does not search for the series again when Have and Want are switched", async () => {
+    show();
+    await searchAndPick();
+    await screen.findByText("This is #1 in the series");
+
+    const row = screen.getAllByRole("group", { name: "Have or want “Шестерка воронов”?" })[0];
+    fireEvent.click(within(row).getByRole("button", { name: "Want" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Have" }));
+    await act(async () => {});
+
+    expect(sent("POST", "/api/series/lookup")).toHaveLength(1);
+    expect(screen.getByText("This is #1 in the series")).toBeInTheDocument();
+  });
+
+  it("retries a failed Undo from where it stopped", async () => {
+    show();
+    await searchAndPick();
+    const others = await screen.findByRole("region", {
+      name: "Other books of the series · mark what you have",
+    });
+    fireEvent.click(
+      within(within(others).getByText("Продажное королевство").closest("li")!).getByRole("button", {
+        name: "Have",
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 books" }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/new-series"));
+    world.failDeleteOf = "new-book-2";
+
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    expect(await screen.findByText("Could not undo.")).toBeInTheDocument();
+    world.failDeleteOf = undefined;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+    await waitFor(() => expect(sent("DELETE", "/api/series/new-series")).toHaveLength(1));
+    expect(sent("DELETE", "/api/books/new-book-1")).toHaveLength(1);
+    expect(sent("DELETE", "/api/books/new-book-2")).toHaveLength(2);
+  });
+
+  it("does not expect a number the reader already has on the shelf", async () => {
+    world.series = [series({ id: "own", title: "Шестерка воронов", author: "Ли Бардуго" })];
+    world.books = [
+      book({
+        id: "pre",
+        title: "Третья книга",
+        seriesId: "own",
+        seriesNumber: 3,
+        ownership: "wanted",
+      }),
+    ];
+    show();
+    await searchAndPick();
+    fireEvent.click(await screen.findByRole("button", { name: "Add" }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/own"));
+    expect(sent("PATCH", "/api/series/own")).toHaveLength(0);
+  });
+
+  it("drops the note on a number the series has once Standalone is chosen", async () => {
+    world.series = [series({ id: "own", title: "Шестерка воронов", author: "Ли Бардуго" })];
+    world.books = [
+      book({ id: "paper", title: "Шестерка воронов", seriesId: "own", seriesNumber: 1 }),
+    ];
+    show();
+    await searchAndPick();
+    expect(await screen.findByText("#1 is already in the series")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Standalone book" }));
+
+    expect(screen.queryByText("#1 is already in the series")).not.toBeInTheDocument();
+  });
+
+  it("puts the cursor in the search box when it opens", async () => {
+    show();
+
+    const box = await screen.findByRole("searchbox", { name: "Search Google Books" });
+    await waitFor(() => expect(box).toHaveFocus());
   });
 
   it("adds a book typed by hand and looks up its series too", async () => {

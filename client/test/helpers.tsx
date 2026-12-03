@@ -6,7 +6,7 @@ import type { Book, Ownership } from "@/lib/books";
 import type { Series } from "@/lib/series";
 
 export type Call = { method: string; path: string; body: unknown };
-type Reply = { status?: number; body?: unknown; wait?: Promise<unknown> };
+type Reply = { status?: number; body?: unknown; wait?: Promise<unknown>; late?: boolean };
 type Handler = (call: Call) => Reply | undefined;
 
 const ALICE = { id: "1", email: "alice@example.com", name: "Alice" };
@@ -39,7 +39,15 @@ export function mockApi(handler: Handler, signedIn = true) {
         status === 204
           ? new Response(null, { status })
           : new Response(JSON.stringify(reply.body ?? null), { status });
-      return reply.wait ? reply.wait.then(() => response) : Promise.resolve(response);
+      const answer = reply.wait ? reply.wait.then(() => response) : Promise.resolve(response);
+      const signal = init.signal;
+      if (!signal || reply.late) return answer;
+      return new Promise<Response>((resolve, reject) => {
+        const abort = () => reject(new DOMException("The operation was aborted.", "AbortError"));
+        if (signal.aborted) return abort();
+        signal.addEventListener("abort", abort, { once: true });
+        answer.then(resolve, reject);
+      });
     }),
   );
 
