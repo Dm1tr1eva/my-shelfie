@@ -1,6 +1,6 @@
 # Feature: the Add a book window
 
-**Last verified against code:** 2026-11-26
+**Last verified against code:** 2026-12-03
 
 ## What it does
 
@@ -43,10 +43,12 @@ Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md).
 - `components/add/place-step.tsx` — the lookup (cancellable), the series card, the other books,
   "Where to add?".
 - `components/add/slot-list.tsx` — the missing numbers of a series and "Wait for release".
-- Every control in the window has hover, pressed (`active`), `focus-visible` and disabled states;
-  colours change with Tailwind's default transition duration and easing, and not at all under
-  `prefers-reduced-motion`. The shared `.btn-*`, `.btn-round` and `.field` in `app/globals.css`
-  carry the same states, so the rest of the app gets them too.
+- The window follows [interaction-states.md](interaction-states.md): the shared `.btn-*`,
+  `.btn-round` and `.field` and the base styles give the transitions, pressed opacity and
+  reduced motion; the window's own pills (Have / Want, the series choices, "Have it now",
+  "Wait for release", "+ manually"), the "Where to add?" cards and the source links add their
+  hover and pressed colours. It opens as a sheet on a phone and pops in from 768px, and leaves
+  the same way when closed; after "Add" it goes with the navigation, without an exit animation.
 - `lib/add-books.ts` (save and undo), `lib/series-lookup.ts` (request, matching, missing
   numbers), `lib/flash-toast.ts` with `components/flash-toast.tsx` in the root layout, so the
   toast outlives the window.

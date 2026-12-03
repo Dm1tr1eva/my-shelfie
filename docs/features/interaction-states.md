@@ -1,6 +1,6 @@
 # Feature: interaction states and motion
 
-**Last verified against code:** 2026-11-26
+**Last verified against code:** 2026-12-03
 
 ## What it does
 
@@ -82,8 +82,9 @@ and tag-input lists pop in; toasts rise; the series details expand with a fade o
   known.
 - **Pressed is opacity for most controls.** One rule covers every link and button; a control
   that needs another look sets its own `active:` class.
-- **The add-a-book flow is not covered here**: its modal is being rebuilt in its own branch,
-  under the same rule.
+- **The Add a book window** follows the rule; its own controls are listed in
+  [add-book.md](add-book.md). `Drawer` with `centered` slides up as a sheet on a phone and pops
+  in from 768px. The toast waits while the pointer or the keyboard focus is on it.
 - **Hover on touch screens** follows the browser: some keep the hover look until the next tap.
 
 ## Recovery
