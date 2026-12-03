@@ -70,15 +70,16 @@ or delete keeps it open with its error. Content inside a `Drawer` or a popover c
 `useOverlayClose(fallback)` (the overlay's own exit, skipping `beforeClose`, since the action
 already decided; outside an overlay it calls the fallback): "Show N books" applies the filters at
 once and then slides the panel away, the series form's Done and Cancel, the goal editor's Save
-and Cancel, Where are you now's Save, Finished and Cancel. A confirmation is told by its parent:
-`ConfirmDialog` takes `closing` and `onClosed`, plays its exit when `closing` turns true and then
-calls `onClosed` instead of `onCancel`. Deleting a book slides the dialog and the panel away
-together, and the panel's `onClose` goes back once; deleting a series slides the dialog away and
-then goes to the library. When the delete fails the dialog slides away as well and the panel or
-form stays, showing the error. A toast's Undo and Retry run at once and the toast slides away after,
-its buttons disabled meanwhile so a double click cannot undo twice. An exit already under way is
-not replaced: Escape pressed while a confirmation slides away after Delete still ends in
-`onClosed`.
+and Cancel, Where are you now's Save and Cancel. A confirmation runs its action itself:
+`ConfirmDialog` awaits `onConfirm`, which says whether it succeeded, with both buttons, Escape and
+the scrim unavailable meanwhile, so a slow delete cannot be cancelled into a deleted item the
+reader still looks at. On success it slides away and calls `onConfirmed`; on failure it slides
+away as if cancelled and the parent shows the error. Deleting a book slides the dialog and the
+panel away together, and the panel's `onClose` goes back once; deleting a series slides the
+dialog away and then goes to the library. A toast's Undo and Retry run at once and the toast
+slides away after, its buttons disabled meanwhile so a double click cannot undo twice. An exit
+already under way is not replaced: Escape pressed while a confirmation slides away after Delete
+still ends in `onConfirmed`.
 
 **Opening**: `Drawer` slides up as a sheet below 768px and in from the right above, with the
 scrim fading — unless it mounts with `appear={false}`, then it takes `animate-still` (an empty
@@ -90,6 +91,9 @@ and tag-input lists pop in; toasts rise; the series details expand with a fade o
 
 - **The series form on a wide screen switches back to the header at once.** It is part of the
   page there, not an overlay, so Done and Cancel change the mode instead of closing anything.
+- **Finished in Where are you now closes the popover at once, before the finish is saved.** It is
+  the row's action, the same as the row's own Finished: on success the book leaves the list with
+  its row and popover, and a failure is shown in the row, which the open popover would cover.
 - **Deleting a series on a phone slides only the dialog away.** The form's sheet goes with the
   page when the app moves to the library.
 - **The account menu and the list boxes close instantly.** The menu is a native `<details>`;

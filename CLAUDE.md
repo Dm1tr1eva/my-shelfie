@@ -169,8 +169,9 @@ adding them later means finding every copy. So they ship with the component.
   one for motion. Closing animates too
   (`useExit`), also when an action closes the overlay (Apply, Save, Delete, Undo): the action
   runs, and only when it succeeded does the overlay leave, in `--duration-base`; a navigation
-  waits for the exit. Inside an overlay close it with `useOverlayClose`; a confirmation is told
-  with `closing`; a close that may be refused asks first (`beforeClose`).
+  waits for the exit. Inside an overlay close it with `useOverlayClose`; a confirmation awaits
+  its `onConfirm` and cannot be cancelled meanwhile; a close that may be refused asks first
+  (`beforeClose`).
 - **`prefers-reduced-motion` turns movement off**: changes become instant. The base styles do
   this for every element (`*`, `::before`, `::after`) with `1ms`, and the same test checks the
   selector and that no other time appears in that block.
