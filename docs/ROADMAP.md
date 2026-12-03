@@ -263,7 +263,11 @@ in steps, each on its own branch:
    are read together. Library → book panel: content 1038 → 350 ms locally with production-like
    delays. Region and plan are open questions for the author —
    [designs/perceived-speed.md](designs/perceived-speed.md)
-19. ⬜ The following steps: to be planned
+19. ✅ **Closing by an action animates, 2026-12-03** — Apply, Save, Done, Delete, Undo and Retry
+   close their panel, sheet, popover, dialog or toast through the same exit as ×, in
+   `--duration-base`, only after the action succeeded; a navigation waits for the exit —
+   [features/interaction-states.md](features/interaction-states.md)
+20. ⬜ The following steps: to be planned
 
 ## Course submission MVP — done 2026-10-09
 
