@@ -1,6 +1,14 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
-import { book, booksResponse, mockApi, renderApp, series } from "@/test/helpers";
+import {
+  book,
+  booksResponse,
+  finishAnimation,
+  mockApi,
+  pretendAnimations,
+  renderApp,
+  series,
+} from "@/test/helpers";
 import type { Book } from "@/lib/books";
 import type { Series } from "@/lib/series";
 import { Library } from "./library";
@@ -373,6 +381,21 @@ describe("Library", () => {
       fireEvent.click(within(panel).getByRole("button", { name: "To read" }));
 
       expect(within(panel).getByRole("button", { name: "Show 1 book" })).toBeInTheDocument();
+    });
+
+    it("applies the choices at once and then slides the panel away", async () => {
+      const animations = pretendAnimations();
+      const { panel } = await openPanel();
+
+      fireEvent.click(within(panel).getByRole("button", { name: "In wishlist" }));
+      fireEvent.click(within(panel).getByRole("button", { name: "Show 2 books" }));
+
+      expect(screen.getByRole("button", { name: "Remove filter In wishlist" })).toBeInTheDocument();
+      expect(panel.className).toContain("animate-panel-out");
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+      finishAnimation(panel);
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      animations.mockRestore();
     });
 
     it("empties applied and new choices on Reset without applying anything until you ask", async () => {

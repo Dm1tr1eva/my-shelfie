@@ -648,6 +648,41 @@ describe("BookPanel", () => {
       expect(calls).toContainEqual({ method: "DELETE", path: "/api/books/b1", body: undefined });
     });
 
+    it("lets the dialog and the panel slide away before it goes back, once the book is deleted", async () => {
+      const animations = pretendAnimations();
+      await open(book({ id: "b1", title: "Ash" }));
+      const panel = screen.getByRole("dialog");
+
+      fireEvent.click(screen.getByRole("button", { name: "Delete book" }));
+      const dialog = screen.getByRole("alertdialog");
+      fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+      await waitFor(() => expect(panel.className).toContain("animate-panel-out"));
+      await waitFor(() => expect(dialog.className).toContain("animate-pop-out"));
+      expect(router.back).not.toHaveBeenCalled();
+      finishAnimation(panel);
+      expect(router.back).toHaveBeenCalledOnce();
+      animations.mockRestore();
+    });
+
+    it("stays, with its error, when the book cannot be deleted, even with animations", async () => {
+      const animations = pretendAnimations();
+      await open(book({ id: "b1", title: "Ash" }), {
+        onDelete: () => ({ status: 500, body: { error: "Failed to delete book" } }),
+      });
+      const panel = screen.getByRole("dialog");
+
+      fireEvent.click(screen.getByRole("button", { name: "Delete book" }));
+      fireEvent.click(
+        within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }),
+      );
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Could not delete the book.");
+      expect(panel.className).not.toContain("-out");
+      expect(router.back).not.toHaveBeenCalled();
+      animations.mockRestore();
+    });
+
     it("Escape in the dialog closes only the dialog", async () => {
       await open(book({ id: "b1", title: "Ash" }));
 

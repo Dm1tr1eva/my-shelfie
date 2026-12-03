@@ -8,6 +8,7 @@ import { Popover } from "@/components/popover";
 import { useLocale, useT } from "@/lib/i18n";
 import { translateError } from "@/lib/i18n/server-errors";
 import { seriesLabel, useHomeActions, type ReadingBook } from "@/lib/stats";
+import { useOverlayClose } from "@/lib/use-exit";
 
 const STEPS = [10, 25, 50];
 
@@ -31,6 +32,7 @@ function WhereAreYou({
   finishing: boolean;
 }) {
   const t = useT();
+  const close = useOverlayClose(onClose);
   const { recordProgress } = useHomeActions();
   const canPages = Boolean(book.pages) && book.format !== "audio";
   const [unit, setUnit] = useState<Unit>(canPages ? "pages" : "percent");
@@ -60,7 +62,7 @@ function WhereAreYou({
     setError(null);
     try {
       await recordProgress(book.id, unit === "pages" ? { page: number } : { percent: number });
-      onClose();
+      close();
     } catch (failure) {
       setError(translateError(failure, t));
       setSaving(false);
@@ -135,14 +137,17 @@ function WhereAreYou({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
-          onClick={onFinish}
+          onClick={() => {
+            onFinish();
+            close();
+          }}
           disabled={saving || finishing}
           className="btn-outline"
         >
           {t(book.format === "audio" ? "dashboard.reading.listened" : "dashboard.reading.finished")}
         </button>
         <div className="flex gap-2">
-          <button type="button" onClick={onClose} className="btn-outline border-transparent">
+          <button type="button" onClick={close} className="btn-outline border-transparent">
             {t("dashboard.where.cancel")}
           </button>
           <button type="submit" disabled={!valid || saving || finishing} className="btn-primary">
@@ -254,7 +259,6 @@ function ReadingRow({ book, headingId }: { book: ReadingBook; headingId: string 
               book={book}
               onClose={() => setOpen(false)}
               onFinish={() => {
-                setOpen(false);
                 finish();
               }}
               finishing={finishing}

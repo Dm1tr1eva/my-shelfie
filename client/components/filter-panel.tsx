@@ -5,6 +5,7 @@ import { Drawer } from "@/components/drawer";
 import { SearchIcon } from "@/components/icons";
 import { NO_FILTERS, type FilterKey, type Filters, type PanelGroup } from "@/lib/filters";
 import { useT } from "@/lib/i18n";
+import { useOverlayClose } from "@/lib/use-exit";
 
 const FOLDED_OPTIONS = 4;
 
@@ -90,6 +91,31 @@ function PanelGroupView({
   );
 }
 
+function ShowButton({
+  onShow,
+  onClose,
+  children,
+}: {
+  onShow: () => void;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  const close = useOverlayClose(onClose);
+
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        onShow();
+        close();
+      }}
+      className="btn-primary"
+    >
+      {children}
+    </button>
+  );
+}
+
 export function FilterPanel({
   groups,
   filters,
@@ -133,16 +159,9 @@ export function FilterPanel({
           <button type="button" onClick={() => setDraft(NO_FILTERS)} className="btn-outline">
             {t("library.panel.reset")}
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              onApply(draft);
-              onClose();
-            }}
-            className="btn-primary"
-          >
+          <ShowButton onShow={() => onApply(draft)} onClose={onClose}>
             {showText}
-          </button>
+          </ShowButton>
           <p aria-live="polite" className="sr-only">
             {showText}
           </p>

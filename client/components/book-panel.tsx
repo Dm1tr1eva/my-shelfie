@@ -30,6 +30,7 @@ import {
   type SaveBook,
 } from "@/lib/use-book-autosave";
 import { useRequireAuth } from "@/lib/use-require-auth";
+import { useOverlayClose } from "@/lib/use-exit";
 
 type CloseBy = "back" | "library";
 
@@ -321,14 +322,17 @@ function DeleteBook({
 }) {
   const t = useT();
   const { deleteBook } = useBookActions();
+  const closePanel = useOverlayClose(onDeleted);
   const [asking, setAsking] = useState(false);
   const [pending, setPending] = useState(false);
+  const [deleted, setDeleted] = useState(false);
 
   async function confirm() {
     setPending(true);
     try {
       await deleteBook(book.id);
-      onDeleted();
+      setDeleted(true);
+      closePanel();
     } catch {
       setPending(false);
       setAsking(false);
@@ -353,6 +357,8 @@ function DeleteBook({
           cancelLabel={t("book.panel.delete.cancel")}
           confirmLabel={t("book.panel.delete.confirm")}
           pending={pending}
+          closing={deleted}
+          onClosed={() => true}
           onCancel={() => setAsking(false)}
           onConfirm={() => void confirm()}
         />

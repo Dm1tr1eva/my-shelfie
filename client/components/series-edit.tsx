@@ -16,6 +16,7 @@ import { useDomain } from "@/lib/i18n/domain";
 import { failureText } from "@/lib/i18n/server-errors";
 import { isWholeIn } from "@/lib/numbers";
 import { SERIES_STATUSES, useSeriesActions, type Series, type SeriesStatus } from "@/lib/series";
+import { useOverlayClose } from "@/lib/use-exit";
 
 const TOTAL_MAX = 200;
 const AGES: AgeRating[] = ["none", "12", "16", "18"];
@@ -102,6 +103,7 @@ function SeriesForm({
   const ids = useId();
   const id = (name: string) => `${ids}-${name}`;
   const { updateSeries, deleteSeries } = useSeriesActions();
+  const close = useOverlayClose(onClose);
   const { books } = useBooks();
   const [title, setTitle] = useState(series.title);
   const [author, setAuthor] = useState(series.author ?? "");
@@ -117,6 +119,7 @@ function SeriesForm({
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [deleted, setDeleted] = useState(false);
 
   const titleMissing = title.trim() === "";
   const totalWrong = total.trim() !== "" && !isWholeIn(total, 1, TOTAL_MAX);
@@ -140,7 +143,7 @@ function SeriesForm({
         tropes,
         annotation: annotation.trim() === "" ? null : annotation,
       });
-      onClose();
+      close();
     } catch (err) {
       setError(failureText(err, t, t("series.page.form.failed")));
       setPending(false);
@@ -151,7 +154,7 @@ function SeriesForm({
     setPending(true);
     try {
       await deleteSeries(series.id);
-      router.push("/library");
+      setDeleted(true);
     } catch (err) {
       setAsking(false);
       setPending(false);
@@ -271,7 +274,7 @@ function SeriesForm({
           {t("series.page.delete.button")}
         </button>
         <div className="flex gap-2">
-          <button type="button" onClick={onClose} disabled={pending} className="btn-outline">
+          <button type="button" onClick={close} disabled={pending} className="btn-outline">
             {t("series.page.form.cancel")}
           </button>
           <button type="submit" disabled={pending} className="btn-outline bg-beige">
@@ -287,6 +290,11 @@ function SeriesForm({
           cancelLabel={t("series.page.delete.cancel")}
           confirmLabel={t("series.page.delete.confirm")}
           pending={pending}
+          closing={deleted}
+          onClosed={() => {
+            router.push("/library");
+            return true;
+          }}
           onCancel={() => setAsking(false)}
           onConfirm={() => void remove()}
         />

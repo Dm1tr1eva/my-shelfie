@@ -1,6 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { booksResponse, mockApi, renderApp, type Call } from "@/test/helpers";
+import {
+  booksResponse,
+  finishAnimation,
+  mockApi,
+  pretendAnimations,
+  renderApp,
+  type Call,
+} from "@/test/helpers";
 import { useBooks } from "@/lib/books";
 import { resetLocale, setLocale } from "@/lib/i18n";
 import { localDate, type HomeStats } from "@/lib/stats";
@@ -248,6 +255,27 @@ describe("Home after sign-in", () => {
     await waitFor(() => expect(statsLoads(calls)).toBe(2));
   });
 
+  it("slides Where are you now away once the page is saved", async () => {
+    useWideScreen();
+    const animations = pretendAnimations();
+    serve(fullStats(), (call) =>
+      call.method === "POST" && call.path === "/api/progress"
+        ? { status: 201, body: {} }
+        : undefined,
+    );
+    await renderHome();
+
+    fireEvent.click(screen.getByRole("button", { name: "Mark page" }));
+    const dialog = screen.getByRole("dialog", { name: "Where are you now?" });
+    fireEvent.change(within(dialog).getByLabelText("Page"), { target: { value: "260" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(dialog.className).toContain("animate-pop-out"));
+    finishAnimation(dialog);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    animations.mockRestore();
+  });
+
   it("adds the quick steps to the page, stops at the last page, and converts to a percent", async () => {
     const calls = serve(fullStats(), (call) =>
       call.method === "POST" && call.path === "/api/progress"
@@ -428,6 +456,24 @@ describe("Home after sign-in", () => {
       }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("slides the goal editor away once the goal is saved", async () => {
+    useWideScreen();
+    const animations = pretendAnimations();
+    serve(fullStats(), (call) =>
+      call.method === "PUT" ? { body: { yearGoal: { year: 2026, books: 24 } } } : undefined,
+    );
+    await renderHome();
+
+    fireEvent.click(screen.getByRole("button", { name: "Change goal" }));
+    const dialog = screen.getByRole("dialog", { name: "2026 goal" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(dialog.className).toContain("animate-pop-out"));
+    finishAnimation(dialog);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    animations.mockRestore();
   });
 
   it("says the goal is reached once the target is not above the books read, and stops at one book", async () => {

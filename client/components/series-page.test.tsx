@@ -3,7 +3,16 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { SWRConfig } from "swr";
 import { AuthProvider } from "@/lib/auth-context";
 import { BOOK_LIST_KEY } from "@/lib/books";
-import { book, booksResponse, mockApi, renderApp, series, type Call } from "@/test/helpers";
+import {
+  book,
+  booksResponse,
+  finishAnimation,
+  mockApi,
+  pretendAnimations,
+  renderApp,
+  series,
+  type Call,
+} from "@/test/helpers";
 import type { Series } from "@/lib/series";
 import { SeriesPage, SeriesPageLoading } from "./series-page";
 
@@ -478,6 +487,35 @@ describe("SeriesPage", () => {
       expect(screen.queryByRole("form")).not.toBeInTheDocument();
     });
 
+    it("slides the form away on a phone once Done has saved it", async () => {
+      const animations = pretendAnimations();
+      const calls = await open();
+      const form = await startEditing();
+      const sheet = screen.getByRole("dialog");
+
+      fireEvent.click(within(form).getByRole("button", { name: "Done" }));
+
+      await waitFor(() => expect(sheet.className).toContain("animate-sheet-out"));
+      expect(patches(calls)).toHaveLength(1);
+      expect(screen.getByRole("form", { name: "Editing the series" })).toBeInTheDocument();
+      finishAnimation(sheet);
+      expect(screen.queryByRole("form")).not.toBeInTheDocument();
+      animations.mockRestore();
+    });
+
+    it("keeps the form open, with its error, on a phone when saving fails", async () => {
+      const animations = pretendAnimations();
+      await open(SAGA, { onPatch: () => ({ status: 500, body: { error: "Failed" } }) });
+      const form = await startEditing();
+      const sheet = screen.getByRole("dialog");
+
+      fireEvent.click(within(form).getByRole("button", { name: "Done" }));
+
+      expect(await within(form).findByRole("alert")).toHaveTextContent("Could not save the series");
+      expect(sheet.className).not.toContain("-out");
+      animations.mockRestore();
+    });
+
     it("sends nothing while the title is blank", async () => {
       const calls = await open();
       const form = await startEditing();
@@ -634,6 +672,23 @@ describe("SeriesPage", () => {
 
       await waitFor(() => expect(router.push).toHaveBeenCalledWith("/library"));
       expect(calls.filter((call) => call.method === "DELETE")).toHaveLength(1);
+    });
+
+    it("slides the dialog away before it leaves for the library, once the series is deleted", async () => {
+      const animations = pretendAnimations();
+      await open();
+      const form = await startEditing();
+
+      fireEvent.click(within(form).getByRole("button", { name: "Delete series" }));
+      const dialog = screen.getByRole("alertdialog");
+      fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+      await waitFor(() => expect(dialog.className).toContain("animate-pop-out"));
+      expect(router.push).not.toHaveBeenCalled();
+      finishAnimation(dialog);
+      expect(router.push).toHaveBeenCalledOnce();
+      expect(router.push).toHaveBeenCalledWith("/library");
+      animations.mockRestore();
     });
 
     it("stays when the series could not be deleted", async () => {

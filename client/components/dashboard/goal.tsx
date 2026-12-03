@@ -7,6 +7,7 @@ import { Popover } from "@/components/popover";
 import { useT } from "@/lib/i18n";
 import { translateError } from "@/lib/i18n/server-errors";
 import { useHomeActions, type YearGoal } from "@/lib/stats";
+import { useOverlayClose } from "@/lib/use-exit";
 
 const QUICK = [12, 24, 36, 52];
 const MIN_BOOKS = 1;
@@ -75,6 +76,7 @@ function GoalEditor({
   onClose: () => void;
 }) {
   const t = useT();
+  const close = useOverlayClose(onClose);
   const { saveGoal } = useHomeActions();
   const [text, setText] = useState(String(goal?.target ?? DEFAULT_TARGET));
   const [saving, setSaving] = useState(false);
@@ -92,7 +94,7 @@ function GoalEditor({
     setError(null);
     try {
       await saveGoal(year, books);
-      onClose();
+      close();
     } catch (failure) {
       setError(translateError(failure, t));
       setSaving(false);
@@ -175,7 +177,7 @@ function GoalEditor({
       )}
 
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={onClose} className="btn-outline border-transparent">
+        <button type="button" onClick={close} className="btn-outline border-transparent">
           {t("dashboard.goal.cancel")}
         </button>
         <button type="submit" disabled={saving || !entered} className="btn-primary">
