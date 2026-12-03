@@ -6,7 +6,7 @@ import { ExternalLinkIcon, SearchIcon, XIcon } from "@/components/icons";
 import type { BookSearchResult } from "@/lib/book-search";
 import type { Book, Ownership } from "@/lib/books";
 import { useT } from "@/lib/i18n";
-import { HaveWant, pickFromResult, type Pick } from "./pick";
+import { HaveWant, PILL, pickFromResult, type Pick } from "./pick";
 import type { BookSearch } from "./use-book-search";
 
 function ResultRow({
@@ -59,7 +59,7 @@ function ResultRow({
               type="button"
               disabled={busy}
               onClick={() => onMove(existing)}
-              className="inline-flex min-h-10 items-center rounded-pill border border-burgundy bg-card px-4 text-sm font-semibold text-burgundy hover:bg-note disabled:opacity-50"
+              className={`${PILL} border-burgundy bg-card text-burgundy not-disabled:hover:bg-note not-disabled:active:bg-beige`}
             >
               {t("add.search.haveIt")}
             </button>
@@ -190,7 +190,7 @@ export function SearchStep({
             type="button"
             aria-label={t("add.slot.leave")}
             onClick={slotChip.onLeave}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full hover:bg-ink-soft"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full hover:bg-ink-soft active:bg-ink focus-visible:outline-page"
           >
             <XIcon size={14} />
           </button>
@@ -278,7 +278,7 @@ export function SearchStep({
           <button
             type="button"
             onClick={() => setManual(true)}
-            className="inline-flex min-h-10 items-center rounded-pill border border-dashed border-slate px-4 text-sm font-semibold text-navy hover:bg-beige"
+            className={`${PILL} border-dashed border-slate text-navy hover:bg-beige active:bg-mist`}
           >
             {t("add.manual.open")}
           </button>

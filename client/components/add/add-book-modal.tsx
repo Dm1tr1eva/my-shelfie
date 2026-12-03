@@ -156,7 +156,7 @@ function AddWindow({
     <button
       type="button"
       onClick={() => setPick(null)}
-      className="inline-flex min-h-11 items-center gap-2 rounded-pill px-2 font-semibold text-navy hover:bg-beige"
+      className="inline-flex min-h-11 items-center gap-2 rounded-pill px-2 font-semibold text-navy hover:bg-beige active:bg-mist"
     >
       <ArrowLeftIcon size={18} />
       {t("add.backToSearch")}

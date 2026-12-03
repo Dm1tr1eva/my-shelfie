@@ -40,6 +40,9 @@ export function newBookFrom(pick: Pick, unknownAuthor: string, seriesNumber?: nu
   };
 }
 
+export const PILL =
+  "inline-flex min-h-10 items-center rounded-pill border px-4 text-sm font-semibold disabled:opacity-50";
+
 export function HaveWant({
   value,
   onChange,
@@ -64,10 +67,10 @@ export function HaveWant({
         aria-pressed={value === "owned"}
         disabled={disabled}
         onClick={() => toggle("owned")}
-        className={`inline-flex min-h-10 items-center rounded-pill border px-4 text-sm font-semibold transition-colors disabled:opacity-50 ${
+        className={`${PILL} ${
           value === "owned"
-            ? "border-burgundy bg-burgundy text-card"
-            : "border-burgundy bg-card text-burgundy hover:bg-note"
+            ? "border-burgundy bg-burgundy text-card not-disabled:hover:opacity-90 not-disabled:active:opacity-80"
+            : "border-burgundy bg-card text-burgundy not-disabled:hover:bg-note not-disabled:active:bg-beige"
         }`}
       >
         {t("add.have")}
@@ -77,10 +80,10 @@ export function HaveWant({
         aria-pressed={value === "wanted"}
         disabled={disabled}
         onClick={() => toggle("wanted")}
-        className={`inline-flex min-h-10 items-center rounded-pill border px-4 text-sm font-semibold transition-colors disabled:opacity-50 ${
+        className={`${PILL} ${
           value === "wanted"
-            ? "border-mist bg-mist text-navy"
-            : "border-slate bg-card text-navy hover:bg-beige"
+            ? "border-mist bg-mist text-navy not-disabled:hover:border-slate not-disabled:active:bg-beige"
+            : "border-slate bg-card text-navy not-disabled:hover:bg-beige not-disabled:active:bg-mist"
         }`}
       >
         {t("add.want")}

@@ -7,6 +7,7 @@ import { useT } from "@/lib/i18n";
 import { translateError } from "@/lib/i18n/server-errors";
 import { missingNumbers } from "@/lib/series-lookup";
 import { useSeriesActions, type Series } from "@/lib/series";
+import { PILL } from "./pick";
 
 export function SlotList({ series, books }: { series: Series; books: Book[] }) {
   const t = useT();
@@ -64,7 +65,7 @@ export function SlotList({ series, books }: { series: Series; books: Book[] }) {
                   type="button"
                   disabled={pending !== null}
                   onClick={() => void wait(number)}
-                  className="col-start-3 sm:col-start-4 sm:row-start-1 inline-flex min-h-10 items-center justify-self-start rounded-pill border border-slate bg-card px-4 text-sm font-semibold text-navy hover:bg-beige disabled:opacity-50"
+                  className={`${PILL} col-start-3 justify-self-start border-slate bg-card text-navy not-disabled:hover:bg-beige not-disabled:active:bg-mist sm:col-start-4 sm:row-start-1`}
                 >
                   {t("add.slot.wait")}
                 </button>

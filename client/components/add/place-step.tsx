@@ -58,7 +58,7 @@ function Sources({ sources }: { sources: LookupSource[] }) {
           href={source.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="rounded-pill border border-mist bg-card px-2 py-0.5 font-semibold text-navy hover:bg-beige"
+          className="rounded-pill border border-mist bg-card px-2 py-0.5 font-semibold text-navy hover:bg-beige active:bg-mist"
         >
           {source.domain}
         </a>
@@ -81,8 +81,10 @@ function ChoiceButton({
       type="button"
       aria-pressed={pressed}
       onClick={onClick}
-      className={`inline-flex min-h-11 items-center rounded-pill border px-4 text-sm font-semibold transition-colors md:text-base ${
-        pressed ? "border-navy bg-navy text-page" : "border-slate bg-card text-navy hover:bg-beige"
+      className={`inline-flex min-h-11 items-center rounded-pill border px-4 text-sm font-semibold md:text-base ${
+        pressed
+          ? "border-navy bg-navy text-page hover:opacity-90 active:opacity-80"
+          : "border-slate bg-card text-navy hover:bg-beige active:bg-mist"
       }`}
     >
       {children}
@@ -105,7 +107,11 @@ function RadioCard({
 }) {
   return (
     <div
-      className={`rounded-card p-4 ${checked ? "border-2 border-navy bg-card" : "border-2 border-transparent bg-note"}`}
+      className={`rounded-card border-2 p-4 transition-colors ${
+        checked
+          ? "border-navy bg-card"
+          : "border-transparent bg-note hover:border-mist active:bg-beige"
+      }`}
     >
       <label className="flex cursor-pointer items-start gap-3">
         <input
