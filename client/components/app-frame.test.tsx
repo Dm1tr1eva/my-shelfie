@@ -341,7 +341,7 @@ describe("MobileHeader", () => {
     expect(screen.getByRole("link", { name: "My Shelfie" })).toHaveAttribute("href", "/dashboard");
   });
 
-  it.each(["/series/saga", "/books/one", "/add", "/add/one/details"])(
+  it.each(["/series/saga", "/books/one", "/add"])(
     "leads back to the library from the inner page %s",
     async (path) => {
       route.pathname = path;

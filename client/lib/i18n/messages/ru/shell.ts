@@ -43,7 +43,6 @@ export const shell: Localized<typeof en> = {
     library: "Библиотека",
     wishlist: "Вишлист",
     add: "Добавить книгу",
-    details: "Детали книги",
     book: "Книга",
     series: "Серия",
     login: "Вход",

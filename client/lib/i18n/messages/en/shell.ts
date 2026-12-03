@@ -40,7 +40,6 @@ export const shell = {
     library: "Library",
     wishlist: "Wishlist",
     add: "Add a book",
-    details: "Add details",
     book: "Book",
     series: "Series",
     login: "Log in",

@@ -10,7 +10,6 @@ const TITLES: { match: (path: string) => boolean; key: MessageKey }[] = [
   { match: (path) => path === "/library", key: "shell.titles.library" },
   { match: (path) => path === "/wishlist", key: "shell.titles.wishlist" },
   { match: (path) => path === "/add", key: "shell.titles.add" },
-  { match: (path) => /^\/add\/[^/]+\/details$/.test(path), key: "shell.titles.details" },
   { match: (path) => /^\/books\/[^/]+$/.test(path), key: "shell.titles.book" },
   { match: (path) => /^\/series\/[^/]+$/.test(path), key: "shell.titles.series" },
   { match: (path) => path === "/login", key: "shell.titles.login" },

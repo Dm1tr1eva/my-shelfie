@@ -1,6 +1,6 @@
 export type Section = "library" | "wishlist";
 
-const INNER_PREFIXES = ["/series/", "/books/", "/add/"];
+const INNER_PREFIXES = ["/series/", "/books/"];
 
 export function activeSection(pathname: string): Section | null {
   if (pathname === "/library" || pathname.startsWith("/series/")) return "library";
