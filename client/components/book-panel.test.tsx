@@ -969,6 +969,35 @@ describe("BookPanel", () => {
       animations.mockRestore();
     });
 
+    it("slides a panel that took over from the placeholder away with its dialog once the book is deleted, then goes back once", async () => {
+      const animations = pretendAnimations();
+      serve(book({ id: "b1", title: "Ash" }));
+      const cache = new Map<string, unknown>([
+        [BOOK_LIST_KEY, { data: booksResponse([book({ id: "b1", title: "Ash" })]).body }],
+      ]);
+      const tree = (child: React.ReactNode) => (
+        <SWRConfig value={{ provider: () => cache as never, dedupingInterval: 0 }}>
+          <AuthProvider>{child}</AuthProvider>
+        </SWRConfig>
+      );
+      const { rerender } = render(tree(<BookPanelLoading />));
+      await act(() => later(20));
+      rerender(tree(<BookPanel id="b1" closeBy="back" />));
+      const panel = await screen.findByRole("dialog", { name: "Ash" });
+      expect(panel.className).toContain("animate-still");
+
+      fireEvent.click(await within(panel).findByRole("button", { name: "Delete book" }));
+      const dialog = screen.getByRole("alertdialog");
+      fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+      await waitFor(() => expect(panel.className).toContain("animate-panel-out"));
+      await waitFor(() => expect(dialog.className).toContain("animate-pop-out"));
+      expect(router.back).not.toHaveBeenCalled();
+      finishAnimation(panel);
+      expect(router.back).toHaveBeenCalledOnce();
+      animations.mockRestore();
+    });
+
     it("slides in as usual when it opens without a placeholder before it", async () => {
       const placeholder = render(
         <SWRConfig value={{ provider: () => new Map() }}>
