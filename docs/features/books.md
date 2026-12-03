@@ -215,7 +215,8 @@ client.
   (`fallbackData` in `useBook`) and refreshed when its own request answers; opening sends that
   request once. A click shows `@panel/(.)books/[id]/loading.tsx` at once: `BookPanelLoading`, a
   dialog with the cached title and series, a skeleton and no fields, replaced by the panel when
-  the route answers — [../designs/perceived-speed.md](../designs/perceived-speed.md).
+  the route answers; the panel then mounts with `appear={false}`, so it does not slide in a
+  second time — [../designs/perceived-speed.md](../designs/perceived-speed.md).
   - Top: the series and `#N` (a link to the series) or "Standalone book"; the cover with
     "Change cover" (covers of the same title and author from the existing Google Books search,
     with the "Powered by Google" mark; a link; a plain cover, which clears `coverUrl`); the

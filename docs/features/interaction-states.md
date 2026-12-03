@@ -65,7 +65,9 @@ passes its "save what is unsaved" there, so a failed save keeps the panel open w
 instead of sliding it away first, and its `onClose` navigates and returns `true`.
 
 **Opening**: `Drawer` slides up as a sheet below 768px and in from the right above, with the
-scrim fading; dialogs and popovers pop in from their origin; the account menu and the select
+scrim fading — unless it mounts with `appear={false}`, then it takes `animate-still` (an empty
+keyframe, so `useExit` still slides it out): the book panel does this when it replaces its
+`loading.tsx` placeholder, which has already slid in; dialogs and popovers pop in from their origin; the account menu and the select
 and tag-input lists pop in; toasts rise; the series details expand with a fade on phones.
 
 ## Trade-offs accepted

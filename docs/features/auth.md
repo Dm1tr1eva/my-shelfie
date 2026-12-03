@@ -1,6 +1,6 @@
 # Feature: auth
 
-**Last verified against code:** 2026-11-26
+**Last verified against code:** 2026-12-03
 
 ## What it does
 

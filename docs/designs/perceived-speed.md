@@ -56,17 +56,17 @@ One reader, hundreds of books, the list capped at 500.
 | Library → series | 11 ms | 333 ms |
 | Full load: library / series / book | — | 898 / 748 / 785 ms |
 
-Wishlist and Home are unchanged. A panel opening sends one request.
+Wishlist and Home are unchanged; a panel opening sends one request.
 
 ## Trade-offs accepted
 
 - A list copy can be up to one request old; a failed refresh behind it shows no error.
-- The placeholder dialog is replaced by the panel, so a dialog mounts twice.
+- The placeholder is replaced by the panel without a second slide-in; a dialog mounts twice.
 - Full loads still wait for `/api/auth/me`; a `localStorage` hint would save ~0.3 s.
 
 ## Cost
 
-Six client files, three `loading.tsx`, one server line, six tests. No dependency.
+Seven client files, three `loading.tsx`, one server line, eight tests.
 
 ## Review
 
