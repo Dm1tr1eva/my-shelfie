@@ -194,6 +194,17 @@ export function useBooks() {
   };
 }
 
+type CacheReader = { get(key: string): { data?: unknown } | undefined };
+
+export function cachedBook(cache: CacheReader, id: string): Book | undefined {
+  return (
+    (cache.get(bookKey(id))?.data as Book | undefined) ??
+    (cache.get(BOOK_LIST_KEY)?.data as BooksResponse | undefined)?.books.find(
+      (book) => book.id === id,
+    )
+  );
+}
+
 export function useCachedBooks(): Book[] | undefined {
   const { cache } = useSWRConfig();
   return (cache.get(BOOK_LIST_KEY)?.data as BooksResponse | undefined)?.books;

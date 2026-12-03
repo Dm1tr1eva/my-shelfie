@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { SWRConfig } from "swr";
-import { AuthProvider } from "@/lib/auth-context";
+import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { resetLocale, setLocale } from "@/lib/i18n";
 import {
   book,
@@ -930,6 +930,97 @@ describe("BookPanel", () => {
       expect(screen.getByText("Loading the book…")).toBeInTheDocument();
     });
 
+    function cachedPanel() {
+      let arrive: () => void = () => {};
+      const arrived = new Promise<void>((resolve) => {
+        arrive = resolve;
+      });
+      const calls = mockApi(({ method, path, body }) => {
+        if (method === "PATCH" && path === "/api/books/b1") {
+          return {
+            body: { ...book({ id: "b1", title: "Ash", status: "read" }), ...(body as object) },
+          };
+        }
+        if (path === "/api/books/b1") {
+          return { body: book({ id: "b1", title: "Ash", status: "read" }), wait: arrived };
+        }
+        if (path === "/api/series") return { body: { series: [] } };
+        if (path === "/api/progress") return { body: { entries: [] } };
+      });
+      const cache = new Map<string, unknown>([
+        [
+          BOOK_LIST_KEY,
+          { data: booksResponse([book({ id: "b1", title: "Ash", status: "read" })]).body },
+        ],
+      ]);
+      render(
+        <SWRConfig value={{ provider: () => cache as never, dedupingInterval: 0 }}>
+          <AuthProvider>
+            <BookPanel id="b1" closeBy="back" />
+          </AuthProvider>
+        </SWRConfig>,
+      );
+      return { calls, arrive };
+    }
+
+    async function waitForOwnRequest(calls: Call[]) {
+      await screen.findByRole("heading", { name: "Ash" });
+      await waitFor(() => expect(calls.some((call) => call.path === "/api/books/b1")).toBe(true));
+    }
+
+    it("saves a rating chosen while the panel is drawn from the cached list, before its own copy arrives", async () => {
+      const { calls, arrive } = cachedPanel();
+      await waitForOwnRequest(calls);
+
+      fireEvent.click(screen.getByRole("button", { name: "Rate 4 out of 5" }));
+      await waitFor(() => expect(patches(calls)).toEqual([{ rating: 4 }]));
+      arrive();
+      await act(() => later(50));
+
+      expect(patches(calls)).toEqual([{ rating: 4 }]);
+      expect(screen.getByRole("button", { name: "Rate 4 out of 5" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+    });
+
+    it("saves a note typed while the panel is drawn from the cached list, and then closes", async () => {
+      const { calls } = cachedPanel();
+      await waitForOwnRequest(calls);
+      const note = screen.getByRole("textbox", { name: "My note" });
+
+      fireEvent.focus(note);
+      fireEvent.change(note, { target: { value: "Half way" } });
+      fireEvent.keyDown(note, { key: "Escape" });
+
+      await waitFor(() => expect(router.back).toHaveBeenCalledOnce());
+      expect(patches(calls)).toEqual([{ notes: "Half way" }]);
+    });
+
+    it("asks for a book that is not in the cached list only once when it opens", async () => {
+      let arrive: () => void = () => {};
+      const arrived = new Promise<void>((resolve) => {
+        arrive = resolve;
+      });
+      const calls = mockApi(({ path }) => {
+        if (path === "/api/books/b1")
+          return { body: book({ id: "b1", title: "Ash" }), wait: arrived };
+        if (path === "/api/series") return { body: { series: [] } };
+        if (path === "/api/progress") return { body: { entries: [] } };
+      });
+      function OpenAfterSignIn() {
+        const { status } = useAuth();
+        return status === "authenticated" ? <BookPanel id="b1" closeBy="back" /> : null;
+      }
+      renderApp(<OpenAfterSignIn />);
+
+      await waitFor(() => expect(calls.some((call) => call.path === "/api/books/b1")).toBe(true));
+      await act(() => later(50));
+      arrive();
+      expect(await screen.findByRole("heading", { name: "Ash" })).toBeInTheDocument();
+      expect(calls.filter((call) => call.path === "/api/books/b1")).toHaveLength(1);
+    });
+
     it("draws the book from the library's list at once and asks for its own copy only once", async () => {
       let arrive: () => void = () => {};
       const arrived = new Promise<void>((resolve) => {
@@ -1099,15 +1190,16 @@ describe("BookPanel", () => {
         const { books } = useBooks();
         return <p>{books.length} on the shelf</p>;
       }
-      renderApp(
-        <>
-          <Shelf />
-          <BookPanel id="b1" closeBy="back" />
-        </>,
+      render(
+        <SWRConfig value={{ provider: () => new Map() }}>
+          <AuthProvider>
+            <Shelf />
+            <BookPanel id="b1" closeBy="back" />
+          </AuthProvider>
+        </SWRConfig>,
       );
       await screen.findByText("1 on the shelf");
       await screen.findByRole("heading", { name: "Ash" });
-      await act(() => later(50));
       const lists = () => calls.filter((call) => call.path.startsWith("/api/books?")).length;
       const before = lists();
 

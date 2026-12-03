@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { useSWRConfig } from "swr";
 import type { ToastMessage } from "@/components/toast";
 import { apiFetch } from "./api";
-import { bookKey, isLibraryKey, type Book, type BookChanges } from "./books";
+import { bookKey, cachedBook, isLibraryKey, type Book, type BookChanges } from "./books";
 import { useT } from "./i18n";
 import { failureText } from "./i18n/server-errors";
 
@@ -50,7 +50,7 @@ export function useBookAutosave(id: string) {
     function save(changes: BookChanges, options: SaveOptions = {}): Promise<boolean> {
       const { optimistic = true, undo = false } = options;
       const key = bookKey(id);
-      const current = cache.get(key)?.data as Book | undefined;
+      const current = cachedBook(cache, id);
       if (!current) return Promise.resolve(false);
 
       const before = valuesBefore(current, changes);
