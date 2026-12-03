@@ -88,10 +88,23 @@ recorded here instead. How to run the suites is in [README.md](README.md).
   every navigation looks ~250 ms slower than it is. The perceived-speed numbers come from a
   production build driven by headless Chrome over the DevTools protocol, with a proxy adding
   production-like delays (see the design doc).
-- **jsdom merges a second request that a browser sends.** The panel asked for its book twice in
-  Chrome (SWR dropped the first answer), but in jsdom the forced revalidation joined the request
-  already in flight, so a unit test cannot see the double request; the single request was
-  checked in the browser by counting the server's log lines.
+- **Mount the panel after sign-in, as the app does.** Rendered inside a fresh `AuthProvider`,
+  `BookPanel` mounts while the session check is still running, so `useBook`'s key is `null` and
+  the panel's "ask again when the address comes back" effect has nothing to reload on its first
+  run; a test written that way stayed green with the `shown` guard removed. The panel in the app
+  opens for a signed-in reader, so `asks for a book that is not in the cached list only once`
+  renders it once `useAuth().status` is `authenticated`, and two requests turn it red.
+- **SWR waits a frame before revalidating data it already has.** With cached or `fallbackData`
+  data, a hook's first request goes out on the next animation frame; without data it goes out at
+  once. A change saved within that frame is overwritten when the request that starts after it
+  answers, and a test can click that fast while a reader cannot; a request already running when
+  the change is made has its answer dropped by SWR, so a later click is safe. The
+  cached-panel tests click once the panel's own `GET` has started (`waitForOwnRequest`).
+- **`dedupingInterval: 0` adds requests that the app does not send.** A component that mounts
+  later with the same key revalidates on its next frame, even when the first request has just
+  answered. `refreshes the library under the panel after a save` counts list requests, so it
+  renders with SWR's default deduping instead of waiting a fixed time; with `0`, the panel's own
+  `useBooks` added a request after the count began (3 instead of 2, one run in five).
 
 - **A date rule needs a time zone where it can fail.** `localDate` passed with `toISOString`
   on a machine in UTC; `lib/stats.test.ts` sets `process.env.TZ` to a zone on each side of UTC

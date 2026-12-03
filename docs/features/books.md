@@ -213,7 +213,9 @@ client.
   not found" and Close; any other failure: "Could not load this book" and Try again. A book
   already in the library's cached list (`BOOK_LIST_KEY`) is drawn from it at once
   (`fallbackData` in `useBook`) and refreshed when its own request answers; opening sends that
-  request once. A click shows `@panel/(.)books/[id]/loading.tsx` at once: `BookPanelLoading`, a
+  request once. A change made before that answer is saved against the listed copy: autosave
+  reads the book through `cachedBook`, the book's own key first and the list second, since
+  `fallbackData` is never written to the cache. A click shows `@panel/(.)books/[id]/loading.tsx` at once: `BookPanelLoading`, a
   dialog with the cached title and series, a skeleton and no fields, replaced by the panel when
   the route answers; the panel then mounts with `appear={false}`, so it does not slide in a
   second time — [../designs/perceived-speed.md](../designs/perceived-speed.md).
