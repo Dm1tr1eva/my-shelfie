@@ -74,7 +74,8 @@ and Cancel, Where are you now's Save, Finished and Cancel. A confirmation is tol
 `ConfirmDialog` takes `closing` and `onClosed`, plays its exit when `closing` turns true and then
 calls `onClosed` instead of `onCancel`. Deleting a book slides the dialog and the panel away
 together, and the panel's `onClose` goes back once; deleting a series slides the dialog away and
-then goes to the library. A toast's Undo and Retry run at once and the toast slides away after,
+then goes to the library. When the delete fails the dialog slides away as well and the panel or
+form stays, showing the error. A toast's Undo and Retry run at once and the toast slides away after,
 its buttons disabled meanwhile so a double click cannot undo twice. An exit already under way is
 not replaced: Escape pressed while a confirmation slides away after Delete still ends in
 `onClosed`.
