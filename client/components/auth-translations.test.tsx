@@ -25,7 +25,9 @@ describe("home and sign-in screens in other languages", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: /Ваші книжки, розставлені за серіями\./ }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 3, name: "Пропуски на виду" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 3, name: "Пропуски видно одразу" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Є 2 з 4")).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: /Завести полицю/ })).toHaveAttribute(
       "href",

@@ -31,6 +31,12 @@ bureaucratic ("данный", "выполнить запрос", "пользов
   «Не получилось сохранить книгу», «Не вийшло. Спробуйте ще раз». A message about the network
   may say «Проверьте подключение» / «Перевірте з’єднання». The privacy page, which describes
   where data goes, is not an error and names the server.
+- **No system jargon**: not «сессия», «токен», «запрос». An expired sign-in reads «Нужно
+  войти ещё раз» / «Потрібно увійти ще раз» / "Please sign in again": one short line saying
+  why, as the UK government patterns do (DWP "Manage a session timeout", Home Office "Manage a
+  service timing out", ONS "Sorry, you need to sign in again").
+- **Disputed wording is checked** against dictionaries or published practice, and the source
+  is named where the decision is recorded.
 - **Politeness for uncertain help**: «ИИ может ошибаться — пожалуйста, проверьте» /
   «ШІ може помилятися — перевірте, будь ласка», never «проверь».
 
@@ -92,6 +98,8 @@ bureaucratic ("данный", "выполнить запрос", "пользов
 | Sign in · Log out | Войти · Выйти | Увійти · Вийти | |
 | Create account | Создать аккаунт | Створити акаунт | |
 | Sign in first | Сначала нужно войти в аккаунт | Спочатку потрібно увійти в акаунт | |
+| Please sign in again | Нужно войти ещё раз | Потрібно увійти ще раз | an expired sign-in |
+| Confirm password | Пароль ещё раз | Пароль ще раз | |
 | Couldn't … | Не получилось … | Не вийшло … | say what failed |
 | Check your connection and try again | Проверьте подключение и попробуйте ещё раз | Перевірте з’єднання й спробуйте ще раз | |
 | Nothing found | Ничего не нашлось | Нічого не знайшлося | |

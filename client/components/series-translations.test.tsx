@@ -103,7 +103,7 @@ describe("the series page in other languages", () => {
     expect(
       screen.getByRole("alertdialog", { name: "Удалить серию «Saga of Ash»?" }),
     ).toHaveAccessibleDescription(
-      "Книги останутся в библиотеке как отдельные, и к ним перейдут жанры и тропы серии. Отменить это будет нельзя.",
+      "Книги останутся в библиотеке как отдельные и получат жанры и тропы серии. Отменить это будет нельзя.",
     );
   });
 });

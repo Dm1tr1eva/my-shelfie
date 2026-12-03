@@ -5,7 +5,7 @@ export const errors = {
     registrationFailed: "Registration failed",
     loginFailed: "Login failed",
     notAuthenticated: "Sign in first",
-    invalidToken: "Your session has ended. Sign in again",
+    invalidToken: "Please sign in again",
     requestFailed: "That did not work. Try again",
     bodyTooLarge: "Too much text to save at once",
     validEmail: "must be a valid email address",

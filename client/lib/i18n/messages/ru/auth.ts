@@ -20,7 +20,7 @@ export const auth: Localized<typeof en> = {
     create: "Создать аккаунт",
   },
   register: {
-    heading: "Своя книжная полка",
+    heading: "Моя книжная полка",
     lead: "Аккаунт нужен, чтобы вести каталог книг.",
     name: "Имя",
     confirm: "Пароль ещё раз",

@@ -8,7 +8,7 @@ export const errors: Localized<typeof en> = {
     registrationFailed: "Не вийшло створити акаунт. Спробуйте ще раз",
     loginFailed: "Не вийшло увійти. Спробуйте ще раз",
     notAuthenticated: "Спочатку потрібно увійти в акаунт",
-    invalidToken: "Сесія закінчилася, потрібно увійти ще раз",
+    invalidToken: "Потрібно увійти ще раз",
     requestFailed: "Не вийшло. Спробуйте ще раз",
     bodyTooLarge: "Забагато тексту, щоб зберегти за один раз",
     validEmail: "потрібна адреса на кшталт name@example.com",

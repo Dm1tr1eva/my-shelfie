@@ -20,7 +20,7 @@ export const auth: Localized<typeof en> = {
     create: "Створити акаунт",
   },
   register: {
-    heading: "Своя книжкова полиця",
+    heading: "Моя книжкова полиця",
     lead: "Акаунт потрібен, щоб вести каталог книжок.",
     name: "Ім’я",
     confirm: "Пароль ще раз",
@@ -35,7 +35,7 @@ export const auth: Localized<typeof en> = {
     validEmail: "Потрібна адреса на кшталт name@example.com.",
     enterPassword: "Потрібен пароль.",
     tooShort: "Потрібно щонайменше {min} символів, зараз {length}.",
-    tooLong: "Задовгий пароль.",
+    tooLong: "Занадто довгий пароль.",
     noMatch: "Паролі не збігаються.",
     emailTaken: "На цей email уже є акаунт.",
     signInInstead: "Увійти",

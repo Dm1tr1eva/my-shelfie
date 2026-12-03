@@ -70,8 +70,6 @@ describe("translateServerError", () => {
   });
 
   it("words a server message for people in English too", () => {
-    expect(translateServerError("Invalid token", translator("en"))).toBe(
-      "Your session has ended. Sign in again",
-    );
+    expect(translateServerError("Invalid token", translator("en"))).toBe("Please sign in again");
   });
 });
