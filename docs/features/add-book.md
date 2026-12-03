@@ -16,13 +16,18 @@ Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md).
 - The window writes only through existing endpoints: `POST /api/series`, `POST /api/books`,
   `PATCH /api/series/:id` (`expected`), `PATCH /api/books/:id` (moving a wishlist book to the
   library). The lookup's answer reaches the database only after "Add", and only what the window
-  showed: the series name, its status and its unreleased numbers.
+  showed: the series name, its status and its unreleased numbers. An unsure (`low`) guess writes
+  only the series name and the book's number: no status, no `expected`.
 - A series of the reader's whose title (or the lookup's original title) matches, ignoring case,
   `ё`, quotes and spaces, and whose author shares a name with the book's (or has no author), is
   used instead of creating a second one. Its status is not changed; only `expected` numbers it
   lacks are added, and numbers she already has are marked "on your shelf" and not offered.
 - A failed save deletes what that save created (books, a new series, added `expected`) and keeps
-  the window open with the error. Undo does the same after a successful save; an Undo that fails
+  the window open with the error. If that deletion fails too, the window says some books may have
+  been saved and offers "Remove what was saved", which continues from where it stopped; the
+  library is refreshed first, so adding again reuses a series the failed save created.
+- While a save or that removal runs, the window cannot be closed or left: ×, Escape, the
+  backdrop, Cancel and "Back to search" do nothing. Undo does the same after a successful save; an Undo that fails
   shows an error toast with Retry, which continues from where it stopped.
 - A number the target series already has (a second edition: paper and e-book) is added like any
   other, with a quiet "#N is already in the series" on the card, on the AI's guess and under
@@ -58,7 +63,7 @@ Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md).
 | Answer | The window shows |
 |---|---|
 | `series`, confidence `high` or `medium` | The card "This is #N in the series", name, author · books · status, "according to" the first two source domains as links; "Yes, this series" (chosen), "Another series" (opens "Where to add?" without the guess), "Standalone book". With "Yes": the other books, released ones with Have / Want, unreleased ones "not out yet" with the year; the button counts the books. |
-| `series`, confidence `low` | "Where to add?" flagged "AI is not sure, check", the guess first as an option, "New series" chosen and filled with the book's title and #1 |
+| `series`, confidence `low` | "Where to add?" flagged "AI is not sure, check", the guess first as an option (it writes only the name and the number), "New series" chosen and filled with the book's title and #1 |
 | `standalone` | "Where to add?" with "Standalone book" chosen and the sources |
 | `unknown` | "Where to add?" with "Standalone book" chosen and "No series found for this book." |
 | `429`, `502`, `503`, a network error | the same, with "Series search did not work:" and the translated reason |

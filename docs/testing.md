@@ -80,6 +80,9 @@ recorded here instead. How to run the suites is in [README.md](README.md).
   `components/add/add-book-modal.test.tsx` answers creates with ids it makes up and can fail the
   n-th book (`failBookAt`) to prove the rollback; to test Undo on a new series' page the test
   sets `window.history` to that path first, because the window reads `location.pathname`.
+  `failDeletes` / `failDeleteOf` make the rollback or Undo fail too. `mockApi` rejects with an
+  `AbortError` when the request's `signal` aborts, as `fetch` does; a reply marked `late: true`
+  ignores the signal, to prove that an answer arriving after a cancel is dropped.
 
 - **A date rule needs a time zone where it can fail.** `localDate` passed with `toISOString`
   on a machine in UTC; `lib/stats.test.ts` sets `process.env.TZ` to a zone on each side of UTC

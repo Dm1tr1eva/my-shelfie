@@ -1,6 +1,6 @@
 # Feature: books
 
-**Last verified against code:** 2026-11-26
+**Last verified against code:** 2026-12-03
 
 ## What it does
 
@@ -268,7 +268,7 @@ client.
 - `/add` — the Add a book window over the current page: search, the series found by series
   lookup, the other books of the series, "Where to add?", the slot of a series and an Undo
   toast — [add-book.md](add-book.md). It replaced the two add pages and their details step on
-  2026-11-26; format, status, rating, tags, links and the note are set in the book panel.
+  2026-12-03; format, status, rating, tags, links and the note are set in the book panel.
 - A book of a series has "Add a book to this series" (search opened for
   the next number); "Where to get it" shows for a wishlist book only: its links grouped by what they lead to
   (Paper, E-book, Audio, Read online — no "buy", as in the v3
