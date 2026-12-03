@@ -146,3 +146,10 @@ bureaucratic ("данный", "выполнить запрос", "пользов
 
 The texts of the "Add a book" flow (`add.*`) keep the earlier "ты" until that flow's own
 rewrite; `messages.test.ts` skips them (`NOT_YET_REWRITTEN`) and must stop skipping them then.
+
+## What the test cannot catch
+
+`messages.test.ts` fails on the informal pronouns, a list of common informal imperatives and the
+second-person endings (RU `-ешь/-ёшь/-ишь`, UK `-еш/-єш/-иш/-їш`; «хеш» is a known exception). It
+cannot see an informal imperative outside its list («Сохраняй», «Відпочинь»), a past tense that
+reveals gender, or a sentence that is polite but stiff: those are left to review.
