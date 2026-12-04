@@ -136,7 +136,7 @@ describe("the Anthropic series lookup adapter", () => {
   });
 
   it("reads in which languages each book is out, and keeps an expected year only for a book out nowhere", async () => {
-    const harmony = { original: true, ru: false, uk: true };
+    const harmony = { original: true, ru: true, uk: false };
     const { adapter } = adapterWith([
       modelReply({
         answer: {
@@ -157,29 +157,83 @@ describe("the Anthropic series lookup adapter", () => {
     ]);
   });
 
-  for (const [name, book] of [
-    ["the single released flag", { number: 1, title: "A", released: true, expectedYear: null }],
-    [
-      "a published value without Ukrainian",
-      { number: 1, title: "A", published: { original: true, ru: true }, expectedYear: null },
-    ],
-    [
-      "a published value with a language nobody shows",
-      { number: 1, title: "A", published: { ...EVERYWHERE, de: true }, expectedYear: null },
-    ],
-    [
-      "a published value that is not a yes or no",
-      { number: 1, title: "A", published: { ...EVERYWHERE, uk: "soon" }, expectedYear: null },
-    ],
-  ]) {
-    it(`gives no answer for a book with ${name}`, async () => {
-      const { adapter } = adapterWith([modelReply({ answer: { ...SIX_OF_CROWS, books: [book] } })]);
+  it("gives no answer for a book with the single released flag instead of published", async () => {
+    const { adapter } = adapterWith([
+      modelReply({
+        answer: {
+          ...SIX_OF_CROWS,
+          books: [{ number: 1, title: "A", released: true, expectedYear: null }],
+        },
+      }),
+    ]);
 
-      const outcome = await adapter.lookUp(QUERY, TODAY);
+    const outcome = await adapter.lookUp(QUERY, TODAY);
 
-      assert.equal(outcome.reason, "invalid_answer");
-    });
-  }
+    assert.equal(outcome.reason, "invalid_answer");
+  });
+
+  it("reads a missing or null language as not out and ignores a language nobody shows", async () => {
+    const { adapter } = adapterWith([
+      modelReply({
+        answer: {
+          ...SIX_OF_CROWS,
+          books: [
+            {
+              number: 1,
+              title: "Шестерка воронов",
+              published: { original: true, ru: true, uk: null },
+              expectedYear: null,
+            },
+            {
+              number: 2,
+              title: "Продажное королевство",
+              published: { original: true, ru: true, de: true },
+              expectedYear: null,
+            },
+          ],
+        },
+      }),
+    ]);
+
+    const outcome = await adapter.lookUp(QUERY, TODAY);
+
+    assert.equal(outcome.reason, null);
+    assert.deepEqual(
+      outcome.answer.books.map((book) => book.published),
+      [
+        { original: true, ru: true, uk: false },
+        { original: true, ru: true, uk: false },
+      ],
+    );
+  });
+
+  it("drops a book whose published value cannot be read and keeps the rest of the answer", async () => {
+    const readable = {
+      number: 1,
+      title: "Шестерка воронов",
+      published: EVERYWHERE,
+      expectedYear: null,
+    };
+    const { adapter } = adapterWith([
+      modelReply({
+        answer: {
+          ...SIX_OF_CROWS,
+          books: [
+            readable,
+            { number: 2, title: "B", published: { ...EVERYWHERE, uk: "true" }, expectedYear: null },
+            { number: 3, title: "C", expectedYear: 2027 },
+            { number: 4, title: "D", published: null, expectedYear: null },
+            { number: 5, title: "E", published: "everywhere", expectedYear: null },
+          ],
+        },
+      }),
+    ]);
+
+    const outcome = await adapter.lookUp(QUERY, TODAY);
+
+    assert.equal(outcome.reason, null);
+    assert.deepEqual(outcome.answer.books, [readable]);
+  });
 
   for (const [name, text] of [
     ["text that is not JSON", "I could not find this book."],

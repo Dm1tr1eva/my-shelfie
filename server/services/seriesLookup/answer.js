@@ -13,15 +13,20 @@ const BOOK_NUMBER_MAX = 1000;
 
 const bookNumber = z.number().positive().max(BOOK_NUMBER_MAX);
 
-const publishedSchema = z
-  .object(Object.fromEntries(LOOKUP_EDITIONS.map((edition) => [edition, z.boolean()])))
-  .strict();
+const publishedFlag = z
+  .boolean()
+  .nullish()
+  .transform((value) => value ?? false);
+
+const publishedSchema = z.object(
+  Object.fromEntries(LOOKUP_EDITIONS.map((edition) => [edition, publishedFlag])),
+);
 
 const answerBookSchema = z
   .object({
     number: bookNumber,
     title: z.string().trim().min(1).max(TITLE_MAX),
-    published: publishedSchema,
+    published: z.unknown().optional(),
     expectedYear: z.number().int().min(1900).max(2200).nullable(),
   })
   .strict();
@@ -84,6 +89,13 @@ function readJsonObject(text) {
   }
 }
 
+function withReadablePublished(books) {
+  return books.flatMap((book) => {
+    const published = publishedSchema.safeParse(book.published);
+    return published.success ? [{ ...book, published: published.data }] : [];
+  });
+}
+
 function withoutYearOnceOut(book) {
   return isOutAnywhere(book.published) ? { ...book, expectedYear: null } : book;
 }
@@ -97,7 +109,9 @@ function parseAnswer(text, searchedUrls) {
 
   return {
     ...answer,
-    books: answer.books.map(withoutYearOnceOut).sort((a, b) => a.number - b.number),
+    books: withReadablePublished(answer.books)
+      .map(withoutYearOnceOut)
+      .sort((a, b) => a.number - b.number),
     sources,
     confidence: sources.length === 0 ? "low" : answer.confidence,
   };
