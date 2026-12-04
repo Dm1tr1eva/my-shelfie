@@ -26,29 +26,35 @@ As in [series-lookup.md](series-lookup.md).
 book's edition, "Series. Book I. Title" included: give its number and list it once. An input
 that is the series name, in a series with one book out, is that book.
 
-**Server.** `services/seriesLookup/pickedBook.js` runs in the service on a fresh model answer
-with a series and no number, before it is stored (so `titleNumbers` keeps the number for later
-cache hits):
+**Server.** `services/seriesLookup/pickedBook.js` runs on a fresh model answer with a series
+and no number, before it is stored, and on a cache hit by title that `titleNumbers` does not
+number. Titles are compared as words: NFKC, lower case, ё as е, punctuation dropped.
 
-1. a listed book whose title, compared without case and punctuation and on word boundaries, is
-   inside the input title plus subtitle — when exactly one does;
-2. otherwise, when the input title is the series name and exactly one listed book is out
-   anywhere, that book.
+1. A listed book whose title is inside the input title plus subtitle, and nothing else is:
+   removing that title, the series names and number markers ("Книга І", "Book 2", "Том 3", a bare
+   number) leaves no word. So «Ірій. Книга І. Гряде Велике Полювання» is #1, while "The Road to
+   Dune" or «Мир Гришей: Шестерка воронов. Комплект» is none. Used when exactly one book fits.
+2. Otherwise, when the input title is the series name or the original name and exactly one
+   listed book is out anywhere, that book.
 
-Two candidates or none: no number. The eval script applies the same step.
+The model's own number is never replaced. An input with a subtitle does not put its bare title
+into `titleNumbers`: the number may come from the subtitle, and a later bare title would get
+it from the cache. The eval script applies the same step.
 
 ## Trade-offs accepted
 
 - Rule 2 guesses: a reader who types a series name with one book out gets that book. With one
   book out there is nothing else to own.
 - Rule 1 uses the subtitle only when a caller sends one; today's client does not.
-- A model that spells the series differently from the input (Russian «Ирій» for Ukrainian
-  «Ірій», seen once in the eval) defeats rule 2; letters are not folded across alphabets.
+- When both the series and the original name differ from the input in spelling (Russian
+  «Ирій» for Ukrainian «Ірій» in both), rule 2 does not fire; letters are not folded across
+  alphabets.
+- A companion or set titled only with a book's title and a number marker would still match.
 - Answers already cached keep their missing number until they expire.
 
 ## Cost
 
-One module of about 40 lines, two lines in the service and eval, one prompt rule, seven tests.
+One module of about 100 lines, a few lines in the service and eval, one prompt rule, 16 tests.
 
 ## Open questions
 

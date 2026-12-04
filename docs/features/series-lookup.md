@@ -148,11 +148,15 @@ whose `authorKeys` share an author (the number comes from `titleNumbers`); then 
 A model answer for a series that already has a fresh entry is not stored; the book key points
 at the existing entry and keeps the number from the answer.
 
-**The picked book's number** (`services/seriesLookup/pickedBook.js`, before storing): when the
-model answers a series with no number, the number is that of the one listed book whose title is
-inside the input title plus subtitle (compared without case and punctuation, on word
-boundaries), or else, when the input title is the series name, of the one book out anywhere.
-Two candidates or none leave it empty. Design:
+**The picked book's number** (`services/seriesLookup/pickedBook.js`): when a fresh model answer
+has a series and no number, or a cache hit by title has no entry in `titleNumbers`, the number
+is that of the one listed book whose title is inside the input title plus subtitle with nothing
+else left once the series names and number markers ("Книга І", "Book 2", a bare number) are
+removed; or else, when the input title is the series name or the original name, of the one book
+out anywhere. Words are compared after NFKC, lower case and ё as е. Two candidates or none leave
+it empty; the model's own number is never replaced. An input with a subtitle does not record its
+bare title in `titleNumbers`, so a number taken from the subtitle is not served to the bare
+title. Design:
 [../designs/lookup-match-picked.md](../designs/lookup-match-picked.md).
 
 ## Trade-offs accepted
@@ -185,8 +189,9 @@ Two candidates or none leave it empty. Design:
 - **A series never translated into Russian or Ukrainian is never settled** and is asked again
   every 30 days.
 - **An audiobook alone is not "out"**, and an announced translation's year is not kept.
-- **A series name with one book out counts as that book**, and a series spelt in another
-  alphabet than the input (Russian «Ирій» for Ukrainian «Ірій») defeats that rule.
+- **A series name with one book out counts as that book.** When both the series and the
+  original name are spelt in another alphabet than the input (Russian «Ирій» for Ukrainian
+  «Ірій» in both), that rule does not fire.
 - **A fresh entry does not learn new books.** A book announced after the entry was written
   waits for the entry to expire (30 days for a series still coming out).
 - **Model and price are not checked at start.** A model id the API does not know answers `502`
