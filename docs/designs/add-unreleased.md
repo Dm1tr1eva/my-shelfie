@@ -33,8 +33,8 @@ switch it to Have (the flag may be wrong) or clear it. The default is computed, 
 step keeps only the reader's explicit choices (`Map<number, Ownership | null>`) and falls back
 to `released ? null : "wanted"`, so no effect has to seed state when the lookup answers.
 
-**"announced, YEAR" stays** under the title; the "not out yet" text goes, with its message key
-in all three languages.
+**"announced, YEAR" stays** under the title, and a book with no year says "announced"; the
+"not out yet" text goes, with its message key in all three languages.
 
 **The button counts every marked book**: the screenshot's series becomes "Add 7 books".
 
@@ -57,7 +57,7 @@ screen and adds a second control shape for one choice.
 - **Default Want may add books the reader did not think about.** One tap clears it, the
   button shows the count, and Undo removes them.
 - **A wrong `released` flag still shows "announced, YEAR"** on a book that is out: a label,
-  not a gate. An unreleased book with no year has no label at all; its preset Want is the hint.
+  not a gate.
 
 ## Cost
 
@@ -66,5 +66,5 @@ roadmap. No new file besides this doc, no server change, no dependency.
 
 ## Open questions
 
-- Should a cleared unreleased book stay a gap ("waiting for release") or simply be omitted?
-  Kept as a gap, which is today's behaviour.
+- None. Decided 2026-12-04: a cleared unreleased book stays a gap ("waiting for release"):
+  not wanted as a book, but the number is remembered.

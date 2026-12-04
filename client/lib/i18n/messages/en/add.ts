@@ -56,6 +56,7 @@ export const add = {
     standalone: "Standalone book",
     othersHeading: "Other books of the series · mark what you have",
     announced: "announced, {year}",
+    announcedPlain: "announced",
     onShelf: "on your shelf",
     numberTaken: "#{number} is already in the series",
     addOne: "Add",

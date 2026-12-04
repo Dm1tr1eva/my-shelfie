@@ -64,6 +64,7 @@ export const add: Localized<typeof en> = {
     standalone: "Отдельная книга",
     othersHeading: "Остальные книги серии · отметьте, что есть",
     announced: "анонс, {year}",
+    announcedPlain: "анонс",
     onShelf: "уже на полке",
     numberTaken: "#{number} уже есть в серии",
     addOne: "Добавить",

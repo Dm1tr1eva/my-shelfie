@@ -222,6 +222,28 @@ describe("the Add a book window", () => {
     expect(screen.getByRole("button", { name: "Add 2 books" })).toBeEnabled();
   });
 
+  it("says an unreleased book without a year is announced", async () => {
+    world.lookup = {
+      body: {
+        ...SIX,
+        series: {
+          ...SIX.series,
+          books: [
+            ...SIX.series.books.slice(0, 2),
+            { number: 3, title: "Третья книга", released: false },
+          ],
+        },
+      },
+    };
+    show();
+    await searchAndPick();
+
+    const third = (await screen.findByRole("group", { name: "Третья книга" })).closest("li")!;
+    expect(within(third).getByText("announced")).toBeInTheDocument();
+    const second = screen.getByRole("group", { name: "Продажное королевство" }).closest("li")!;
+    expect(within(second).queryByText(/announced/)).not.toBeInTheDocument();
+  });
+
   it("counts every marked book of the series on the button", async () => {
     show();
     await searchAndPick();

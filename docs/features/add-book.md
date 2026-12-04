@@ -68,7 +68,7 @@ Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md); unreleased boo
 
 | Answer | The window shows |
 |---|---|
-| `series`, confidence `high` or `medium` | The card "This is #N in the series", name, author · books · status, "according to" the first two source domains as links; "Yes, this series" (chosen), "Another series" (opens "Where to add?" without the guess), "Standalone book". With "Yes": the other books, each with Have / Want, an unreleased one already on Want and "announced, YEAR" under its title when the year is known; the button counts every marked book. |
+| `series`, confidence `high` or `medium` | The card "This is #N in the series", name, author · books · status, "according to" the first two source domains as links; "Yes, this series" (chosen), "Another series" (opens "Where to add?" without the guess), "Standalone book". With "Yes": the other books, each with Have / Want, an unreleased one already on Want and "announced, YEAR" under its title ("announced" when the year is not known); the button counts every marked book. |
 | `series`, confidence `low` | "Where to add?" flagged "AI is not sure, check", the guess first as an option (it writes only the name and the number), "New series" chosen and filled with the book's title and #1 |
 | `standalone` | "Where to add?" with "Standalone book" chosen and the sources |
 | `unknown` | "Where to add?" with "Standalone book" chosen and "No series found for this book." |

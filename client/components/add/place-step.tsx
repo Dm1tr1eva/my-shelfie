@@ -400,9 +400,11 @@ export function PlaceStep({
                 <BookCover title={book.title} size="sm" />
                 <div className="min-w-0">
                   <p className="font-semibold leading-snug">{book.title}</p>
-                  {!book.released && book.expectedYear !== undefined && (
+                  {!book.released && (
                     <p className="text-sm text-muted">
-                      {t("add.place.announced", { year: book.expectedYear })}
+                      {book.expectedYear !== undefined
+                        ? t("add.place.announced", { year: book.expectedYear })
+                        : t("add.place.announcedPlain")}
                     </p>
                   )}
                 </div>
