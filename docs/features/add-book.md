@@ -97,7 +97,8 @@ up (the endpoint needs one) and goes straight to "Where to add?".
 
 ## From a series slot
 
-`/add?series=<id>&number=<n>` (the series page and the library's gap tiles link here): the
+`/add?series=<id>&number=<n>` (the series page's gaps and "Add a book to the series", and the
+library's gap tiles link here): the
 title "Add to series", the chip "In series: X · #n" (× returns to the plain search for this
 window), the missing numbers of the series while nothing is typed — from 1 to the highest of
 `totalBooks`, the books' whole numbers and `expected`, minus the numbers that have a book — with
