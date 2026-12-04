@@ -148,7 +148,10 @@ export function SeriesBooks({ series, slots }: { series: Series; slots: SeriesSl
             )}
           </ul>
           <div className="border-t border-mist px-4 py-5 md:px-6">
-            <Link href={`/add?series=${series.id}`} className="btn-outline">
+            <Link
+              href={`/add?series=${series.id}`}
+              className="btn-outline max-sm:px-4 max-sm:text-sm"
+            >
               <PlusIcon size={18} />
               {t("series.page.addToSeries")}
             </Link>
