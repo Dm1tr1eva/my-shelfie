@@ -335,19 +335,19 @@ in steps, each on its own branch:
    as: …" follows in the client step —
    [designs/lookup-grounding.md](designs/lookup-grounding.md),
    [features/series-lookup.md](features/series-lookup.md)
-31. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
+31. ⬜ **AI in series edit mode** — "Fill empty fields with AI" for status, the count and
+   expected numbers from series lookup, and expected numbers edited by hand —
+   [designs/series-ai-fill.md](designs/series-ai-fill.md)
+32. ⬜ **AI fills genres, tropes and age of a series** — new fields in the series lookup answer,
+   parsed leniently so one bad field cannot void the answer the Add a book window relies on;
+   follows step 31 ([designs/series-ai-fill.md](designs/series-ai-fill.md), Out of scope)
+33. ⬜ **"Write with AI" for an annotation** — the model's text is generated on request, never
+   stored in the shared cache, and becomes the user's own only on ✓ and Done; follows step 32
+   ([designs/series-ai-fill.md](designs/series-ai-fill.md), Out of scope)
+34. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
    wishlist or the library after "Add N books", like every other closing by an action (see the
    trade-off in [features/interaction-states.md](features/interaction-states.md)); the rest to be
    planned
-22. ⬜ **AI in series edit mode** — "Fill empty fields with AI" for status, the count and
-   expected numbers from series lookup, and expected numbers edited by hand —
-   [designs/series-ai-fill.md](designs/series-ai-fill.md)
-23. ⬜ **AI fills genres, tropes and age of a series** — new fields in the series lookup answer,
-   parsed leniently so one bad field cannot void the answer the Add a book window relies on;
-   follows step 22 ([designs/series-ai-fill.md](designs/series-ai-fill.md), Out of scope)
-24. ⬜ **"Write with AI" for an annotation** — the model's text is generated on request, never
-   stored in the shared cache, and becomes the user's own only on ✓ and Done; follows step 23
-   ([designs/series-ai-fill.md](designs/series-ai-fill.md), Out of scope)
 
 ## Course submission MVP — done 2026-10-09
 
