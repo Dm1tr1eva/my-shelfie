@@ -71,18 +71,44 @@ or wanted, is missing, and each run of them is one dashed gap tile, which shows 
   toast and Undo; Escape drops the change, and nothing is sent later when the page goes away, and the focus goes back to the pencil or to "Add a note"; a failure keeps the typed text and shows an error
   toast with Retry.
 - **Edit mode** (`series-edit.tsx`), behind the pencil next to the title: Title, Author, Status
-  (four segments), Books in the series (a whole number from 1 to 200 typed as text, so "1e" or "-" is refused instead of read as empty; empty clears it), Age (Not set, 12+, 16+,
+  (four segments), Books in the series (a whole number from 1 to 200 typed as text, so "1e" or "-" is refused instead of read as empty; empty clears it), Expected, Age (Not set, 12+, 16+,
   18+), Genre, Tropes and Annotation, then "Delete series" on the left and Cancel and Done on
-  the right. Done checks the title (not blank) and the count, then sends every field in one
+  the right. Done checks the title (not blank), the count and the expected years, then sends every field, `expected` whole, in one
   `PATCH` and closes; a refused save stays in the form with the reason, and Done can be pressed again. Cancel is held while a save is on its way; Cancel, and Escape on a phone, drop the changes. From 768 px the focus goes to Title when the form opens, and back to the pencil after Cancel or Done. From 768 px the form replaces the header card and keeps the progress
   card and the note beside it; below, it is a near full-screen sheet (`Drawer`). "Delete series"
   asks in `ConfirmDialog` (the books stay in the library as standalone books and take the series' genres and tropes, as `DELETE` does)
-  and then goes to `/library`. There is no co-author field (the model has one `author`) and no
-  "Fill empty fields with AI" yet.
-- **Expected numbers are shown, not edited.** A run of missing numbers is one row with the
-  earliest `expectedYear` of its numbers and that entry's source ("From your note: not before
-  2027", "According to FantLab", "AI estimate"). The list itself is written by series lookup,
-  not by hand, until a later step decides otherwise.
+  and then goes to `/library`. There is no co-author field (the model has one `author`).
+- **Expected numbers** (`expected-editor.tsx`): on the page a run of missing numbers is one row
+  with the earliest `expectedYear` of its numbers and that entry's source ("From your note: not
+  before 2027", "According to FantLab", "AI estimate"). In edit mode the Expected row lists the
+  entries by number, `#N`, an optional year (1900–2200), the source and ×. "Add number" (or
+  Enter) adds a `manual` entry; a number above zero, `2.5` allowed, that has no book and no entry,
+  at most 50 entries. Changing a year makes the entry `manual`. Design:
+  [series-ai-fill.md](../designs/series-ai-fill.md).
+- **Fill empty fields with AI** (`series-ai-fill.tsx`, rules in `lib/series-fill.ts`): the
+  button in the form's navy bar sends `{ title, authors: [author] }` to series lookup
+  ([series-lookup.md](series-lookup.md)), no `language`, so the Add window's cache entries
+  match; it is disabled without a title and an author. While it thinks, a panel above the
+  fields shows skeleton lines and Cancel (which aborts); the form stays editable, Done aborts
+  and saves, Cancel of the form aborts and drops everything. When the answer arrives,
+  `suggestionsFor` compares it with the form as it is then:
+  - Status: `ongoing` or `complete`, only when the form says Unknown.
+  - Books in the series: the largest whole number among the answer's and the series' books, when
+    the field is empty or lower. The count is never lowered.
+  - Expected, only when the answer's confidence is not `low`: a number out in no language that
+    has no book and no entry is added with its year; an `ai` entry with another year gets the
+    new year; an `ai` entry the answer lists as out, or whose number now has a book, is removed.
+    A `manual` or `fantlab` entry is never touched; an `ai` entry the answer omits stays.
+
+  The panel says "Found: <name> (<original>)" with up to two sources, "AI filled N fields", the
+  hint, Reject all and Accept all, one row per suggestion with ✓ and ✕ (a burgundy bar on the
+  left), and "AI can be wrong…". ✓ puts the value into the form (`applySuggestion` checks again
+  and does nothing if the field was filled in the meantime); nothing is saved before Done. Rows
+  and the panel fade out. Other answers: `unknown` or `standalone` say "AI is not sure which
+  series this is" with Try again; no suggestion says "Everything AI knows is already here";
+  `429`, `502` and `503` show the existing lookup error texts, with Try again except on `429`. Those
+  three states also have Hide, which the design left out: without it a panel with nothing to
+  accept could only be closed with the form.
 - **Books** (`series-books.tsx`): the slots of `seriesSlots` (`lib/shelves.ts`, shared with the
   library), by number, unnumbered books last. A book row is one link to `/books/[id]`, which opens
   the book panel over the page: `#N` (on the cover below 768 px), the cover, the title, one meta
@@ -136,8 +162,14 @@ Design: [../designs/custom-genres.md](../designs/custom-genres.md).
   apart by author and notes.
 - **The progress card counts unnumbered books**, as the library's segments do, so "2 of 6"
   can include a book with no number.
-- **Expected numbers cannot be corrected by hand** on the series page until lookup or a later
-  step adds it.
+- **A wrong cached lookup answer stays up to 30 days.** There is no "Ask again" past the cache:
+  the model would likely repeat itself, and bypassing it would let one user rewrite the shared
+  entry. The Expected row fixes the series by hand.
+- **A fill cancelled with Cancel still counts toward the daily lookup limit**; the request has
+  already gone out.
+- **AI never suggests "Readable now"**, and only raises the count.
+- **The daily-limit text speaks of adding a book by hand**, as it was written for the Add a book
+  window; it is reused here unchanged.
 - **The number of a book added from "Add a book to the series" is the window's guess**: the
   first missing number or the whole number after the highest. Slot mode has no number field, and the
   book panel shows a book's number without editing it; removing the series chip (×) leads to

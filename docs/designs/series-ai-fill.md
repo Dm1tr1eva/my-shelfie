@@ -65,8 +65,7 @@ already here". `429`, `502`, `503`: the existing texts, Retry except on `429`.
 ## Cost
 
 Client only: Expected row, button, suggestion rows, a pure `suggestionsFor(form, books,
-answer)` with unit tests, i18n ×3; ~500 lines. No server change or dependency. Starts after
-`lookup-languages` is merged.
+answer)` with unit tests, i18n ×3; ~500 lines. No server change or dependency.
 
 ## Open questions
 

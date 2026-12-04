@@ -335,9 +335,10 @@ in steps, each on its own branch:
    as: …" follows in the client step —
    [designs/lookup-grounding.md](designs/lookup-grounding.md),
    [features/series-lookup.md](features/series-lookup.md)
-31. ⬜ **AI in series edit mode** — "Fill empty fields with AI" for status, the count and
-   expected numbers from series lookup, and expected numbers edited by hand —
-   [designs/series-ai-fill.md](designs/series-ai-fill.md)
+31. ✅ **AI in series edit mode, 2026-12-04** — "Fill empty fields with AI" suggests the status,
+   the count and expected numbers from series lookup, each accepted (✓) or rejected (✕) and
+   saved only with Done; expected numbers are edited by hand in the same form —
+   [designs/series-ai-fill.md](designs/series-ai-fill.md), [features/series.md](features/series.md)
 32. ⬜ **AI fills genres, tropes and age of a series** — new fields in the series lookup answer,
    parsed leniently so one bad field cannot void the answer the Add a book window relies on;
    follows step 31 ([designs/series-ai-fill.md](designs/series-ai-fill.md), Out of scope)
