@@ -12,7 +12,7 @@ export type LookupBook = {
   number: number;
   title: string;
   released: boolean;
-  published: LookupEditions;
+  published?: LookupEditions;
   expectedYear?: number;
 };
 
@@ -56,7 +56,11 @@ export type EditionNote =
   { kind: "announced"; year?: number } | { kind: "ruOnly" | "ukOnly" | "originalOnly" };
 
 export function editionNote(book: LookupBook): EditionNote | null {
-  const { original, ru, uk } = book.published;
+  const { original, ru, uk } = book.published ?? {
+    original: book.released,
+    ru: book.released,
+    uk: book.released,
+  };
   if (ru && uk) return null;
   if (ru) return { kind: "ruOnly" };
   if (uk) return { kind: "ukOnly" };

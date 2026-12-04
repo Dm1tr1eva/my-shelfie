@@ -97,6 +97,15 @@ Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md); unreleased boo
 A book typed by hand is looked up the same way. A search result without authors is not looked
 up (the endpoint needs one) and goes straight to "Where to add?".
 
+**Where a listed book is out.** Each other book of the series carries at most one label, from
+its `published` flags (`editionNote` in `lib/series-lookup.ts`): "announced, YEAR" ("announced"
+without a year) when it is out in no language; "Russian only" or "Ukrainian only" when it is
+out in just one of the two; "original only" when it is out in neither; nothing when it is out in
+both. A book without `published` (a server older than the client) is read from `released`:
+nothing when out, "announced" when not. The labels describe editions, so they do not follow the
+interface language. "Found as" is plain text: the model's title and author, never a link —
+[../designs/lookup-client.md](../designs/lookup-client.md).
+
 ## From a series slot
 
 `/add?series=<id>&number=<n>` (the series page's gaps and "Add a book to the series", and the
@@ -131,14 +140,6 @@ toast.
 - **Replacing the address from the intercepted window** leaves the page underneath twice in
   history when it is also the destination (adding from a gap of the series page); Undo's
   `router.back()` lands on the same page.
-**Where a listed book is out.** Each other book of the series carries at most one label, from
-its `published` flags (`editionNote` in `lib/series-lookup.ts`): "announced, YEAR" ("announced"
-without a year) when it is out in no language; "Russian only" or "Ukrainian only" when it is
-out in just one of the two; "original only" when it is out in neither; nothing when it is out in
-both. The labels describe editions, so they do not follow the interface language. "Found as"
-is plain text: the model's title and author, never a link —
-[../designs/lookup-client.md](../designs/lookup-client.md).
-
 - **A second edition is not blocked**, only noted; the number shows twice on the series page.
   A slot opened with a number the series already has (only by typing the address) is not noted.
 - **The lookup's `released` flag can be wrong** (it called a book announced that had been on

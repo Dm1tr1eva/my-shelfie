@@ -97,6 +97,13 @@ describe("the edition note of a series book", () => {
     expect(editionNote(outIn(true, false, false))).toEqual({ kind: "originalOnly" });
   });
 
+  it("reads a book without editions, from a server older than the client, by whether it is out", () => {
+    expect(editionNote({ number: 2, title: "Book 2", released: true })).toBeNull();
+    expect(
+      editionNote({ number: 3, title: "Book 3", released: false, expectedYear: 2027 }),
+    ).toEqual({ kind: "announced", year: 2027 });
+  });
+
   it("says nothing for a book out in both Russian and Ukrainian", () => {
     expect(editionNote(outIn(true, true, true))).toBeNull();
     expect(editionNote(outIn(false, true, true))).toBeNull();

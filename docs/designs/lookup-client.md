@@ -54,6 +54,8 @@ The Russian copy speaks as "we", like the rest of the window («Ищем сер�
   (a translation first): it is readable, which is what the reader asks.
 - "Found as" repeats the input when they match.
 - The model can still miss an edition; the label sits beside the sources, as a suggestion.
+- `published` is optional in the client: Vercel can ship the client before Render ships the
+  server, so a book without it is read from `released` (no label, or "announced").
 
 ## Cost
 
