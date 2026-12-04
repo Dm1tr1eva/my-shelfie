@@ -105,7 +105,10 @@ recorded here instead. How to run the suites is in [README.md](README.md).
   once. A change saved within that frame is overwritten when the request that starts after it
   answers, and a test can click that fast while a reader cannot; a request already running when
   the change is made has its answer dropped by SWR, so a later click is safe. The
-  cached-panel tests click once the panel's own `GET` has started (`waitForOwnRequest`).
+  cached-panel tests click once the panel's own `GET` has started (`waitForOwnRequest`). The
+  series page drawn from the library's lists shows its heading before that frame, so its test
+  waits for `/api/series/<id>` to go out instead of expecting it with the heading (it failed 2
+  runs in 20 that way).
 - **`dedupingInterval: 0` adds requests that the app does not send.** A component that mounts
   later with the same key revalidates on its next frame, even when the first request has just
   answered. `refreshes the library under the panel after a save` counts list requests, so it

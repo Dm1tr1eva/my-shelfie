@@ -171,7 +171,9 @@ describe("SeriesPage", () => {
           .filter((link) => link.getAttribute("href")?.startsWith("/books/"))
           .map((link) => link.getAttribute("href")),
       ).toEqual(["/books/one", "/books/two", "/books/three", "/books/extra"]);
-      expect(calls.some((call) => call.path === "/api/series/saga")).toBe(true);
+      await waitFor(() =>
+        expect(calls.some((call) => call.path === "/api/series/saga")).toBe(true),
+      );
       arrive();
     });
 
