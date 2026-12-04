@@ -2,6 +2,8 @@ const { z } = require("zod");
 const {
   LOOKUP_SERIES_STATUSES,
   LOOKUP_CONFIDENCE_LEVELS,
+  LOOKUP_EDITIONS,
+  isOutAnywhere,
 } = require("../../constants/seriesLookup");
 
 const MAX_SOURCES = 5;
@@ -11,11 +13,15 @@ const BOOK_NUMBER_MAX = 1000;
 
 const bookNumber = z.number().positive().max(BOOK_NUMBER_MAX);
 
+const publishedSchema = z
+  .object(Object.fromEntries(LOOKUP_EDITIONS.map((edition) => [edition, z.boolean()])))
+  .strict();
+
 const answerBookSchema = z
   .object({
     number: bookNumber,
     title: z.string().trim().min(1).max(TITLE_MAX),
-    released: z.boolean(),
+    published: publishedSchema,
     expectedYear: z.number().int().min(1900).max(2200).nullable(),
   })
   .strict();
@@ -78,6 +84,10 @@ function readJsonObject(text) {
   }
 }
 
+function withoutYearOnceOut(book) {
+  return isOutAnywhere(book.published) ? { ...book, expectedYear: null } : book;
+}
+
 function parseAnswer(text, searchedUrls) {
   const parsed = answerSchema.safeParse(readJsonObject(text));
   if (!parsed.success) return null;
@@ -87,7 +97,7 @@ function parseAnswer(text, searchedUrls) {
 
   return {
     ...answer,
-    books: [...answer.books].sort((a, b) => a.number - b.number),
+    books: answer.books.map(withoutYearOnceOut).sort((a, b) => a.number - b.number),
     sources,
     confidence: sources.length === 0 ? "low" : answer.confidence,
   };

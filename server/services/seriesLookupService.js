@@ -5,6 +5,7 @@ const seriesLookupUsageRepository = require("../repositories/seriesLookupUsageRe
 const seriesLookupProvider = require("./seriesLookup/provider");
 const { readSeriesLookupConfig } = require("../config/seriesLookup");
 const { HttpError } = require("../errors/httpError");
+const { isOutEverywhere } = require("../constants/seriesLookup");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const LOW_CONFIDENCE_TTL_DAYS = 7;
@@ -44,7 +45,9 @@ function daysFrom(now, days) {
 }
 
 function isSettled(answer) {
-  return answer.status === "complete" && answer.books.every((book) => book.released);
+  return (
+    answer.status === "complete" && answer.books.every((book) => isOutEverywhere(book.published))
+  );
 }
 
 function ttlDaysOf(answer) {

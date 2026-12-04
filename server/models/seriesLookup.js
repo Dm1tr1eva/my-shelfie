@@ -1,11 +1,22 @@
 const mongoose = require("mongoose");
-const { LOOKUP_SERIES_STATUSES, LOOKUP_CONFIDENCE_LEVELS } = require("../constants/seriesLookup");
+const {
+  LOOKUP_SERIES_STATUSES,
+  LOOKUP_CONFIDENCE_LEVELS,
+  LOOKUP_EDITIONS,
+} = require("../constants/seriesLookup");
+
+const publishedSchema = new mongoose.Schema(
+  Object.fromEntries(
+    LOOKUP_EDITIONS.map((edition) => [edition, { type: Boolean, required: true }]),
+  ),
+  { _id: false },
+);
 
 const lookupBookSchema = new mongoose.Schema(
   {
     number: { type: Number, required: true },
     title: { type: String, required: true },
-    released: { type: Boolean, required: true },
+    published: { type: publishedSchema, required: true },
     expectedYear: { type: Number, default: null },
   },
   { _id: false },
@@ -22,6 +33,7 @@ const titleNumberSchema = new mongoose.Schema(
 const seriesLookupSchema = new mongoose.Schema(
   {
     seriesKey: { type: String, required: true },
+    version: { type: Number, required: true },
     name: { type: String, required: true },
     originalName: { type: String, default: null },
     status: { type: String, enum: LOOKUP_SERIES_STATUSES, required: true },

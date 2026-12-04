@@ -1,13 +1,15 @@
 const SOURCE = "https://en.wikipedia.org/wiki/Six_of_Crows";
 const OTHER_SOURCE = "https://www.goodreads.com/series/151563-six-of-crows";
+const EVERYWHERE = { original: true, ru: true, uk: true };
+const NOWHERE = { original: false, ru: false, uk: false };
 
 const SIX_OF_CROWS = {
   series: "Шестерка воронов",
   seriesOriginal: "Six of Crows",
   number: 1,
   books: [
-    { number: 2, title: "Продажное королевство", released: true, expectedYear: null },
-    { number: 1, title: "Шестерка воронов", released: true, expectedYear: null },
+    { number: 2, title: "Продажное королевство", published: EVERYWHERE, expectedYear: null },
+    { number: 1, title: "Шестерка воронов", published: EVERYWHERE, expectedYear: null },
   ],
   status: "complete",
   confidence: "high",
@@ -89,6 +91,8 @@ function fakeClient(replies) {
 module.exports = {
   SOURCE,
   OTHER_SOURCE,
+  EVERYWHERE,
+  NOWHERE,
   SIX_OF_CROWS,
   STANDALONE,
   searchBlocks,

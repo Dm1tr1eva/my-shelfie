@@ -11,6 +11,8 @@ const {
 const {
   SOURCE,
   OTHER_SOURCE,
+  EVERYWHERE,
+  NOWHERE,
   SIX_OF_CROWS,
   STANDALONE,
   searchBlocks,
@@ -132,6 +134,52 @@ describe("the Anthropic series lookup adapter", () => {
 
     assert.equal(outcome.answer?.series, "Шестерка воронов");
   });
+
+  it("reads in which languages each book is out, and keeps an expected year only for a book out nowhere", async () => {
+    const harmony = { original: true, ru: false, uk: true };
+    const { adapter } = adapterWith([
+      modelReply({
+        answer: {
+          ...SIX_OF_CROWS,
+          books: [
+            { number: 1, title: "Шестерка воронов", published: harmony, expectedYear: 2026 },
+            { number: 2, title: "Продажное королевство", published: NOWHERE, expectedYear: 2027 },
+          ],
+        },
+      }),
+    ]);
+
+    const outcome = await adapter.lookUp(QUERY, TODAY);
+
+    assert.deepEqual(outcome.answer.books, [
+      { number: 1, title: "Шестерка воронов", published: harmony, expectedYear: null },
+      { number: 2, title: "Продажное королевство", published: NOWHERE, expectedYear: 2027 },
+    ]);
+  });
+
+  for (const [name, book] of [
+    ["the single released flag", { number: 1, title: "A", released: true, expectedYear: null }],
+    [
+      "a published value without Ukrainian",
+      { number: 1, title: "A", published: { original: true, ru: true }, expectedYear: null },
+    ],
+    [
+      "a published value with a language nobody shows",
+      { number: 1, title: "A", published: { ...EVERYWHERE, de: true }, expectedYear: null },
+    ],
+    [
+      "a published value that is not a yes or no",
+      { number: 1, title: "A", published: { ...EVERYWHERE, uk: "soon" }, expectedYear: null },
+    ],
+  ]) {
+    it(`gives no answer for a book with ${name}`, async () => {
+      const { adapter } = adapterWith([modelReply({ answer: { ...SIX_OF_CROWS, books: [book] } })]);
+
+      const outcome = await adapter.lookUp(QUERY, TODAY);
+
+      assert.equal(outcome.reason, "invalid_answer");
+    });
+  }
 
   for (const [name, text] of [
     ["text that is not JSON", "I could not find this book."],
@@ -292,7 +340,7 @@ describe("the Anthropic series lookup adapter", () => {
         books: Array.from({ length: 61 }, (_, index) => ({
           number: index + 1,
           title: `Book ${index + 1}`,
-          released: true,
+          published: EVERYWHERE,
           expectedYear: null,
         })),
       },
@@ -301,7 +349,7 @@ describe("the Anthropic series lookup adapter", () => {
       "a title over 150 characters",
       {
         ...SIX_OF_CROWS,
-        books: [{ number: 1, title: "x".repeat(151), released: true, expectedYear: null }],
+        books: [{ number: 1, title: "x".repeat(151), published: EVERYWHERE, expectedYear: null }],
       },
     ],
     ["a series name over 150 characters", { ...SIX_OF_CROWS, series: "x".repeat(151) }],

@@ -14,6 +14,8 @@ const { useTestApp } = require("./helpers/app");
 const {
   SOURCE,
   OTHER_SOURCE,
+  EVERYWHERE,
+  NOWHERE,
   SIX_OF_CROWS,
   STANDALONE,
   modelReply,
@@ -28,9 +30,9 @@ const ANNOUNCED = {
   ...SIX_OF_CROWS,
   status: "ongoing",
   books: [
-    { number: 1, title: "Шестерка воронов", released: true, expectedYear: null },
-    { number: 2, title: "Продажное королевство", released: true, expectedYear: null },
-    { number: 3, title: "Третья книга", released: false, expectedYear: 2027 },
+    { number: 1, title: "Шестерка воронов", published: EVERYWHERE, expectedYear: null },
+    { number: 2, title: "Продажное королевство", published: EVERYWHERE, expectedYear: null },
+    { number: 3, title: "Третья книга", published: NOWHERE, expectedYear: 2027 },
   ],
 };
 
@@ -97,9 +99,15 @@ describe("POST /api/series/lookup", () => {
         originalName: "Six of Crows",
         status: "ongoing",
         books: [
-          { number: 1, title: "Шестерка воронов", released: true },
-          { number: 2, title: "Продажное королевство", released: true },
-          { number: 3, title: "Третья книга", released: false, expectedYear: 2027 },
+          { number: 1, title: "Шестерка воронов", released: true, published: EVERYWHERE },
+          { number: 2, title: "Продажное королевство", released: true, published: EVERYWHERE },
+          {
+            number: 3,
+            title: "Третья книга",
+            released: false,
+            published: NOWHERE,
+            expectedYear: 2027,
+          },
         ],
       },
       number: 1,
@@ -209,7 +217,7 @@ describe("POST /api/series/lookup", () => {
           books: Array.from({ length: 61 }, (_, index) => ({
             number: index + 1,
             title: `Book ${index + 1}`,
-            released: true,
+            published: EVERYWHERE,
             expectedYear: null,
           })),
         },
@@ -250,6 +258,95 @@ describe("POST /api/series/lookup", () => {
     assert.equal(calls.length, 2);
   });
 
+  it("says in which languages each book is out, and counts a book out in any of them as released", async () => {
+    const cookie = await signIn("reader@example.com");
+    modelAnswers({
+      ...ANNOUNCED,
+      books: [
+        { ...ANNOUNCED.books[0], published: { original: true, ru: false, uk: true } },
+        { ...ANNOUNCED.books[1], published: { original: true, ru: false, uk: false } },
+        ANNOUNCED.books[2],
+      ],
+    });
+
+    const response = await lookUp(cookie, SIX);
+
+    assert.deepEqual(
+      response.body.series.books.map(({ number, released, published, expectedYear }) => ({
+        number,
+        released,
+        published,
+        expectedYear,
+      })),
+      [
+        {
+          number: 1,
+          released: true,
+          published: { original: true, ru: false, uk: true },
+          expectedYear: undefined,
+        },
+        {
+          number: 2,
+          released: true,
+          published: { original: true, ru: false, uk: false },
+          expectedYear: undefined,
+        },
+        { number: 3, released: false, published: NOWHERE, expectedYear: 2027 },
+      ],
+    );
+  });
+
+  describe("a series cached before it said in which languages a book is out", () => {
+    async function cacheTheOldWay(cookie) {
+      modelAnswers(SIX_OF_CROWS);
+      await lookUp(cookie, SIX);
+      await SeriesLookup.collection.updateMany(
+        {},
+        {
+          $unset: { version: "" },
+          $set: {
+            books: [
+              { number: 1, title: "Шестерка воронов", released: true, expectedYear: null },
+              { number: 2, title: "Продажное королевство", released: false, expectedYear: 2026 },
+            ],
+          },
+        },
+      );
+      calls = [];
+    }
+
+    it("is asked again for the same book and replaced by the new answer", async () => {
+      const cookie = await signIn("reader@example.com");
+      await cacheTheOldWay(cookie);
+      modelAnswers(SIX_OF_CROWS);
+
+      const response = await lookUp(cookie, SIX);
+
+      assert.equal(response.status, 200);
+      assert.equal(calls.length, 1);
+      assert.deepEqual(response.body.series.books[1].published, EVERYWHERE);
+      const stored = await SeriesLookup.find().lean();
+      assert.equal(stored.length, 1);
+      assert.equal(stored[0].version, 2);
+      assert.deepEqual(stored[0].books[1].published, EVERYWHERE);
+    });
+
+    it("is not used to answer another book it lists", async () => {
+      const cookie = await signIn("reader@example.com");
+      await cacheTheOldWay(cookie);
+      modelAnswers(SIX_OF_CROWS);
+
+      const response = await lookUp(cookie, {
+        title: "Продажное королевство",
+        authors: SIX.authors,
+      });
+
+      assert.equal(response.status, 200);
+      assert.equal(calls.length, 1);
+      assert.equal(response.body.series.books[1].released, true);
+    });
+  });
+
   it("asks the model again once a cached answer has expired", async () => {
     const cookie = await signIn("reader@example.com");
     modelAnswers(SIX_OF_CROWS);
@@ -267,6 +364,17 @@ describe("POST /api/series/lookup", () => {
     ["a finished series with every book out", SIX_OF_CROWS, 180],
     ["a series still coming out", ANNOUNCED, 30],
     ["a finished series with a book not out yet", { ...ANNOUNCED, status: "complete" }, 30],
+    [
+      "a finished series with a book not out in Ukrainian",
+      {
+        ...SIX_OF_CROWS,
+        books: [
+          SIX_OF_CROWS.books[1],
+          { ...SIX_OF_CROWS.books[0], published: { ...EVERYWHERE, uk: false } },
+        ],
+      },
+      30,
+    ],
     ["a series the model is not sure of", { ...SIX_OF_CROWS, confidence: "low" }, 7],
     ["a standalone book", STANDALONE, 30],
     ["a standalone the model is not sure of", { ...STANDALONE, confidence: "low" }, 7],
@@ -293,7 +401,7 @@ describe("POST /api/series/lookup", () => {
 
     modelAnswers({
       ...SIX_OF_CROWS,
-      books: [{ number: 1, title: "Made-up book", released: true, expectedYear: null }],
+      books: [{ number: 1, title: "Made-up book", published: EVERYWHERE, expectedYear: null }],
     });
     const crafted = await lookUp(cookie, {
       title: "Шестерка воронов. Подарочное издание",
@@ -378,8 +486,8 @@ describe("POST /api/series/lookup", () => {
       ...SIX_OF_CROWS,
       series: "Шістка воронів",
       books: [
-        { number: 1, title: "Шістка воронів", released: true, expectedYear: null },
-        { number: 2, title: "Королівство шахраїв", released: true, expectedYear: null },
+        { number: 1, title: "Шістка воронів", published: EVERYWHERE, expectedYear: null },
+        { number: 2, title: "Королівство шахраїв", published: EVERYWHERE, expectedYear: null },
       ],
     });
 

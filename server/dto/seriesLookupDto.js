@@ -1,3 +1,5 @@
+const { LOOKUP_EDITIONS, isOutAnywhere } = require("../constants/seriesLookup");
+
 function toSourceDto(url) {
   return { url, domain: new URL(url).hostname.replace(/^www\./, "") };
 }
@@ -6,7 +8,10 @@ function toLookupBookDto(book) {
   return {
     number: book.number,
     title: book.title,
-    released: book.released,
+    released: isOutAnywhere(book.published),
+    published: Object.fromEntries(
+      LOOKUP_EDITIONS.map((edition) => [edition, book.published[edition]]),
+    ),
     ...(book.expectedYear != null && { expectedYear: book.expectedYear }),
   };
 }
