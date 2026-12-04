@@ -10,8 +10,10 @@ disappears at expiry and `/api/auth/me` answers `null` either way.
 
 ## Out of scope
 
-Warning before expiry, extending the session, a session-length change, server changes, a
-global handler for a `401` in the middle of a page.
+Warning before expiry, extending the session, server changes, a length cap on `next`, a global
+handler for a `401` mid-page: a save that fails then already says "Please sign in again" and
+keeps the typed text (the panel's autosave); a reload leads here. Its trigger, a tab left open
+past seven days and edited, has not happened.
 
 ## Scale assumptions
 
@@ -27,30 +29,26 @@ a URL parser against our origin, never by prefix.
 
 **Knowing the reader was signed in.** A flag in `localStorage`, `my-shelfie:signed-in` = `1`,
 set whenever the app knows someone is signed in (sign-in, sign-up, `/me` answering a user) and
-removed on "Log out". No secret, nothing personal: only that this browser signed in and did not sign out. It beats the alternatives: a readable cookie would travel
-with every request for nothing; a distinct `401` cannot exist, as the expired cookie is gone.
+removed on "Log out". No secret, nothing personal: only that this browser signed in and did not
+sign out. A readable cookie would travel
+with every request for nothing; a distinct `401` cannot exist, the cookie is gone.
 `localStorage` can fail (private mode): then the flag is simply absent and the page behaves as
 a first visit.
 
 **What the reader sees.** `/login` shows "Please sign in again" / «Нужно войти ещё раз» /
-«Потрібно увійти ще раз» above the form when the flag is set and nobody is signed in. A first
-visit, and a visit after "Log out", show the plain form. A `role="status"` line: information,
-not an error.
+«Потрібно увійти ще раз» (`auth.login.again`) when `/me` answered `null` and the flag was set.
+A first visit, a visit after "Log out", and a `/me` that failed (Render waking up) show the
+plain form. The line sits in a `role="status"` container that is always mounted, so it is
+announced; it is a fixed text, and `next` is never displayed.
 
-**Coming back.** `useRequireAuth` sends the reader to `/login?next=<path and query>` of the page
-they were on. Sign-in reads `next`; the link to create an account carries it, and so does the
-way back. The target is used only if it starts with `/`, contains no backslash or control
-character, and `new URL(next, location.origin)` keeps our origin; `/login` and `/register` are
-not targets. Anything else opens `/dashboard`. After sign-in the browser loads the target
-afresh (`location.assign`): a book address then shows the panel over the library, as a direct
-visit does, instead of the root `@panel` slot opening it over the sign-in form; nothing from
-the signed-out state is cached either.
-
-**A `401` mid-page.** A save that fails because the sign-in ran out already says "Please sign
-in again" (`errors.server.invalidToken`) and keeps the typed text in its field (the book
-panel's autosave). Reloading then leads here and back. A global interceptor would need a
-trigger: a tab left open past seven days and then edited; it has not happened, so it is not
-built.
+**Coming back.** `useRequireAuth` reads the path and query in its effect and sends the reader to
+`/login?next=<encoded>`. Sign-in reads the first `next`; every link between the two forms (the
+409 one included) carries it. Following OWASP, the target must start with `/`, `new URL(next,
+location.origin)` must keep our origin, and only that parsed URL's path and query are used;
+`/login`, `/register` (any case, a trailing slash) and `/api/*` are not targets. The parser turns
+`//evil`, `/\evil` and a tab or newline into a foreign host, so no prefix rules are needed.
+Anything else opens `/dashboard`. After sign-in the browser loads the target afresh
+(`location.assign`): the root `@panel` slot would otherwise open a book over the sign-in form.
 
 ## Trade-offs accepted
 
