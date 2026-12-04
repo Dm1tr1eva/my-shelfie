@@ -21,7 +21,8 @@ Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md); unreleased boo
   this save. An unsure (`low`) guess writes only the series name and the book's number: no
   status, no `expected`.
 - An unreleased book is an ordinary book once added: marked Want it is a wishlist book
-  (`ownership: wanted`), marked Have a library book; its number is then not `expected`. There is
+  (`ownership: wanted`), marked Have a library book; its number is then not added to `expected`
+  (a number the series already expects stays there). There is
   no separate "announced book" ([../design/decisions.md](../design/decisions.md)).
 - A series of the reader's whose title (or the lookup's original title) matches, ignoring case,
   `ё`, quotes and spaces, and whose author shares a name with the book's (or has no author), is
@@ -113,6 +114,9 @@ toast.
   Want. A book wrongly called released starts unmarked and goes to no `expected`.
 - **The release year is not saved on an added unreleased book**: `Book` has no year field. A
   cleared unreleased book keeps its year in the series' `expected`.
+- **Adding a book does not remove its number from an existing series' `expected`**: the window
+  only adds numbers. The leftover entry is harmless, because the series page and the gaps look
+  at the books first, and a book added from a slot leaves the same trace.
 - **Fractional numbers** (novellas such as #2.5) are offered as other books but never counted
   as missing.
 - **The old details step is gone**: format, status, rating, genres, tropes, links and the note

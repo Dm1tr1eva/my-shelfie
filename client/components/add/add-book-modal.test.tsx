@@ -758,7 +758,7 @@ describe("the Add a book window", () => {
     expect(sent("DELETE", "/api/books/new-book-3")).toHaveLength(1);
   });
 
-  it("does not expect a number the reader already has on the shelf", async () => {
+  it("neither expects nor adds again an unreleased number the reader already has on the shelf", async () => {
     world.series = [series({ id: "own", title: "Шестерка воронов", author: "Ли Бардуго" })];
     world.books = [
       book({
@@ -775,6 +775,7 @@ describe("the Add a book window", () => {
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/own"));
     expect(sent("PATCH", "/api/series/own")).toHaveLength(0);
+    expect(sent("POST", "/api/books")).toHaveLength(1);
   });
 
   it("drops the note on a number the series has once Standalone is chosen", async () => {
