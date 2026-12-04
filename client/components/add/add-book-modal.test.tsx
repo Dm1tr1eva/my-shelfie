@@ -1310,6 +1310,40 @@ describe("where the window goes after adding only wanted books", () => {
     expect(sent("GET", "/api/wishlist")).toHaveLength(0);
   });
 
+  it("goes back from the wishlist section on Undo", async () => {
+    world.lookup = { body: { result: "standalone", confidence: "high", sources: [] } };
+    world.wishlist = wishlistWith("standalone", "book", "new-book-1");
+    show();
+    await searchAndPick("шестерка", "Want");
+    fireEvent.click(await screen.findByRole("button", { name: "Add" }));
+    await waitFor(() =>
+      expect(router.replace).toHaveBeenCalledWith("/wishlist?section=standalone"),
+    );
+    window.history.replaceState({}, "", "/wishlist?section=standalone");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+
+    await waitFor(() => expect(router.back).toHaveBeenCalledOnce());
+    expect(sent("DELETE", "/api/books/new-book-1")).toHaveLength(1);
+  });
+
+  it("returns to the library from the wishlist section on Undo after a direct visit to /add", async () => {
+    world.lookup = { body: { result: "standalone", confidence: "high", sources: [] } };
+    world.wishlist = wishlistWith("standalone", "book", "new-book-1");
+    show("library");
+    await searchAndPick("шестерка", "Want");
+    fireEvent.click(await screen.findByRole("button", { name: "Add" }));
+    await waitFor(() =>
+      expect(router.replace).toHaveBeenCalledWith("/wishlist?section=standalone"),
+    );
+    window.history.replaceState({}, "", "/wishlist?section=standalone");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenLastCalledWith("/library"));
+    expect(router.back).not.toHaveBeenCalled();
+  });
+
   it("opens the plain wishlist when the wishlist cannot be read", async () => {
     world.lookup = { body: { result: "standalone", confidence: "high", sources: [] } };
     show();
