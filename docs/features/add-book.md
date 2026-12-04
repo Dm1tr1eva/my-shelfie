@@ -111,8 +111,11 @@ used, or the whole number after the highest (#3 after 1, 2 and 2.5).
 
 ## After adding
 
-`router.replace` to `/series/<id>` (or `/library`, or `/wishlist` for a wanted standalone book)
-and a toast: "Added N books to “X”", "“X” is in your library" or "… in your wishlist", with
+`router.replace` to `/series/<id>` or `/library` when any book added is Have. When every book
+added is Want, the window reads `GET /api/wishlist` into the cache first and goes to the section
+the series or book is now in, `/wishlist?section=continue|new|standalone`, so the group comes
+from the server's rules and the page draws at once; if that read fails, or the row is in no
+group, to plain `/wishlist` ([wishlist-tabs.md](../designs/wishlist-tabs.md)). Then a toast: "Added N books to “X”", "“X” is in your library" or "… in your wishlist", with
 Undo for ten seconds; the toast waits while the pointer or the keyboard focus is on it. Undo goes
 back to the page the window was opened from (`router.back()`, since the replaced entry sits right
 after it), or to `/library` after a direct visit, but only while the reader is still on the page
@@ -122,6 +125,8 @@ toast.
 
 ## Trade-offs accepted
 
+- **Adding only wanted books waits for one more request** (the wishlist, ~0.3 s on Render)
+  before the window leaves.
 - **The toast lasts ten seconds**; after it is gone the books are removed from their panel.
 - **Replacing the address from the intercepted window** leaves the page underneath twice in
   history when it is also the destination (adding from a gap of the series page); Undo's

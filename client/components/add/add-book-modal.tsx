@@ -13,6 +13,7 @@ import { translateError } from "@/lib/i18n/server-errors";
 import { missingNumbers } from "@/lib/series-lookup";
 import { useSeriesList } from "@/lib/series";
 import { useRequireAuth } from "@/lib/use-require-auth";
+import { useWishlistAddress } from "@/lib/wishlist";
 import { newBookFrom, type Pick } from "./pick";
 import { PlaceStep } from "./place-step";
 import { SearchStep } from "./search-step";
@@ -43,6 +44,7 @@ function AddWindow({
   const { series } = useSeriesList();
   const { updateBook } = useBookActions();
   const { save, undo } = useAddBooks();
+  const wishlistAddress = useWishlistAddress();
   const search = useBookSearch();
   const [slotLeft, setSlotLeft] = useState(false);
   const [pick, setPick] = useState<Pick | null>(null);
@@ -75,7 +77,7 @@ function AddWindow({
   }
 
   function returnFrom(destination: string) {
-    if (window.location.pathname !== destination) return;
+    if (window.location.pathname !== new URL(destination, window.location.origin).pathname) return;
     if (closeBy === "back") router.back();
     else if (destination !== "/library") router.replace("/library");
   }
@@ -104,10 +106,13 @@ function AddWindow({
         : t(main.ownership === "wanted" ? "add.done.wishlist" : "add.done.library", {
             title: main.title,
           });
-      const destination = added.seriesId
-        ? `/series/${added.seriesId}`
-        : main.ownership === "wanted"
-          ? "/wishlist"
+      const destination = plan.books.every((book) => book.ownership === "wanted")
+        ? await wishlistAddress(
+            added.seriesId ? "series" : "book",
+            added.seriesId ?? added.bookIds[0],
+          ).catch(() => "/wishlist")
+        : added.seriesId
+          ? `/series/${added.seriesId}`
           : "/library";
       router.replace(destination);
       showFlashToast({

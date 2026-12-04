@@ -58,6 +58,7 @@ type World = {
   failDeletes?: boolean;
   failDeleteOf?: string;
   keepCreatedSeries?: boolean;
+  wishlist?: { status?: number; body?: unknown };
   covers?: Record<string, { status?: number; body?: unknown; wait?: Promise<unknown> }>;
 };
 
@@ -72,6 +73,9 @@ function serve() {
       return world.covers?.[query] ?? { body: { results: RESULTS } };
     }
     if (method === "GET" && path.startsWith("/api/books")) return booksResponse(world.books);
+    if (method === "GET" && path === "/api/wishlist") {
+      return world.wishlist ?? { status: 500, body: { error: "Failed to build the list" } };
+    }
     if (method === "GET" && path === "/api/series") return { body: { series: world.series } };
     if (method === "POST" && path === "/api/series/lookup") return world.lookup;
     if (method === "POST" && path === "/api/series") {
@@ -1235,6 +1239,85 @@ describe("covers of the other books of a series", () => {
     expect(second.querySelector("img")).toHaveAttribute("src", "https://books.google.com/crooked");
     expect(searchedFor("Продажное королевство Ли Бардуго")).toHaveLength(1);
     expect(searchedFor("Третья книга Ли Бардуго")).toHaveLength(1);
+  });
+});
+
+function wishlistWith(key: "continue" | "newSeries" | "standalone", type: string, id: string) {
+  return {
+    body: {
+      groups: ["continue", "newSeries", "standalone"].map((group) =>
+        group === key
+          ? { key: group, count: 1, items: [{ type, id }] }
+          : { key: group, count: 0, items: [] },
+      ),
+    },
+  };
+}
+
+describe("where the window goes after adding only wanted books", () => {
+  it("opens the wishlist on Standalone books for a wanted standalone book", async () => {
+    world.lookup = { body: { result: "standalone", confidence: "high", sources: [] } };
+    world.wishlist = wishlistWith("standalone", "book", "new-book-1");
+    show();
+    await searchAndPick("шестерка", "Want");
+    fireEvent.click(await screen.findByRole("button", { name: "Add" }));
+
+    await waitFor(() =>
+      expect(router.replace).toHaveBeenCalledWith("/wishlist?section=standalone"),
+    );
+    expect(sent("GET", "/api/wishlist")).toHaveLength(1);
+  });
+
+  it("opens New series for a new series of wanted books", async () => {
+    world.lookup = { body: { result: "unknown" } };
+    world.wishlist = wishlistWith("newSeries", "series", "new-series");
+    show();
+    await searchAndPick("шестерка", "Want");
+    fireEvent.click(await screen.findByRole("radio", { name: /New series/ }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Series name" }), {
+      target: { value: "Гришаверс" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/wishlist?section=new"));
+  });
+
+  it("opens Continue a series for wanted books of a series the reader has started", async () => {
+    world.series = [series({ id: "own", title: "Шестерка воронов", author: "Ли Бардуго" })];
+    world.books = [
+      book({ id: "mine", title: "Продажное королевство", seriesId: "own", seriesNumber: 2 }),
+    ];
+    world.wishlist = wishlistWith("continue", "series", "own");
+    show();
+    await searchAndPick("шестерка", "Want");
+    fireEvent.click(await screen.findByRole("button", { name: /^Add/ }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/wishlist?section=continue"));
+    expect(sent("POST", "/api/books").map((call) => (call.body as Book).ownership)).toEqual([
+      "wanted",
+      "wanted",
+    ]);
+  });
+
+  it("opens the series when one of the books added is Have", async () => {
+    world.series = [series({ id: "own", title: "Шестерка воронов", author: "Ли Бардуго" })];
+    world.wishlist = wishlistWith("continue", "series", "own");
+    show();
+    await searchAndPick("шестерка", "Have");
+    fireEvent.click(await screen.findByRole("button", { name: /^Add/ }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/own"));
+    expect(sent("GET", "/api/wishlist")).toHaveLength(0);
+  });
+
+  it("opens the plain wishlist when the wishlist cannot be read", async () => {
+    world.lookup = { body: { result: "standalone", confidence: "high", sources: [] } };
+    show();
+    await searchAndPick("шестерка", "Want");
+    fireEvent.click(await screen.findByRole("button", { name: "Add" }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/wishlist"));
+    expect(await screen.findByText("“Шестерка воронов” is in your wishlist")).toBeInTheDocument();
   });
 });
 
