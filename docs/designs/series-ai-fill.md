@@ -9,7 +9,7 @@ lacks genres, tropes, annotation and age (`server/services/seriesLookup/answer.j
 ## Out of scope
 
 "Write with AI" on a book; an "AI" label after saving; title and author (the lookup's
-input).
+input); editing expected numbers by hand, which is the next step and corrects AI mistakes.
 
 ## Scale assumptions
 
@@ -30,7 +30,7 @@ The answer gains four series facts:
 | Tropes | new `tropes`: up to 8, in the edition's language | none |
 | Annotation | new `annotation`: the model's own words, ≤800 characters, never a copied blurb | blank |
 | Age | new `ageRating`: `12`, `16`, `18` or `null` | Not set |
-| Expected | books not out anywhere (`lookup-languages`), with `expectedYear` | no `manual` or `fantlab` entry |
+| Expected | books out in no language (`lookup-languages`), with `expectedYear` | no `manual` or `fantlab` entry |
 
 "Empty" is read from the form at the click. Expected is the one field that replaces data: its
 `ai` entries, never typed ones.
@@ -50,12 +50,13 @@ and Cancel, which aborts the request (the server still counts and caches). `unkn
 `standalone` or nothing new: "Not sure which series this is", Retry. `429`, `502`, `503`: the
 existing texts, Retry except on `429`. Low confidence adds "AI is not sure, check".
 
-**Expected numbers.** The mechanism refreshes `ai` entries but cannot correct a wrong answer:
-pressing again returns the same cached entry for up to 30 days. Correcting needs manual edits.
+**Expected numbers.** The fill refreshes `ai` entries but cannot correct a wrong answer: the
+cache returns it again for up to 30 days. A book out only in the original is not expected.
 
 ## Trade-offs accepted
 
-- A wrong cached answer stays until it expires or is deleted.
+- A wrong cached answer stays until it expires or is deleted. No "Ask again" past the cache:
+  the model likely repeats itself, and bypassing lets a user rewrite the shared entry.
 - Every lookup pays for the new fields (~400 tokens, under $0.003); `max_tokens` 4000 → 5000,
   checked with the eval script.
 - The annotation is model text up to 800 characters, shown as plain text.
@@ -69,7 +70,4 @@ Server: schema, prompt, model, DTO, genre list, tests; ~200 lines. Client: butto
 
 ## Open questions
 
-- Expected numbers by hand in edit mode (number, year, ×; `source: "manual"`, never replaced by
-  AI): this step or the next?
-- Does a book out only in the original count as expected for a Russian reader?
-- Should "Ask again" skip a wrong cached answer?
+None; the author settled the last three on 2026-12-04.
