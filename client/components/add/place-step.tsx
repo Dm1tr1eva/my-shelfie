@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { BookCover } from "@/components/book-cover";
 import { LookupSources } from "@/components/lookup-sources";
 import { Select } from "@/components/select";
-import type { AddPlan } from "@/lib/add-books";
+import type { AddPlan, PlannedBook } from "@/lib/add-books";
 import type { Book, NewBook, Ownership } from "@/lib/books";
 import { useT } from "@/lib/i18n";
 import { useDomain } from "@/lib/i18n/domain";
@@ -280,7 +280,7 @@ export function PlaceStep({
   }
 
   function plan(): AddPlan | null {
-    const main = (number?: number): NewBook => newBookFrom(pick, unknownAuthor, number);
+    const main = (number?: number): PlannedBook => newBookFrom(pick, unknownAuthor, number);
 
     if (showCard && found && choice === "this") {
       const extraBooks: NewBook[] = others.flatMap((book) => {

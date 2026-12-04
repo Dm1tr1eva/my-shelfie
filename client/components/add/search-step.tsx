@@ -94,7 +94,7 @@ function ManualForm({
 
   function pick(ownership: Ownership | null) {
     if (!ownership || !ready) return;
-    onPick({ title: title.trim(), authors: [author.trim()], ownership });
+    onPick({ title: title.trim(), authors: [author.trim()], ownership, typed: true });
   }
 
   useEffect(() => {

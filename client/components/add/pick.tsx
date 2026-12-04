@@ -2,7 +2,8 @@
 
 import { BookCover } from "@/components/book-cover";
 import type { BookSearchResult } from "@/lib/book-search";
-import type { NewBook, Ownership } from "@/lib/books";
+import type { PlannedBook } from "@/lib/add-books";
+import type { Ownership } from "@/lib/books";
 import { useT } from "@/lib/i18n";
 
 export type Pick = {
@@ -12,6 +13,7 @@ export type Pick = {
   coverUrl?: string;
   googleVolumeId?: string;
   year?: number;
+  typed?: boolean;
 };
 
 export function pickFromResult(result: BookSearchResult, ownership: Ownership): Pick {
@@ -29,7 +31,7 @@ export function authorOf(pick: Pick, unknownAuthor: string) {
   return pick.authors.join(", ") || unknownAuthor;
 }
 
-export function newBookFrom(pick: Pick, unknownAuthor: string, seriesNumber?: number): NewBook {
+export function newBookFrom(pick: Pick, unknownAuthor: string, seriesNumber?: number): PlannedBook {
   return {
     title: pick.title,
     author: authorOf(pick, unknownAuthor),
@@ -37,6 +39,7 @@ export function newBookFrom(pick: Pick, unknownAuthor: string, seriesNumber?: nu
     ...(pick.coverUrl && { coverUrl: pick.coverUrl }),
     ...(pick.googleVolumeId && { googleVolumeId: pick.googleVolumeId }),
     ...(seriesNumber !== undefined && { seriesNumber }),
+    ...(pick.typed && { typedTitle: true }),
   };
 }
 

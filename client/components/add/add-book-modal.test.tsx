@@ -1548,6 +1548,30 @@ describe("the series name in front of a picked title", () => {
       seriesNumber: 4,
     });
   });
+  it("keeps a title typed by hand as it was typed when the book goes into a series", async () => {
+    world.series = [series({ id: "s1", title: "Корни хаоса", totalBooks: 5 })];
+    route.params = new URLSearchParams("series=s1&number=4");
+    show();
+
+    fireEvent.click(await screen.findByRole("button", { name: "+ manually" }));
+    const form = screen.getByRole("form", { name: "Add a book by hand" });
+    fireEvent.change(within(form).getByRole("textbox", { name: "Title" }), {
+      target: { value: "Корни хаоса. Пламя" },
+    });
+    fireEvent.change(within(form).getByRole("textbox", { name: "Author" }), {
+      target: { value: "Саманта Шеннон" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Have" }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/s1"));
+    expect(sent("POST", "/api/books")[0].body).toEqual({
+      title: "Корни хаоса. Пламя",
+      author: "Саманта Шеннон",
+      ownership: "owned",
+      seriesNumber: 4,
+      seriesId: "s1",
+    });
+  });
 });
 
 describe("the window opened from a series slot", () => {

@@ -39,7 +39,7 @@ describe("stripSeriesPrefix", () => {
     ["Том 2 — Имя", "Имя"],
     ["Частина ІІ. Ім'я", "Ім'я"],
     ["Часть XIV, Имя", "Имя"],
-    ["Part IV Name", "Name"],
+    ["Part iv. Name", "Name"],
     ["Volume 10. Name", "Name"],
     ["Книга Х. Имя", "Имя"],
     ["Книга И. Имя", "Имя"],
@@ -56,10 +56,16 @@ describe("stripSeriesPrefix", () => {
     expect(stripSeriesPrefix("Series. Аполлон 13. Имя", "Series")).toBe("Аполлон 13. Имя");
   });
 
-  it("reads only capital letters as a Roman number, so a lowercase «и» stays a word", () => {
+  it("keeps a marker whose number runs on into the title without a separator", () => {
+    expect(stripSeriesPrefix("Серия. Том 3 из 5", "Серия")).toBe("Том 3 из 5");
+    expect(stripSeriesPrefix("Series. Part 1 of 3: Name", "Series")).toBe("Part 1 of 3: Name");
+    expect(stripSeriesPrefix("Series. Part IV Name", "Series")).toBe("Part IV Name");
     expect(stripSeriesPrefix("Series. Том и Джерри", "Series")).toBe("Том и Джерри");
-    expect(stripSeriesPrefix("Series. Часть и целое", "Series")).toBe("Часть и целое");
-    expect(stripSeriesPrefix("Series. книга IV. Имя", "Series")).toBe("Имя");
+  });
+
+  it("does not take a dot or a hyphen inside a word for a separator", () => {
+    expect(stripSeriesPrefix("Spider-Man: Homecoming", "Spider")).toBe("Spider-Man: Homecoming");
+    expect(stripSeriesPrefix("A.I. Apocalypse", "A")).toBe("A.I. Apocalypse");
   });
 
   it("leaves the title whole when nothing with a letter would be left", () => {

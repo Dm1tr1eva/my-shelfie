@@ -2,7 +2,7 @@ import { normalizeName } from "./series-lookup";
 
 const JOIN = String.raw`[.:,]\s+|\s+[—–-]\s+`;
 const SEPARATOR = new RegExp(JOIN, "gu");
-const MARKER = new RegExp(String.raw`^(\p{L}+)\s+(\d+|[IVXLCDMІХИ]+)(?:${JOIN}|\s+|[.:,]?$)`, "u");
+const MARKER = new RegExp(String.raw`^(\p{L}+)\s+(\d+|[IVXLCDMІХИ]+)(?:${JOIN}|[.:,]?$)`, "iu");
 const MARKER_WORDS = new Set([
   "книга",
   "книжка",

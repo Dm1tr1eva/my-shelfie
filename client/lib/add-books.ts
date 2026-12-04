@@ -13,7 +13,9 @@ export type SeriesTarget =
   | { kind: "existing"; series: Series; addExpected: ExpectedBook[] }
   | { kind: "new"; data: NewSeries };
 
-export type AddPlan = { target: SeriesTarget; books: NewBook[] };
+export type PlannedBook = NewBook & { typedTitle?: boolean };
+
+export type AddPlan = { target: SeriesTarget; books: PlannedBook[] };
 
 export type Added = {
   bookIds: string[];
@@ -88,14 +90,16 @@ export function useAddBooks() {
           }
         }
 
-        for (const book of books) {
+        for (const { typedTitle, ...book } of books) {
           const created = await apiFetch<Book>("/api/books", {
             method: "POST",
             body: JSON.stringify(
               added.seriesId
                 ? {
                     ...book,
-                    title: stripSeriesPrefix(book.title, added.seriesTitle ?? ""),
+                    title: typedTitle
+                      ? book.title
+                      : stripSeriesPrefix(book.title, added.seriesTitle ?? ""),
                     seriesId: added.seriesId,
                   }
                 : { ...book, seriesNumber: undefined },

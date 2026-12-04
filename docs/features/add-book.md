@@ -40,9 +40,9 @@ Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md); unreleased boo
 - A number the target series already has (a second edition: paper and e-book) is added like any
   other, with a quiet "#N is already in the series" on the card, on the AI's guess and under
   "To a series from my library".
-- A book saved into a series (step 2 or a slot) loses the series name in front of its title
-  when a separator follows it, and a number marker after that (rule below); a book saved
-  without a series keeps its title as found.
+- A title from Google or the lookup saved into a series (step 2 or a slot) loses the series
+  name in front of it when a separator follows, and a number marker after that (rule below). A
+  title typed by hand, and any book saved without a series, keeps its title.
 - Every search result links to its Google Books page, and the "Powered by Google" mark is shown
   beside the results (Google Books terms).
 - A cover of another book of the series is taken from Google only when the result's title and
@@ -77,11 +77,12 @@ Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md); unreleased boo
   matches if it has three words of letters or more. The cover fades in over the placeholder
   (`BookCover` `reveal`).
 - `lib/series-title.ts` — `stripSeriesPrefix(title, seriesTitle)`, called by `save` in
-  `lib/add-books.ts` for every book with a series. The front of the title must equal the series
-  name after `normalizeName` and be followed by `. `, `: `, `, `, ` — `, ` – ` or ` - `; then a
-  marker («Книга», «Книжка», «Book», «Том», «Частина», «Часть», «Part», «Volume» with an Arabic
-  number or a capital Roman one, Latin or Cyrillic «І», «Х», «И») goes too; what is left must
-  have a letter, or the title stays whole.
+  `lib/add-books.ts` for every book with a series whose title was not typed (`typedTitle`, set
+  by the "+ manually" form, never sent). The front of the title must equal the series name
+  after `normalizeName` and be followed by `. `, `: `, `, `, ` — `, ` – ` or ` - `; then a marker
+  («Книга», «Книжка», «Book», «Том», «Частина», «Часть», «Part», «Volume» with an Arabic or a
+  Roman number, Latin or Cyrillic «І», «Х», «И», followed by a separator or the end) goes too;
+  what is left must have a letter, or the title stays whole.
 - `components/add/slot-list.tsx` — the missing numbers of a series and "Wait for release".
 - The window follows [interaction-states.md](interaction-states.md): the shared `.btn-*`,
   `.btn-round` and `.field` and the base styles give the transitions, pressed opacity and
