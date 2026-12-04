@@ -15,6 +15,11 @@ rule is in `CLAUDE.md` ("UI states and motion"); this page is what is in place.
 - The focus ring is always visible from the keyboard: `:focus-visible` draws a 2px navy outline
   (light on navy surfaces, `focus-visible:outline-page`), and below 768px the page keeps
   `6rem` of scroll padding above the floating tab bar so a focused element is never under it.
+- The header stays at the top while the page scrolls, and nothing the page scrolls to ends under
+  it: `html` keeps `scroll-padding-top` of the header's height plus 1rem, which focus by Tab,
+  `#anchor` links and the focus returned to `main h1` all honour (checked live at 320, 375, 768
+  and 1440: a focused element stops 16px below the header). `app/sticky-top.test.tsx` guards the
+  classes and the rule.
 - Durations and easings come only from the motion tokens. `app/motion-rules.test.ts` fails on
   an arbitrary or numeric Tailwind duration, delay or easing (`duration-[…]`, `duration-300`,
   `delay-75`, `ease-in-out`, `ease-linear`), on an arbitrary property `[transition…:…]` or
@@ -45,6 +50,17 @@ rule is in `CLAUDE.md` ("UI states and motion"); this page is what is in place.
 Animations, each with an `-in` and an `-out`: `fade` (scrims, expanded details), `pop` (dialogs,
 popovers, menus, list boxes), `rise` (toasts), `sheet` (bottom sheets below 768px), `panel` (side
 panels from 768px).
+
+**Sticky header**: `AppNav`, `MobileHeader` and `PublicHeader` are `sticky top-0 z-40` and take
+`h-header`, from the token `--spacing-header` (3.5rem, 4.25rem from 768px). z-40 puts them above
+the page's popovers, lists and the tab bar (z-30 and below) and under overlays (z-50 and up),
+whose scrim dims them. The privacy page's sticky contents stand 1.5rem under the header. Design:
+[designs/sticky-top.md](../designs/sticky-top.md).
+
+**Windows** stay anchored to the top: the centred `Drawer` (Add a book) keeps its top from 768px
+and grows down as its content grows, scrolling inside once it reaches `100dvh - 7rem`; below
+768px it is a full-height sheet. `ConfirmDialog` stands 18dvh from the top and never changes
+height. The side panels and phone sheets are unchanged.
 
 **Base styles** (`@layer base`): links, buttons, summaries, fields and options get a colour,
 opacity and transform transition on `--duration-fast`; a pressed link or button is at 80%
@@ -117,6 +133,8 @@ of the panel, not an overlay, so it does not use `useOverlayClose`).
   away first. Its state and its save live in `AddWindow`, outside the `Drawer` it renders, so
   `useOverlayClose` cannot reach the window; leaving first needs either that state moved inside
   the `Drawer` or a way for an owner to close its `Drawer`. That is its own step in the roadmap.
+- **A popover open on the page slides under the sticky header when the page scrolls.** It closes
+  on the next click outside; following its anchor needs positioning code for a rare case.
 - **Hover on touch screens** follows the browser: some keep the hover look until the next tap.
 
 ## Recovery

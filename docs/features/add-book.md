@@ -53,7 +53,9 @@ Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md); unreleased boo
   library with the window on a direct visit (closing to `/library`). The window renders nothing
   off `/add`, because the slot keeps its last match on soft navigation.
 - `components/add/add-book-modal.tsx` — the shell (`Drawer` with `centered`: full screen below
-  768px, 600px from 768, 680px from 1280), slot mode, saving, Undo.
+  768px, 600px from 768, 680px from 1280; from 768 its top stays 84px down, or 8% of the
+  screen's height if less, and it grows down as results come, scrolling inside past
+  `100dvh - 7rem` — [designs/sticky-top.md](../designs/sticky-top.md)), slot mode, saving, Undo.
 - `components/add/use-book-search.ts` and `search-step.tsx` — search as you type (400 ms, three
   characters), "Show more", Have / Want per row (the pair is a group named by the book's title,
   so the buttons are not just "Have / Want"), a book already on the shelf, "+ manually".

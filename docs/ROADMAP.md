@@ -314,7 +314,13 @@ in steps, each on its own branch:
    input names. «Ірій» is no longer offered twice; a companion or a boxed set gets no number —
    [designs/lookup-match-picked.md](designs/lookup-match-picked.md),
    [features/series-lookup.md](features/series-lookup.md)
-28. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
+28. ✅ **A sticky header, 2026-12-04** — the header (app, phone and public) stays at the top while
+   the page scrolls, and focus, anchors and the privacy page's contents stop below it; the Add a
+   book window, already anchored to the top from 768px, keeps that anchor under a test. Checked
+   live at 320, 375, 768 and 1440; not on a real iPhone —
+   [designs/sticky-top.md](designs/sticky-top.md),
+   [features/interaction-states.md](features/interaction-states.md)
+29. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
    wishlist or the library after "Add N books", like every other closing by an action (see the
    trade-off in [features/interaction-states.md](features/interaction-states.md)); the rest to be
    planned
