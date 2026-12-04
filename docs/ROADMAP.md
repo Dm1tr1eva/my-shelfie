@@ -328,7 +328,14 @@ in steps, each on its own branch:
    adding only wanted books the Add a book window opens the section the series or book is now
    in, as the server groups it —
    [designs/wishlist-tabs.md](designs/wishlist-tabs.md), [features/wishlist.md](features/wishlist.md)
-30. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
+30. 🟨 **A series lookup answers only about a book it found, 2026-12-04** — server done: the
+   model names the book its sources are about (`foundAs`, title and author); without such a
+   page, or without a source it searched, the answer is "unknown" instead of a guessed standalone
+   or another author's series. Cached answers are asked again once. The client showing "Found
+   as: …" follows in the client step —
+   [designs/lookup-grounding.md](designs/lookup-grounding.md),
+   [features/series-lookup.md](features/series-lookup.md)
+31. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
    wishlist or the library after "Add N books", like every other closing by an action (see the
    trade-off in [features/interaction-states.md](features/interaction-states.md)); the rest to be
    planned

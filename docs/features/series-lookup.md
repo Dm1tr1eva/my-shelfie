@@ -7,11 +7,12 @@
 Tells the add-a-book flow whether a book belongs to a series: the series' name, the book's number,
 the other books with their numbers, whether each is out in the original, in Russian and in
 Ukrainian, when the ones out nowhere are expected, whether the series is finished, how sure the
-answer is and which web pages it came from. Google Books has no
+answer is, which web pages it came from and which book those pages are about. Google Books has no
 series data, so a model with web search answers, and the answer is cached for everyone. It only
 suggests: the client shows the result, the user confirms, and saving goes through the existing
 book and series endpoints. Design: [../designs/series-lookup.md](../designs/series-lookup.md);
-languages: [../designs/lookup-languages.md](../designs/lookup-languages.md).
+languages: [../designs/lookup-languages.md](../designs/lookup-languages.md); the book it found:
+[../designs/lookup-grounding.md](../designs/lookup-grounding.md).
 
 ## Invariants
 
@@ -20,7 +21,11 @@ languages: [../designs/lookup-languages.md](../designs/lookup-languages.md).
 - The model's text never reaches the client. Only an answer that passes the Zod schema in
   `services/seriesLookup/answer.js` is used; anything else is `unknown`.
 - Every source returned was among the URLs a web search returned in that same lookup. An answer
-  left with no source has confidence `low`.
+  left with no source is `unknown` (reason `no_source`).
+- A `series` or `standalone` answer names the book it found: `foundAs`, the title and author as
+  the confirming page gives them. The prompt asks for it only when a search result is about this
+  very book by this author (any edition, translated title or transliterated name); without it, or
+  with a malformed one, the answer is `unknown` (reason `not_found`), never an error.
 - The cache holds no user id ([ADR 0001](../adr/0001-shared-reference-data.md)).
 - A fresh series entry is never overwritten: a later answer for the same series only replaces
   an entry whose `expiresAt` has passed.
@@ -28,8 +33,9 @@ languages: [../designs/lookup-languages.md](../designs/lookup-languages.md).
   language is "not out", a language other than the three is ignored, and a book whose
   `published` is absent or unreadable is left out of the list rather than failing the answer.
 - A book's `expectedYear` is kept only when it is out nowhere; `answer.js` drops it otherwise.
-- Only series entries of the current answer version (`LOOKUP_ANSWER_VERSION`, 2) are read; an
-  entry of another version is replaced by the next lookup as if it had expired.
+- Only entries of the current answer version (`LOOKUP_ANSWER_VERSION`, 3), series and book
+  entries alike, are read; an entry of another version is replaced by the next lookup as if it had
+  expired.
 - An answer is at most 60 books and 5 sources, and every name and title at most 150 characters, so the
   endpoint cannot relay long text from the model.
 - A user makes at most `SERIES_LOOKUP_DAILY_LIMIT` model calls a UTC day; cache hits are free,
@@ -101,11 +107,14 @@ removed), `googleVolumeId` (`[A-Za-z0-9_-]`, up to 40), `language` (a code such 
   },
   "number": 1,
   "confidence": "high",
-  "sources": [{ "url": "https://en.wikipedia.org/wiki/Six_of_Crows", "domain": "en.wikipedia.org" }]
+  "sources": [{ "url": "https://en.wikipedia.org/wiki/Six_of_Crows", "domain": "en.wikipedia.org" }],
+  "foundAs": { "title": "Six of Crows", "author": "Leigh Bardugo" }
 }
 ```
 
-`result` is `series`, `standalone` (`confidence` and `sources` only) or `unknown` (nothing else).
+`result` is `series`, `standalone` (`confidence`, `sources` and `foundAs` only) or `unknown`
+(nothing else). `foundAs` is the book as the source names it, often in the original language; it
+is absent when the answer came from the cache through another book of the series.
 `number` is absent when the input names the whole series or no source gives it; `originalName`
 and `expectedYear` are absent when unknown. `published` says whether a book is out in its original
 language, in Russian (`ru`) and in Ukrainian (`uk`): a print or e-book edition, not a fan
@@ -122,8 +131,8 @@ not configured`, and `Failed to look up the series` for anything unexpected.
 
 - `series_lookups`, one per series and edition language: `seriesKey` (normalised original
   name, normalised name in the edition's language and the sorted normalised authors of the input,
-  unique), `version` (2: books carry `published`; entries without it, from before 2026-12-04,
-  carry `released` and are never read), `name`, `originalName`, `status`, `books`, `confidence`, `sources`, `titleKeys`
+  unique), `version` (3 since the book found was required; 2 carried `published`; entries without
+  it, from before 2026-12-04, carry `released`; none of them is read), `name`, `originalName`, `status`, `books`, `confidence`, `sources`, `titleKeys`
   (normalised input title, series names and book titles, indexed), `titleNumbers` (normalised
   title → number, for the book titles and the input title), `authorKeys`, `expiresAt`. The
   edition name is in the key because a fresh entry is not overwritten: with one entry per
@@ -131,7 +140,7 @@ not configured`, and `Failed to look up the series` for anything unexpected.
 - `series_lookup_books`, one per input: `bookKey` (SHA-256 of the normalised title, authors,
   subtitle, ISBN, volume id and language, unique), `title` and `authors` as sent (for the
   operator), `seriesLookupId` (`null` for a standalone), `number`, `confidence`, `sources`,
-  `expiresAt`.
+  `foundAs` (`{ title, author }`), `version` (as for series entries), `expiresAt`.
 - `series_lookup_usage`: `userId`, `day` (UTC, `YYYY-MM-DD`), `count`, `expiresAt`; unique
   `{ userId, day }`. A reservation is one conditional upsert; a duplicate-key error from two first
   calls of the day is retried once as a plain conditional update.
@@ -192,6 +201,12 @@ title. Design:
 - **A series name with one book out counts as that book.** When both the series and the
   original name are spelt in another alphabet than the input (Russian «Ирій» for Ukrainian
   «Ірій» in both), that rule does not fire.
+- **The server cannot tell whether `foundAs` is honest**: it only sees URLs, not pages. It makes
+  the model say which book it found, so a wrong match (a book of the same title by another
+  author) becomes visible to the reader.
+- **A real book no page is about is `unknown`**, not a guessed standalone, and an `unknown` is
+  not cached: asking again costs a model call and a slot of the daily limit.
+- **Entries from before the book found was required are asked again once** (about $0.03 each).
 - **A fresh entry does not learn new books.** A book announced after the entry was written
   waits for the entry to expire (30 days for a series still coming out).
 - **Model and price are not checked at start.** A model id the API does not know answers `502`
@@ -260,10 +275,22 @@ on the picked book ($0.05): the model itself gave number 1 and listed «Гряд
 once, out in Ukrainian only; it spelt the series «Ирій», which the reference did not list as an
 alias, so the script counted the series as missed.
 
+Run on 2026-12-04 for the book found ([../designs/lookup-grounding.md](../designs/lookup-grounding.md)),
+the reference file before the rule (three books, $0.09) and after (five, $0.20). «Принцесса-рыцарь»
+by «Кейт Джейкобс», the transliterated «The Princess Knight» by Cait Jacobs (no Russian edition
+exists; G. A. Aiken has a series book of the same title): standalone both times; after, found as
+"The Princess Knight — Cait Jacobs" with Google Books and Goodreads pages about that book. The
+made-up «Пепельная корона Велиара» by «Алина Остроградская» (no page found by a web search):
+before, "standalone" with low confidence; after, `unknown` (`not_found`). «Цирцея» by «Мадлин
+Миллер»: standalone, found as "Circe — Madeline Miller". The regressions, «Шестерка воронов» and
+«Ірій», kept their series, number, books and all 9 edition flags; «Ірій» was found as its
+Ukrainian edition, «Ирій. Гряде Велике Полювання. Книга 1». In all, $0.29.
+
 ## Recovery
 
 Entries of an older answer version are never read; to drop them at once:
-`db.series_lookups.deleteMany({ version: { $ne: 2 } })`.
+`db.series_lookups.deleteMany({ version: { $ne: 3 } })` and
+`db.series_lookup_books.deleteMany({ version: { $ne: 3 } })`.
 
 Delete a wrong answer so the next lookup asks the model again (mongosh, on the production
 database):
