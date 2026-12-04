@@ -1,7 +1,7 @@
 const LOOKUP_SERIES_STATUSES = ["ongoing", "complete", "unknown"];
 const LOOKUP_CONFIDENCE_LEVELS = ["high", "medium", "low"];
 const LOOKUP_EDITIONS = ["original", "ru", "uk"];
-const LOOKUP_ANSWER_VERSION = 2;
+const LOOKUP_ANSWER_VERSION = 3;
 
 function isOutAnywhere(published) {
   return LOOKUP_EDITIONS.some((edition) => published[edition]);

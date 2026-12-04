@@ -5,7 +5,7 @@ const { LOOKUP_ANSWER_VERSION } = require("../constants/seriesLookup");
 const CURRENT = { version: LOOKUP_ANSWER_VERSION };
 
 async function findBook(bookKey, now) {
-  return SeriesLookupBook.findOne({ bookKey, expiresAt: { $gt: now } }).lean();
+  return SeriesLookupBook.findOne({ bookKey, ...CURRENT, expiresAt: { $gt: now } }).lean();
 }
 
 async function findSeriesById(seriesLookupId, now) {
@@ -45,7 +45,7 @@ async function saveSeriesUnlessFresh(seriesKey, data, now) {
 async function saveBook(bookKey, data) {
   await SeriesLookupBook.updateOne(
     { bookKey },
-    { $set: { ...data, bookKey } },
+    { $set: { ...data, bookKey, ...CURRENT } },
     { upsert: true, runValidators: true },
   );
 }

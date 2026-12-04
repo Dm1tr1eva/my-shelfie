@@ -1,5 +1,5 @@
 const ANSWER_SHAPE =
-  '{"series": string|null, "seriesOriginal": string|null, "number": number|null, "books": [{"number": number, "title": string, "published": {"original": boolean, "ru": boolean, "uk": boolean}, "expectedYear": number|null}], "status": "ongoing"|"complete"|"unknown", "confidence": "high"|"medium"|"low", "sources": [string]}';
+  '{"foundAs": {"title": string, "author": string}|null, "series": string|null, "seriesOriginal": string|null, "number": number|null, "books": [{"number": number, "title": string, "published": {"original": boolean, "ru": boolean, "uk": boolean}, "expectedYear": number|null}], "status": "ongoing"|"complete"|"unknown", "confidence": "high"|"medium"|"low", "sources": [string]}';
 
 function buildSystemPrompt(today) {
   const date = today.toISOString().slice(0, 10);
@@ -13,6 +13,7 @@ Use web search to establish whether the book belongs to a series or is a standal
 Russian and Ukrainian editions are checked separately: sources in one language say nothing about the other. Spend one search on a page that lists the series' Russian editions (FantLab, LiveLib, or a publisher such as АСТ, Эксмо or Азбука) and one on a page that lists its Ukrainian editions (Yakaboo, the Ukrainian Wikipedia, or a publisher such as Vivat, КСД, BookChef, Жорж, Readberry or Видавництво Старого Лева), unless the series is written in that language. Series pages lag behind new releases: for a book that came out in the original within the last year, search its Ukrainian and Russian editions by its own title, for example "<original title> українською" or "<original title> на русском".
 
 Rules:
+- Answer only about this very book by this author. A search result confirms the book when it is about this book in any edition or translation, under a translated title or a transliterated author name included. A page about a book of the same title by another author, or about another book of this author, says nothing about this one. foundAs is the book's title and author as the confirming page names them. When no search result is about this very book, foundAs is null and the rest of the answer is ignored: never answer a standalone or a series for a book you did not find.
 - A series is a sequence of books that the author or publisher numbers or orders as one story. A shared world or universe of separate standalone novels is not a series: answer as a standalone unless a source gives the book a number in a series.
 - Never list a book that no source you found confirms. Never invent placeholder titles such as "Book 6".
 - When the input title is the title of a book and also the name of its series, number is that book's number. The input is also one of the series' books when its title, subtitle or ISBN matches that book's edition, an edition titled as the series name plus a book number or the book's own title included (such as "Series. Book I. Title"): number is that book's number, and the book is listed once, not a second time under another title. When the input title is the series name and only one book of the series is out, the input is that book. number is null only when the input names a whole series of several books out and no single book has that title, or when no source gives the number.
@@ -23,7 +24,7 @@ Rules:
 - confidence is "high" when independent sources agree, "medium" when one reliable source confirms the answer, otherwise "low".
 - The input edition's language is the language field when it is given, otherwise the language of the input title. Write each title in that language when the book has an edition in it; otherwise in Russian or Ukrainian, whichever edition exists; otherwise in the original language. series is the series name in the input edition's language when known, chosen the same way; seriesOriginal is the name in the original language.
 - Titles and names are the title or name only, without subtitles, descriptions or notes.
-- sources lists up to 5 URLs from your search results that you relied on.
+- sources lists up to 5 URLs from your search results about this very book or its series that you relied on, never a page about another book or author.
 
 Reply with only a JSON object in exactly this shape, with no explanation, prose or code fences before or after it and no other fields:
 ${ANSWER_SHAPE}

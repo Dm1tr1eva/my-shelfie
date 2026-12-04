@@ -13,6 +13,7 @@ const {
   OTHER_SOURCE,
   EVERYWHERE,
   NOWHERE,
+  SIX_OF_CROWS_FOUND_AS,
   SIX_OF_CROWS,
   STANDALONE,
   searchBlocks,
@@ -95,22 +96,85 @@ describe("the Anthropic series lookup adapter", () => {
     });
   });
 
-  it("keeps only the sources a search returned and marks an answer with none left low", async () => {
+  it("keeps only the sources a search returned", async () => {
     const made = "https://made-up.example/series";
     const { adapter } = adapterWith([
       modelReply({ answer: { ...SIX_OF_CROWS, sources: [made, SOURCE] }, urls: [SOURCE] }),
     ]);
 
     const kept = await adapter.lookUp(QUERY, TODAY);
+
     assert.deepEqual(kept.answer.sources, [SOURCE]);
     assert.equal(kept.answer.confidence, "high");
+  });
 
-    const { adapter: unsourced } = adapterWith([
-      modelReply({ answer: { ...SIX_OF_CROWS, sources: [made] }, urls: [SOURCE] }),
+  for (const [name, answer] of [
+    ["a series", SIX_OF_CROWS],
+    ["a standalone", STANDALONE],
+  ]) {
+    it(`gives no answer for ${name} when no source it names was searched`, async () => {
+      const { adapter } = adapterWith([
+        modelReply({
+          answer: { ...answer, sources: ["https://made-up.example/series"] },
+          urls: [SOURCE],
+        }),
+      ]);
+
+      const outcome = await adapter.lookUp(QUERY, TODAY);
+
+      assert.equal(outcome.answer, null);
+      assert.equal(outcome.reason, "no_source");
+    });
+  }
+
+  it("returns the book as the source that confirms it names it", async () => {
+    const { adapter } = adapterWith([
+      modelReply({
+        answer: {
+          ...SIX_OF_CROWS,
+          foundAs: { title: "  Six of Crows ", author: "Leigh Bardugo", year: 2015 },
+        },
+      }),
     ]);
-    const lowered = await unsourced.lookUp(QUERY, TODAY);
-    assert.deepEqual(lowered.answer.sources, []);
-    assert.equal(lowered.answer.confidence, "low");
+
+    const outcome = await adapter.lookUp(QUERY, TODAY);
+
+    assert.deepEqual(outcome.answer.foundAs, SIX_OF_CROWS_FOUND_AS);
+  });
+
+  for (const [name, foundAs] of [
+    ["says it found no page about the book", null],
+    ["leaves out the book it found", undefined],
+    ["names the found book with an empty title", { title: " ", author: "Leigh Bardugo" }],
+    ["names the found book without an author", { title: "Six of Crows" }],
+    [
+      "names the found book with a title over 150 characters",
+      { title: "x".repeat(151), author: "A" },
+    ],
+    ["names the found book as a string", "Six of Crows by Leigh Bardugo"],
+  ]) {
+    for (const [kind, answer] of [
+      ["a series", SIX_OF_CROWS],
+      ["a standalone", STANDALONE],
+    ]) {
+      it(`gives no answer for ${kind} when the model ${name}`, async () => {
+        const { adapter } = adapterWith([modelReply({ answer: { ...answer, foundAs } })]);
+
+        const outcome = await adapter.lookUp(QUERY, TODAY);
+
+        assert.equal(outcome.answer, null);
+        assert.equal(outcome.reason, "not_found");
+      });
+    }
+  }
+
+  it("asks the model for the book it found, or null", async () => {
+    const { client, adapter } = adapterWith([modelReply()]);
+
+    await adapter.lookUp(QUERY, TODAY);
+
+    const { system } = client.calls[0];
+    assert.ok(system.includes('{"foundAs": {"title": string, "author": string}|null, "series"'));
   });
 
   it("reads a standalone answer", async () => {

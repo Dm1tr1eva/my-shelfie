@@ -65,12 +65,17 @@ function titleNumbersOf(query, answer) {
   return [...numbers].map(([title, number]) => ({ title, number }));
 }
 
-function seriesResult(series, number, confidence) {
-  return { result: "series", series, number, confidence, sources: series.sources };
+function seriesResult(series, number, confidence, foundAs = null) {
+  return { result: "series", series, number, confidence, sources: series.sources, foundAs };
 }
 
 function standaloneResult(book) {
-  return { result: "standalone", confidence: book.confidence, sources: book.sources };
+  return {
+    result: "standalone",
+    confidence: book.confidence,
+    sources: book.sources,
+    foundAs: book.foundAs,
+  };
 }
 
 async function fromCache(bookKey, query, now) {
@@ -78,7 +83,7 @@ async function fromCache(bookKey, query, now) {
   if (book && !book.seriesLookupId) return standaloneResult(book);
   if (book) {
     const series = await seriesLookupRepository.findSeriesById(book.seriesLookupId, now);
-    if (series) return seriesResult(series, book.number, book.confidence);
+    if (series) return seriesResult(series, book.number, book.confidence, book.foundAs);
   }
 
   const titleKey = normalizeText(query.title);
@@ -106,6 +111,7 @@ async function store(bookKey, query, answer, now) {
     authors: query.authors,
     confidence: answer.confidence,
     sources: answer.sources,
+    foundAs: answer.foundAs,
   };
 
   const expiresAt = daysFrom(now, ttlDaysOf(answer));
@@ -156,7 +162,7 @@ async function store(bookKey, query, answer, now) {
     expiresAt: series.expiresAt < expiresAt ? series.expiresAt : expiresAt,
   });
 
-  return seriesResult(series, answer.number, answer.confidence);
+  return seriesResult(series, answer.number, answer.confidence, answer.foundAs);
 }
 
 function logModelCall(provider, model, outcome) {

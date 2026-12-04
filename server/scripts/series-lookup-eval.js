@@ -20,7 +20,9 @@ The reference file is a JSON array of
   { "id": 1, "title": "...", "authors": ["..."], "aliases": ["six of crows"], "number": 1,
     "released": [1, 2], "announced": [3],
     "editions": { "2": { "original": true, "ru": true, "uk": false } } }
-or { "id": 4, "title": "...", "authors": ["..."], "standalone": true }; "subtitle" is optional.
+or { "id": 4, "title": "...", "authors": ["..."], "standalone": true }
+or { "id": 5, "title": "...", "authors": ["..."], "unknown": true } for a book no page is about;
+"subtitle" is optional.
 "number": null skips the number check (the input names a whole series). "editions" is optional:
 each flag it names is checked against the answer's "published" for that book.`;
 
@@ -29,6 +31,7 @@ function normalize(value) {
 }
 
 function score(ref, answer) {
+  if (ref.unknown) return { unknown: !answer };
   if (!answer) return { series: false };
   if (ref.standalone) return { series: answer.series === null };
 
@@ -151,7 +154,12 @@ async function main() {
     console.log(
       `#${ref.id} ${ref.title}: ${answer ? (answer.series ?? "standalone") : `unknown (${outcome.reason})`}` +
         ` n=${answer?.number ?? "-"}${answer?.number !== outcome.answer?.number ? ` (model ${outcome.answer?.number ?? "-"})` : ""} [${books ?? ""}] ${answer?.status ?? ""} ${answer?.confidence ?? ""}` +
-        ` | ${JSON.stringify(row.score)} | ${outcome.usage.searches} searches ${outcome.usage.outputTokens} output tokens $${row.cost.toFixed(4)} ${row.seconds.toFixed(1)}s`,
+        ` | found as ${answer ? `${answer.foundAs.title} — ${answer.foundAs.author}` : "-"}` +
+        ` | ${JSON.stringify(row.score)} |`,
+    );
+    console.log(
+      `  sources: ${answer?.sources.join(" ") || "-"}` +
+        ` | ${outcome.usage.searches} searches ${outcome.usage.outputTokens} output tokens $${row.cost.toFixed(4)} ${row.seconds.toFixed(1)}s`,
     );
     for (const [number, expected] of Object.entries(ref.editions ?? {})) {
       const book = answer?.books.find((entry) => entry.number === Number(number));
@@ -166,6 +174,7 @@ async function main() {
   console.log(
     [
       `series ${tally(rows, "series")}`,
+      `unknown ${tally(rows, "unknown")}`,
       `number ${tally(rows, "number")}`,
       `books listed ${tally(rows, "list")}`,
       `announced ${tally(rows, "announced")}`,

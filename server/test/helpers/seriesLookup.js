@@ -3,7 +3,10 @@ const OTHER_SOURCE = "https://www.goodreads.com/series/151563-six-of-crows";
 const EVERYWHERE = { original: true, ru: true, uk: true };
 const NOWHERE = { original: false, ru: false, uk: false };
 
+const SIX_OF_CROWS_FOUND_AS = { title: "Six of Crows", author: "Leigh Bardugo" };
+
 const SIX_OF_CROWS = {
+  foundAs: SIX_OF_CROWS_FOUND_AS,
   series: "Шестерка воронов",
   seriesOriginal: "Six of Crows",
   number: 1,
@@ -17,6 +20,7 @@ const SIX_OF_CROWS = {
 };
 
 const STANDALONE = {
+  foundAs: SIX_OF_CROWS_FOUND_AS,
   series: null,
   seriesOriginal: null,
   number: null,
@@ -93,6 +97,7 @@ module.exports = {
   OTHER_SOURCE,
   EVERYWHERE,
   NOWHERE,
+  SIX_OF_CROWS_FOUND_AS,
   SIX_OF_CROWS,
   STANDALONE,
   searchBlocks,

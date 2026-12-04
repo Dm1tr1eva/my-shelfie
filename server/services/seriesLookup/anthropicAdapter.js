@@ -134,6 +134,8 @@ function createAnthropicAdapter({ model, client }) {
 
     const answer = parseAnswer(finalText(response.content), searchedUrls);
     if (!answer) return { answer: null, reason: "invalid_answer", usage };
+    if (!answer.foundAs) return { answer: null, reason: "not_found", usage };
+    if (answer.sources.length === 0) return { answer: null, reason: "no_source", usage };
 
     return { answer, reason: null, usage };
   }

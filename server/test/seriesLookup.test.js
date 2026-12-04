@@ -11,11 +11,13 @@ const SeriesLookupBook = require("../models/seriesLookupBook");
 const SeriesLookupUsage = require("../models/seriesLookupUsage");
 const { createAnthropicAdapter } = require("../services/seriesLookup/anthropicAdapter");
 const { useTestApp } = require("./helpers/app");
+const { LOOKUP_ANSWER_VERSION } = require("../constants/seriesLookup");
 const {
   SOURCE,
   OTHER_SOURCE,
   EVERYWHERE,
   NOWHERE,
+  SIX_OF_CROWS_FOUND_AS,
   SIX_OF_CROWS,
   STANDALONE,
   modelReply,
@@ -116,6 +118,7 @@ describe("POST /api/series/lookup", () => {
         { url: SOURCE, domain: "en.wikipedia.org" },
         { url: OTHER_SOURCE, domain: "goodreads.com" },
       ],
+      foundAs: SIX_OF_CROWS_FOUND_AS,
     });
     assert.deepEqual(calls, [SIX]);
   });
@@ -170,6 +173,7 @@ describe("POST /api/series/lookup", () => {
     assert.equal(calls.length, 1);
     assert.equal(second.body.result, "series");
     assert.equal(second.body.number, 2);
+    assert.equal(second.body.foundAs, undefined);
   });
 
   it("asks the model again for the same title by another author", async () => {
@@ -203,6 +207,7 @@ describe("POST /api/series/lookup", () => {
       result: "standalone",
       confidence: "medium",
       sources: [{ url: SOURCE, domain: "en.wikipedia.org" }],
+      foundAs: SIX_OF_CROWS_FOUND_AS,
     });
     assert.deepEqual(second.body, first.body);
     assert.equal(calls.length, 1);
@@ -228,6 +233,18 @@ describe("POST /api/series/lookup", () => {
       modelReply({ answer: { ...SIX_OF_CROWS, series: "x".repeat(151) } }),
     ],
     ["prose instead of JSON", modelReply({ text: "Here is a long story about this series." })],
+    [
+      "a standalone for a book it found no page about",
+      modelReply({ answer: { ...STANDALONE, foundAs: null } }),
+    ],
+    [
+      "a series for a book it found no page about",
+      modelReply({ answer: { ...SIX_OF_CROWS, foundAs: null } }),
+    ],
+    [
+      "a standalone with no source it searched",
+      modelReply({ answer: { ...STANDALONE, sources: ["https://made-up.example/book"] } }),
+    ],
     ["a reply cut at the token limit", modelReply({ stop: "max_tokens" })],
   ]) {
     it(`answers unknown to ${name} from the model, and caches nothing`, async () => {
@@ -562,7 +579,7 @@ describe("POST /api/series/lookup", () => {
       assert.deepEqual(response.body.series.books[1].published, EVERYWHERE);
       const stored = await SeriesLookup.find().lean();
       assert.equal(stored.length, 1);
-      assert.equal(stored[0].version, 2);
+      assert.equal(stored[0].version, LOOKUP_ANSWER_VERSION);
       assert.deepEqual(stored[0].books[1].published, EVERYWHERE);
     });
 
@@ -579,6 +596,42 @@ describe("POST /api/series/lookup", () => {
       assert.equal(response.status, 200);
       assert.equal(calls.length, 1);
       assert.equal(response.body.series.books[1].released, true);
+    });
+  });
+
+  describe("a book cached before the lookup named the book it found", () => {
+    async function cacheWithoutFoundAs(cookie, answer, query) {
+      modelAnswers(answer);
+      await lookUp(cookie, query);
+      await SeriesLookup.collection.updateMany({}, { $set: { version: 2 } });
+      await SeriesLookupBook.collection.updateMany({}, { $unset: { version: "", foundAs: "" } });
+      calls = [];
+    }
+
+    it("asks the model again about a standalone and replaces it", async () => {
+      const cookie = await signIn("reader@example.com");
+      const princess = { title: "Принцесса-рыцарь", authors: ["Кейт Джейкобс"] };
+      await cacheWithoutFoundAs(cookie, STANDALONE, princess);
+      modelAnswers(null);
+
+      const response = await lookUp(cookie, princess);
+
+      assert.deepEqual(response.body, { result: "unknown" });
+      assert.equal(calls.length, 1);
+    });
+
+    it("asks the model again about a book of a series and stores what it found", async () => {
+      const cookie = await signIn("reader@example.com");
+      await cacheWithoutFoundAs(cookie, SIX_OF_CROWS, SIX);
+      modelAnswers(SIX_OF_CROWS);
+
+      const response = await lookUp(cookie, SIX);
+
+      assert.equal(calls.length, 1);
+      assert.deepEqual(response.body.foundAs, SIX_OF_CROWS_FOUND_AS);
+      const [stored] = await SeriesLookupBook.find().lean();
+      assert.deepEqual(stored.foundAs, SIX_OF_CROWS_FOUND_AS);
+      assert.equal(stored.version, LOOKUP_ANSWER_VERSION);
     });
   });
 

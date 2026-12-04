@@ -31,8 +31,14 @@ const answerBookSchema = z
   })
   .strict();
 
+const foundAsSchema = z.object({
+  title: z.string().trim().min(1).max(TITLE_MAX),
+  author: z.string().trim().min(1).max(TITLE_MAX),
+});
+
 const answerSchema = z
   .object({
+    foundAs: z.unknown().optional(),
     series: z.string().trim().min(1).max(TITLE_MAX).nullable(),
     seriesOriginal: z.string().trim().min(1).max(TITLE_MAX).nullable(),
     number: bookNumber.nullable(),
@@ -105,15 +111,15 @@ function parseAnswer(text, searchedUrls) {
   if (!parsed.success) return null;
 
   const answer = parsed.data;
-  const sources = verifiedSources(answer.sources, searchedUrls);
+  const foundAs = foundAsSchema.safeParse(answer.foundAs);
 
   return {
     ...answer,
+    foundAs: foundAs.success ? foundAs.data : null,
     books: withReadablePublished(answer.books)
       .map(withoutYearOnceOut)
       .sort((a, b) => a.number - b.number),
-    sources,
-    confidence: sources.length === 0 ? "low" : answer.confidence,
+    sources: verifiedSources(answer.sources, searchedUrls),
   };
 }
 

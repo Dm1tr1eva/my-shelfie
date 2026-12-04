@@ -1,6 +1,14 @@
 const mongoose = require("mongoose");
 const { LOOKUP_CONFIDENCE_LEVELS } = require("../constants/seriesLookup");
 
+const foundAsSchema = new mongoose.Schema(
+  {
+    title: { type: String, required: true },
+    author: { type: String, required: true },
+  },
+  { _id: false },
+);
+
 const seriesLookupBookSchema = new mongoose.Schema(
   {
     bookKey: { type: String, required: true },
@@ -10,6 +18,8 @@ const seriesLookupBookSchema = new mongoose.Schema(
     number: { type: Number, default: null },
     confidence: { type: String, enum: LOOKUP_CONFIDENCE_LEVELS, required: true },
     sources: { type: [String], default: [] },
+    foundAs: { type: foundAsSchema, required: true },
+    version: { type: Number, required: true },
     expiresAt: { type: Date, required: true },
   },
   { collection: "series_lookup_books", timestamps: true },

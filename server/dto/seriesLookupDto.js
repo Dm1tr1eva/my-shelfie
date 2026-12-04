@@ -24,6 +24,9 @@ function toSeriesLookupDto(outcome) {
   const shared = {
     confidence: outcome.confidence,
     sources: outcome.sources.map(toSourceDto),
+    ...(outcome.foundAs && {
+      foundAs: { title: outcome.foundAs.title, author: outcome.foundAs.author },
+    }),
   };
 
   if (outcome.result === "standalone") {
