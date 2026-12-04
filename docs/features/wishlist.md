@@ -1,6 +1,6 @@
 # Feature: the wishlist
 
-**Last verified against code:** 2026-11-26
+**Last verified against code:** 2026-12-04
 
 ## What it does
 
@@ -93,10 +93,16 @@ Code: `services/wishlist.js` (a pure function over the book and series DTOs),
 `/wishlist` (`components/wishlist.tsx`, `wishlist-row.tsx`, `desire-pill.tsx`,
 `lib/wishlist.ts`):
 
-- The three groups in the server's order, each with a count badge; inside a group the
-  server's order too. An empty group keeps its heading, `0` and a line saying what lands
-  there; an empty wishlist is one empty state with "Add a book". Loading shows a skeleton, a
-  failed load an error with "Try again".
+- The three groups are tabs in the server's order ([../designs/wishlist-tabs.md](../designs/wishlist-tabs.md)):
+  a full-width segmented pill, the open tab navy, each tab with its count; inside a tab the
+  server's order. ←/→ (wrapping), Home and End move between tabs, only the open one is in the
+  Tab order, and the panel fades in. Below a 40rem container a tab shows a short label
+  ("Continue", "New", "Standalone") and keeps the full one for screen readers. The open tab is
+  `?section=continue|new|standalone`; choosing a tab pushes a history entry, so Back and Forward
+  move between tabs and the link can be shared. Without a valid `section` the first tab with
+  rows opens, Continue when all are empty. An empty tab says what lands there; an empty
+  wishlist is one empty state with "Add a book" and no tabs. Loading shows a skeleton, a failed
+  load an error with "Try again".
 - A row: a 64px cover (a book's carries its format mark), title, author, `SeriesSegments` for a
   series, the desire pill and a round arrow. The arrow is the one link, to `/series/[id]` or
   `/books/[id]`, named "title, author" and stretched over the row; the pill sits above it.
@@ -112,8 +118,10 @@ Code: `services/wishlist.js` (a pure function over the book and series DTOs),
 - Search (title or author) and the library's filter panel: Genre, Tropes, Author, Series status
   (with "Standalone books"), Link language, Link type, with removable pills. Both live in the
   address as on the library (`q`, one parameter per group); groups the page does not have are
-  dropped when read. Under search or filters empty groups hide; nothing at all shows "No books
-  match". The panel's button reads "Show N results".
+  dropped when read, and a change keeps `section`. They narrow all three tabs at once: the
+  counts on the tabs become the matches, an open tab without a match says "Nothing in this
+  section matches. Look in the other sections.", and nothing at all shows "No books match". The
+  tab does not switch by itself. The panel's button reads "Show N results", over all tabs.
 
 ## Data
 
@@ -130,6 +138,10 @@ a series, capped at 2,000) and `series` through `seriesService.listDocs`.
 - **No format, reading status, rating or "Have" filter values**: a series row has no single
   format, and the rest describe owned books. Age is not sent either: the client has no age
   filter yet.
+- **Back restores the tab, not an earlier search**: search and filters replace the current
+  history entry, so going back to an earlier tab keeps today's search.
+- **The default tab can change between visits** as sections fill and empty; a link with
+  `section` does not.
 - **Rows keep their order after a desire change** until the next load, so a row does not move
   between two taps.
 - **A change is lost if the tab dies** within 400 ms of the tap, before `keepalive` can send it.

@@ -6,10 +6,30 @@ import { resetLocale, setLocale } from "@/lib/i18n";
 import type { WishlistBookRow, WishlistGroup, WishlistSeriesRow } from "@/lib/wishlist";
 import { Wishlist } from "./wishlist";
 
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(window.location.search),
-}));
+vi.mock("next/navigation", async () => {
+  const { useSyncExternalStore } = await import("react");
+  const subscribe = (onChange: () => void) => {
+    window.addEventListener("popstate", onChange);
+    window.addEventListener("test:history", onChange);
+    return () => {
+      window.removeEventListener("popstate", onChange);
+      window.removeEventListener("test:history", onChange);
+    };
+  };
+  return {
+    useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+    useSearchParams: () =>
+      new URLSearchParams(useSyncExternalStore(subscribe, () => window.location.search)),
+  };
+});
+
+for (const method of ["pushState", "replaceState"] as const) {
+  const original = window.history[method].bind(window.history);
+  window.history[method] = (...args: Parameters<History["pushState"]>) => {
+    original(...args);
+    window.dispatchEvent(new Event("test:history"));
+  };
+}
 
 function MarkLooseRead() {
   const { updateBook } = useBookActions();
@@ -90,14 +110,18 @@ function serve(list: WishlistGroup[] = groups(), patch: Patch = {}) {
   });
 }
 
-function sectionOf(name: string) {
-  return screen.getByRole("region", { name: new RegExp(`^${name}`) });
+function tab(name: string) {
+  return screen.getByRole("tab", { name: new RegExp(`^${name}`) });
 }
 
-function rowTitles(name: string) {
-  return within(sectionOf(name))
-    .getAllByRole("heading", { level: 3 })
+function rowTitles() {
+  return within(screen.getByRole("tabpanel"))
+    .queryAllByRole("heading", { level: 3 })
     .map((heading) => heading.textContent);
+}
+
+function tabNames() {
+  return screen.getAllByRole("tab").map((item) => item.textContent);
 }
 
 function patches(calls: Call[]) {
@@ -140,29 +164,98 @@ describe("Wishlist", () => {
     act(() => resetLocale());
   });
 
-  it("shows the three groups in the server's order, each row with a count, segments and a link", async () => {
+  it("shows the sections as tabs in the server's order, each with its count, the first one open", async () => {
     serve(groups([seriesRow(), seriesRow({ id: "second", title: "Second Saga" })]));
     renderApp(<Wishlist />);
 
-    await screen.findByRole("heading", { name: "Continue a series" });
+    await screen.findByRole("tablist", { name: "Wishlist sections" });
 
     expect(
-      screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
-    ).toEqual(["Continue a series", "New series", "Standalone books"]);
-    expect(within(sectionOf("Continue a series")).getByText("2")).toBeInTheDocument();
-    expect(rowTitles("Continue a series")).toEqual(["Saga of Ash", "Second Saga"]);
+      screen.getAllByRole("tab").map((item) => item.getAttribute("id")?.split("-tab-")[1]),
+    ).toEqual(["continue", "newSeries", "standalone"]);
+    expect(tab("Continue a series")).toHaveAccessibleName("Continue a series 2");
+    expect(tab("New series")).toHaveAccessibleName("New series 1");
+    expect(tab("Standalone books")).toHaveAccessibleName("Standalone books 1");
+    expect(tab("Continue a series")).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel")).toHaveAccessibleName(/^Continue a series/);
+    expect(rowTitles()).toEqual(["Saga of Ash", "Second Saga"]);
     expect(
-      within(sectionOf("Continue a series")).getAllByRole("img", { name: "Own 2 of 4" }),
+      within(screen.getByRole("tabpanel")).getAllByRole("img", { name: "Own 2 of 4" }),
     ).toHaveLength(2);
     expect(screen.getByRole("link", { name: "Saga of Ash, A. Writer" })).toHaveAttribute(
       "href",
       "/series/saga",
     );
-    expect(screen.getByRole("link", { name: "Loose Leaf, Solo Person" })).toHaveAttribute(
+    expect(screen.queryByRole("link", { name: "Loose Leaf, Solo Person" })).toBeNull();
+  });
+
+  it("opens the tab the address names and leaves the address alone until a tab is chosen", async () => {
+    window.history.replaceState(null, "", "/wishlist?section=standalone");
+    serve();
+    renderApp(<Wishlist />);
+
+    expect(await screen.findByRole("link", { name: "Loose Leaf, Solo Person" })).toHaveAttribute(
       "href",
       "/books/loose",
     );
-    expect(within(sectionOf("Standalone books")).queryByRole("img", { name: /Own/ })).toBeNull();
+    expect(tab("Standalone books")).toHaveAttribute("aria-selected", "true");
+    expect(within(screen.getByRole("tabpanel")).queryByRole("img", { name: /Own/ })).toBeNull();
+    expect(window.location.search).toBe("?section=standalone");
+  });
+
+  it("opens the first section with rows when the address names none or an unknown one", async () => {
+    window.history.replaceState(null, "", "/wishlist?section=nonsense");
+    serve(groups([], [NEW_SERIES], [bookRow()]));
+    renderApp(<Wishlist />);
+
+    await screen.findByRole("tablist");
+    expect(tab("New series")).toHaveAttribute("aria-selected", "true");
+    expect(rowTitles()).toEqual(["Fresh Start"]);
+    expect(tab("Continue a series")).toHaveAccessibleName("Continue a series 0");
+  });
+
+  it("moves between tabs with the arrow keys, Home and End, putting each in the address", async () => {
+    serve();
+    renderApp(<Wishlist />);
+    await screen.findByRole("tablist");
+    const first = tab("Continue a series");
+    expect(first).toHaveAttribute("tabindex", "0");
+    expect(tab("New series")).toHaveAttribute("tabindex", "-1");
+
+    fireEvent.keyDown(first, { key: "ArrowRight" });
+    expect(tab("New series")).toHaveAttribute("aria-selected", "true");
+    expect(tab("New series")).toHaveFocus();
+    expect(tab("New series")).toHaveAttribute("tabindex", "0");
+    expect(rowTitles()).toEqual(["Fresh Start"]);
+    expect(window.location.search).toBe("?section=new");
+
+    fireEvent.keyDown(tab("New series"), { key: "End" });
+    expect(tab("Standalone books")).toHaveFocus();
+    expect(window.location.search).toBe("?section=standalone");
+
+    fireEvent.keyDown(tab("Standalone books"), { key: "ArrowRight" });
+    expect(tab("Continue a series")).toHaveFocus();
+
+    fireEvent.keyDown(tab("Continue a series"), { key: "ArrowLeft" });
+    expect(tab("Standalone books")).toHaveFocus();
+
+    fireEvent.keyDown(tab("Standalone books"), { key: "Home" });
+    expect(tab("Continue a series")).toHaveAttribute("aria-selected", "true");
+    expect(rowTitles()).toEqual(["Saga of Ash"]);
+  });
+
+  it("goes back to the previous tab with the browser's Back", async () => {
+    serve();
+    renderApp(<Wishlist />);
+    await screen.findByRole("tablist");
+
+    fireEvent.click(tab("Standalone books"));
+    expect(rowTitles()).toEqual(["Loose Leaf"]);
+
+    act(() => window.history.back());
+
+    await waitFor(() => expect(tab("Continue a series")).toHaveAttribute("aria-selected", "true"));
+    expect(rowTitles()).toEqual(["Saga of Ash"]);
   });
 
   it("names each desire level on its pill", async () => {
@@ -172,20 +265,23 @@ describe("Wishlist", () => {
     expect(
       await screen.findByRole("button", { name: "Desire: Very much. Tap to change" }),
     ).toHaveTextContent("Very much");
+    fireEvent.click(tab("New series"));
     expect(screen.getByRole("button", { name: "Desire: Want. Tap to change" })).toBeVisible();
+    fireEvent.click(tab("Standalone books"));
     expect(screen.getByRole("button", { name: "Desire: Someday. Tap to change" })).toBeVisible();
   });
 
-  it("says what lands in a group that is empty while others are not", async () => {
+  it("keeps an empty section as a tab that says what lands there", async () => {
     serve(groups([seriesRow()], [], [bookRow()]));
     renderApp(<Wishlist />);
+    await screen.findByRole("tablist");
 
-    await screen.findByRole("heading", { name: "New series" });
+    expect(tab("New series")).toHaveAccessibleName("New series 0");
+    fireEvent.click(tab("New series"));
 
-    expect(within(sectionOf("New series")).getByText("0")).toBeInTheDocument();
-    expect(
-      within(sectionOf("New series")).getByText("Series you have no books of yet land here."),
-    ).toBeInTheDocument();
+    const panel = screen.getByRole("tabpanel");
+    expect(within(panel).getByText("Series you have no books of yet land here.")).toBeVisible();
+    expect(panel).toHaveAttribute("tabindex", "0");
   });
 
   it("shows one empty state with a way to add a book when nothing is wanted", async () => {
@@ -196,7 +292,7 @@ describe("Wishlist", () => {
       await screen.findByRole("heading", { name: "Your wishlist is empty" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Add a book" })).toHaveAttribute("href", "/add");
-    expect(screen.queryByRole("heading", { name: "Continue a series" })).toBeNull();
+    expect(screen.queryByRole("tablist")).toBeNull();
     expect(screen.queryByRole("searchbox")).toBeNull();
   });
 
@@ -225,26 +321,41 @@ describe("Wishlist", () => {
     expect(wishlistReads(calls)).toBe(2);
   });
 
-  it("narrows the rows by title or author, hides groups left empty and says when nothing matches", async () => {
+  it("narrows every section by title or author, counting the matches on the tabs", async () => {
     serve();
     renderApp(<Wishlist />);
     const search = await screen.findByRole("searchbox", { name: "Search the wishlist" });
 
     fireEvent.change(search, { target: { value: "solo" } });
-    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
-      "Loose Leaf",
+    expect(rowTitles()).toEqual(["Loose Leaf"]);
+    expect(tabNames()).toEqual([
+      "Continue a seriesContinue 0",
+      "New seriesNew 0",
+      "Standalone booksStandalone 1",
     ]);
-    expect(screen.queryByRole("heading", { name: "Continue a series" })).toBeNull();
-    expect(within(sectionOf("Standalone books")).getByText("1")).toBeInTheDocument();
     expect(window.location.search).toBe("?q=solo");
 
     fireEvent.change(search, { target: { value: "fresh" } });
-    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
-      "Fresh Start",
-    ]);
+    expect(rowTitles()).toEqual(["Fresh Start"]);
 
     fireEvent.change(search, { target: { value: "zzz" } });
     expect(screen.getByRole("heading", { name: "No books match" })).toBeInTheDocument();
+  });
+
+  it("stays on the chosen section under a search and says when it has no match", async () => {
+    window.history.replaceState(null, "", "/wishlist?section=continue");
+    serve();
+    renderApp(<Wishlist />);
+    const search = await screen.findByRole("searchbox", { name: "Search the wishlist" });
+
+    fireEvent.change(search, { target: { value: "solo" } });
+
+    expect(tab("Continue a series")).toHaveAttribute("aria-selected", "true");
+    expect(rowTitles()).toEqual([]);
+    expect(
+      screen.getByText("Nothing in this section matches. Look in the other sections."),
+    ).toBeVisible();
+    expect(window.location.search).toBe("?section=continue&q=solo");
   });
 
   it("filters through the library's panel, counts what will show and keeps the choice in the address", async () => {
@@ -269,7 +380,11 @@ describe("Wishlist", () => {
     expect(screen.getByRole("button", { name: "Filters · 1" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Remove filter Fantasy" }));
-    expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(3);
+    expect(tabNames()).toEqual([
+      "Continue a seriesContinue 1",
+      "New seriesNew 1",
+      "Standalone booksStandalone 1",
+    ]);
     expect(window.location.search).toBe("");
   });
 
@@ -308,7 +423,7 @@ describe("Wishlist", () => {
         <MarkLooseRead />
       </>,
     );
-    await screen.findByRole("heading", { name: "Loose Leaf" });
+    await screen.findByRole("heading", { name: "Saga of Ash" });
 
     fireEvent.click(screen.getByRole("button", { name: "Mark read elsewhere" }));
 
@@ -351,11 +466,12 @@ describe("Wishlist", () => {
     expect(patches(calls)).toHaveLength(1);
     expect(wishlistReads(calls)).toBe(1);
     expect(pill).toHaveAccessibleName("Desire: Someday. Tap to change");
-    expect(rowTitles("Continue a series")).toEqual(["Saga of Ash"]);
+    expect(rowTitles()).toEqual(["Saga of Ash"]);
     expect(screen.getByText("Saga of Ash: Someday")).toBeInTheDocument();
   });
 
   it("goes from Someday back to Very much and saves a standalone book through the books endpoint", async () => {
+    window.history.replaceState(null, "", "/wishlist?section=standalone");
     const calls = serve();
     renderApp(<Wishlist />);
     const pill = await screen.findByRole("button", { name: "Desire: Someday. Tap to change" });
@@ -456,6 +572,7 @@ describe("Wishlist", () => {
   });
 
   it("sends a change right away, kept alive, when the page is left before the taps settle", async () => {
+    window.history.replaceState(null, "", "/wishlist?section=new");
     const calls = serve();
     const { unmount } = renderApp(<Wishlist />);
     fireEvent.click(await screen.findByRole("button", { name: "Desire: Want. Tap to change" }));
@@ -476,8 +593,9 @@ describe("Wishlist", () => {
     serve();
     const { unmount } = renderApp(<Wishlist />);
 
-    expect(await screen.findByRole("heading", { name: "Продолжить серию" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Отдельные книги" })).toBeInTheDocument();
+    expect(await screen.findByRole("tablist", { name: "Разделы вишлиста" })).toBeInTheDocument();
+    expect(tab("Продолжить серию")).toHaveAccessibleName("Продолжить серию 1");
+    expect(tab("Отдельные книги")).toHaveTextContent("Отдельные");
     expect(
       screen.getByRole("button", { name: "Желание: Очень хочу. Нажмите, чтобы сменить" }),
     ).toBeInTheDocument();
@@ -487,7 +605,9 @@ describe("Wishlist", () => {
     act(() => setLocale("uk"));
     serve();
     renderApp(<Wishlist />);
-    expect(await screen.findByRole("heading", { name: "Нові серії" })).toBeInTheDocument();
+    expect(await screen.findByRole("tablist", { name: "Розділи вішліста" })).toBeInTheDocument();
+    fireEvent.click(tab("Окремі книжки"));
+    expect(tab("Нові серії")).toHaveTextContent("Нові");
     expect(
       screen.getByRole("button", { name: "Бажання: Коли-небудь. Натисніть, щоб змінити" }),
     ).toBeInTheDocument();

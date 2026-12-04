@@ -2,17 +2,22 @@ export const wishlist = {
   title: "Wishlist",
   search: "Search the wishlist",
   loading: "Loading your wishlist…",
+  sections: "Wishlist sections",
+  noMatchHere: "Nothing in this section matches. Look in the other sections.",
   groups: {
     continue: {
       title: "Continue a series",
+      short: "Continue",
       empty: "Series you have some books of, but not all, land here.",
     },
     newSeries: {
       title: "New series",
+      short: "New",
       empty: "Series you have no books of yet land here.",
     },
     standalone: {
       title: "Standalone books",
+      short: "Standalone",
       empty: "Books outside a series that you want land here.",
     },
   },
