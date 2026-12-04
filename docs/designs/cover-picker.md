@@ -2,17 +2,15 @@
 
 ## Problem
 
-"Change cover" opens one card mixing three ways (`client/components/book-cover-picker.tsx`): a
-click on a Google cover saves at once, a link field with "Use" never checks that the address is
-an image, "Plain cover" and "Done" sit beside them, and the current cover is hidden from the
-Google row. The v3 addition (`design-v3/cover-picker.md`) asks for tabs, a live preview and
-Cancel / Save.
+"Change cover" mixes three ways in one card (`client/components/book-cover-picker.tsx`): a Google
+cover saves on click, "Use" never checks that a link is an image, and the current cover is
+hidden. The v3 addition (`design-v3/cover-picker.md`) asks for tabs, a live preview and Save.
 
 ## Out of scope
 
-- Uploads; covers outside the book panel; the server (`coverUrl` takes a URL or `null`).
+- Uploads; covers outside the book panel; the server, which takes any string for `coverUrl`:
+  only the client checks `isHttpUrl`, a server check is its own task.
 - Changing `BookCover` (a parallel branch edits it).
-- The mockup's "Cover is changing" line under the author: it is not in the copy table.
 
 ## Scale assumptions
 
@@ -33,7 +31,7 @@ One card, one Google search per opening, a handful of covers.
 - **From a link:** no "Use". Paste, leaving the field and Enter check the address with a 48 px
   `<img>`: `load` → "Image loaded" and the header follows; `error` → "Could not open an image at
   this link", the previous cover stays. Non-`http(s)` text says "Start the link with https://".
-  Save is disabled while the image loads.
+  Save is disabled while the image loads, failed or the text is not an address.
 - **No cover:** a 64 px plain cover and "A plain cover with the book title".
 - **Save** sends `{ coverUrl }` (`null` for No cover) through the panel's autosave, not
   optimistically, and awaits it; only on success the card fades out and the Saved / Undo toast
@@ -41,7 +39,8 @@ One card, one Google search per opening, a handful of covers.
   cover closes without a request.
 - **Cancel and Escape** drop the choice and fade the card out; the focus returns to "Change
   cover". Escape is taken on `document` in the capture phase, as the genre list does, when the
-  focus is in the card or nowhere (Safari does not focus a clicked button), so the panel stays.
+  focus is in the card or nowhere (Safari does not focus a clicked button) and no dialog is open
+  over the panel, so the panel stays.
 - **Motion:** `animate-fade-in` / `-out` through `useExit`; the card is not an overlay, so no
   `useOverlayClose`.
 - **375:** the same card in the sheet; thumbnails wrap; tabs stay one row. Below a 22rem
@@ -64,5 +63,5 @@ dependency.
 
 ## Open questions
 
-- Show the mockup's "Cover is changing" line? Not built.
-- Short tab labels in English too, or only where a language does not fit?
+None. Answered by the author on 2026-12-04: no "Cover is changing" line; short labels in every
+language; the placeholder as on the shelf; an unsaved choice is dropped.

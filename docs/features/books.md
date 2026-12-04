@@ -230,12 +230,15 @@ client.
     current one among them, and the "Powered by Google" mark. From a link: no button; pasting,
     leaving the field or Enter loads the address as an image, "Image loaded" with a 48 px preview,
     or "Could not open an image at this link" and the previous cover stays; text that is not an
-    `http(s)` address asks for https. No cover: the plain cover and one line. The big cover
+    `http(s)` address asks for https; the message is the field's description. No cover: the plain cover and one line. The big cover
     shows the open tab's choice while the card is open. Save sends `coverUrl` (`null` for No
-    cover) without the optimistic write, disabled while it runs or an image loads; only when it
+    cover) without the optimistic write, disabled while it runs and on From a link while the
+    image loads, failed or the text is not an address (Save on text not yet checked checks it and
+    stays); only when it
     succeeded does the card fade out, with the Saved / Undo toast; a choice equal to the current
-    cover closes without a request. Cancel, and Escape while the focus is in the card or nowhere,
-    bring the current cover back and fade the card out; the focus returns to "Change cover"; the
+    cover closes without a request. A thumbnail shows its focus 6 px out, past the selection
+    ring. Cancel and Escape (while the focus is in the card or nowhere, no dialog is open over
+    the panel and nothing else took the key; ignored while saving) bring the current cover back and fade the card out; the focus returns to "Change cover"; the
     title and author with a pencil that turns them into fields (Enter, Done or leaving both
     fields saves, Escape cancels, an empty field keeps the old value).
   - Properties: I have it (Yes / Want), Format (Paper, E-book, Audiobook), Pages or, for an
