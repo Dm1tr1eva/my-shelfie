@@ -1,8 +1,8 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { Drawer } from "@/components/drawer";
+import { useEffect, useRef, useState } from "react";
+import { Drawer, type LeaveThen } from "@/components/drawer";
 import { ArrowLeftIcon } from "@/components/icons";
 import { UNDO_TOAST_DURATION_MS } from "@/components/toast";
 import { AddFailed, useAddBooks, type Added, type AddPlan } from "@/lib/add-books";
@@ -13,7 +13,6 @@ import { translateError } from "@/lib/i18n/server-errors";
 import { missingNumbers } from "@/lib/series-lookup";
 import { useSeriesList } from "@/lib/series";
 import { useRequireAuth } from "@/lib/use-require-auth";
-import { useWishlistAddress } from "@/lib/wishlist";
 import { newBookFrom, type Pick } from "./pick";
 import { PlaceStep } from "./place-step";
 import { SearchStep } from "./search-step";
@@ -44,7 +43,7 @@ function AddWindow({
   const { series } = useSeriesList();
   const { updateBook } = useBookActions();
   const { save, undo } = useAddBooks();
-  const wishlistAddress = useWishlistAddress();
+  const drawer = useRef<LeaveThen>(null);
   const search = useBookSearch();
   const [slotLeft, setSlotLeft] = useState(false);
   const [pick, setPick] = useState<Pick | null>(null);
@@ -106,20 +105,20 @@ function AddWindow({
         : t(main.ownership === "wanted" ? "add.done.wishlist" : "add.done.library", {
             title: main.title,
           });
-      const destination = plan.books.every((book) => book.ownership === "wanted")
-        ? await wishlistAddress(
-            added.seriesId ? "series" : "book",
-            added.seriesId ?? added.bookIds[0],
-          ).catch(() => "/wishlist")
-        : added.seriesId
-          ? `/series/${added.seriesId}`
+      const destination = added.seriesId
+        ? `/series/${added.seriesId}`
+        : main.ownership === "wanted"
+          ? "/wishlist?section=standalone"
           : "/library";
-      router.replace(destination);
-      showFlashToast({
-        text,
-        tone: "done",
-        durationMs: UNDO_TOAST_DURATION_MS,
-        onUndo: () => void undoAdded(added, destination),
+      drawer.current?.(() => {
+        router.replace(destination);
+        showFlashToast({
+          text,
+          tone: "done",
+          durationMs: UNDO_TOAST_DURATION_MS,
+          onUndo: () => void undoAdded(added, destination),
+        });
+        return true;
       });
     } catch (err) {
       const failed = err instanceof AddFailed ? err : new AddFailed(err, null);
@@ -217,6 +216,7 @@ function AddWindow({
 
   return (
     <Drawer
+      ref={drawer}
       centered
       label={title}
       header={header}

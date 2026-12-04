@@ -143,9 +143,6 @@ a series, capped at 2,000) and `series` through `seriesService.listDocs`.
 - **Back restores the tab, not an earlier search**: search and filters replace the current
   history entry, so going back to an earlier tab keeps today's search on screen, and the next
   tab chosen writes it into the address again.
-- **Adding a book from the wishlist page reads `/api/wishlist` twice**: the page stays mounted
-  under the Add a book window and reloads, and the window reads it once more for the section
-  to open. About 0.3 s, only when adding from the wishlist page itself.
 - **The default tab can change between visits** as sections fill and empty; a link with
   `section` does not.
 - **A desire change does not move a row**: the level no longer orders the list, so a row stays

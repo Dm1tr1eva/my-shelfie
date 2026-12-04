@@ -85,7 +85,9 @@ leaves an invisible layer over the page. `Drawer` (×, Escape, scrim), `ConfirmD
 Escape, scrim), the popover card (Escape, a click outside) and `Toast` (its timer, ×) close
 through it. `Drawer` also takes `beforeClose`, asked before the animation starts: the book panel
 passes its "save what is unsaved" there, so a failed save keeps the panel open with its error
-instead of sliding it away first, and its `onClose` navigates and returns `true`.
+instead of sliding it away first, and its `onClose` navigates and returns `true`. An owner whose
+action lives outside the `Drawer` closes it through `ref`, which hands it `leaveThen(next)`: the
+Add a book window saves, then slides away, and only then goes to where the books landed.
 
 **Closing by an action** animates the same way, in `--duration-base` (every `-out` animation
 uses it). The action runs first; only when it succeeded does the overlay leave, so a failed save
@@ -135,11 +137,6 @@ of the panel, not an overlay, so it does not use `useOverlayClose`).
 - **The Add a book window** follows the rule; its own controls are listed in
   [add-book.md](add-book.md). `Drawer` with `centered` slides up as a sheet on a phone and pops
   in from 768px. The toast waits while the pointer or the keyboard focus is on it.
-- **The Add a book window leaves at once when its books are added.** It goes to the series, the
-  wishlist or the library straight away, and the window goes with the page instead of sliding
-  away first. Its state and its save live in `AddWindow`, outside the `Drawer` it renders, so
-  `useOverlayClose` cannot reach the window; leaving first needs either that state moved inside
-  the `Drawer` or a way for an owner to close its `Drawer`. That is its own step in the roadmap.
 - **A popover open on the page slides under the sticky header when the page scrolls.** It closes
   on the next click outside; following its anchor needs positioning code for a rare case.
 - **Hover on touch screens** follows the browser: some keep the hover look until the next tap.

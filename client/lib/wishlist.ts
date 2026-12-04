@@ -73,11 +73,6 @@ export function groupKeyOfSection(section: string | null): WishlistGroupKey | un
   return WISHLIST_GROUP_KEYS.find((key) => WISHLIST_SECTIONS[key] === section);
 }
 
-export function wishlistAddressOf(groups: WishlistGroup[], type: WishlistRow["type"], id: string) {
-  const group = groups.find((item) => item.items.some((row) => row.type === type && row.id === id));
-  return group ? `/wishlist?section=${WISHLIST_SECTIONS[group.key]}` : "/wishlist";
-}
-
 export const WISHLIST_FILTER_KEYS: FilterKey[] = [
   "genre",
   "trope",
@@ -149,20 +144,6 @@ export function useWishlist() {
   );
 
   return { groups: data?.groups ?? [], isLoading, error, reload: () => mutate() };
-}
-
-export function useWishlistAddress() {
-  const { mutate } = useSWRConfig();
-
-  return useCallback(
-    async (type: WishlistRow["type"], id: string) => {
-      const data = await mutate(WISHLIST_KEY, apiFetch<WishlistResponse>(WISHLIST_KEY), {
-        revalidate: false,
-      });
-      return wishlistAddressOf(data?.groups ?? [], type, id);
-    },
-    [mutate],
-  );
 }
 
 function pathOf(row: WishlistRow) {

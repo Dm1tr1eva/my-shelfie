@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type Ref,
+} from "react";
 import { createPortal } from "react-dom";
 import { XIcon } from "@/components/icons";
 import { FOCUSABLE } from "@/lib/focusable";
@@ -19,7 +26,10 @@ function useOnClient() {
   );
 }
 
+export type LeaveThen = (next: ExitDone) => void;
+
 export function Drawer({
+  ref,
   label,
   header,
   footer,
@@ -32,6 +42,7 @@ export function Drawer({
   centered = false,
   appear = true,
 }: {
+  ref?: Ref<LeaveThen>;
   label: string;
   header: React.ReactNode;
   footer?: React.ReactNode;
@@ -47,7 +58,8 @@ export function Drawer({
   const t = useT();
   const panel = useRef<HTMLDivElement>(null);
   const [entering] = useState(appear);
-  const { leaving, leave, onAnimationEnd } = useExit(panel, onClose);
+  const { leaving, leave, leaveThen, onAnimationEnd } = useExit(panel, onClose);
+  useImperativeHandle(ref, () => leaveThen);
   const onClient = useOnClient();
 
   async function requestLeave() {

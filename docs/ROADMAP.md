@@ -373,13 +373,15 @@ in steps, each on its own branch:
    (which the series lookup now gets too), and no cut leaves two books of a save with one title; a typed title and books already on
    the shelf are not touched —
    [designs/add-strip-series-prefix.md](designs/add-strip-series-prefix.md), [features/add-book.md](features/add-book.md)
-38. ⬜ The following steps: AI writes a series' annotation through "Fill empty fields with AI" in
+38. ✅ **Where the Add a book window goes, 2026-12-04** — the author's rule: a book added to a
+   series opens the series page, Have or Want; a standalone Want opens the wishlist on Standalone
+   books; a standalone Have keeps the library. No wishlist read before leaving, and the window
+   slides away first, then goes, with the Undo toast on the new page —
+   [features/add-book.md](features/add-book.md)
+39. ⬜ The following steps: AI writes a series' annotation through "Fill empty fields with AI" in
    series edit mode, with the same endpoint as step 33, merging the code step 33 repeats from
    the series lookup ([features/annotation-draft.md](features/annotation-draft.md), Trade-offs accepted);
-   the Add a book window slides away before it goes to the series, the
-   wishlist or the library after "Add N books", like every other closing by an action (see the
-   trade-off in [features/interaction-states.md](features/interaction-states.md)); the rest to be
-   planned
+   the rest to be planned
 
 ## Course submission MVP — done 2026-10-09
 

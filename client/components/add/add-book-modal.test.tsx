@@ -6,7 +6,17 @@ import { resetLocale, setLocale } from "@/lib/i18n";
 import type { Book } from "@/lib/books";
 import type { LookupResult } from "@/lib/series-lookup";
 import type { Series } from "@/lib/series";
-import { book, booksResponse, choose, mockApi, renderApp, series, type Call } from "@/test/helpers";
+import {
+  book,
+  booksResponse,
+  choose,
+  finishAnimation,
+  mockApi,
+  pretendAnimations,
+  renderApp,
+  series,
+  type Call,
+} from "@/test/helpers";
 import { AddBookModal, type CloseBy } from "./add-book-modal";
 
 const route = vi.hoisted(() => ({ params: new URLSearchParams(), pathname: "/add" }));
@@ -101,7 +111,6 @@ type World = {
   failDeletes?: boolean;
   failDeleteOf?: string;
   keepCreatedSeries?: boolean;
-  wishlist?: { status?: number; body?: unknown };
   covers?: Record<string, { status?: number; body?: unknown; wait?: Promise<unknown> }>;
 };
 
@@ -117,7 +126,7 @@ function serve() {
     }
     if (method === "GET" && path.startsWith("/api/books")) return booksResponse(world.books);
     if (method === "GET" && path === "/api/wishlist") {
-      return world.wishlist ?? { status: 500, body: { error: "Failed to build the list" } };
+      return { status: 500, body: { error: "Failed to build the list" } };
     }
     if (method === "GET" && path === "/api/series") return { body: { series: world.series } };
     if (method === "POST" && path === "/api/series/lookup")
@@ -707,7 +716,9 @@ describe("the Add a book window", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
 
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/wishlist"));
+    await waitFor(() =>
+      expect(router.replace).toHaveBeenCalledWith("/wishlist?section=standalone"),
+    );
     expect(sent("POST", "/api/books")[0].body).toEqual({
       title: "Шестерка воронов",
       author: "Ли Бардуго",
@@ -1381,22 +1392,11 @@ describe("covers of the other books of a series", () => {
   });
 });
 
-function wishlistWith(key: "continue" | "newSeries" | "standalone", type: string, id: string) {
-  return {
-    body: {
-      groups: ["continue", "newSeries", "standalone"].map((group) =>
-        group === key
-          ? { key: group, count: 1, items: [{ type, id }] }
-          : { key: group, count: 0, items: [] },
-      ),
-    },
-  };
-}
+const STANDALONE = { body: { result: "standalone", confidence: "high", sources: [] } };
 
-describe("where the window goes after adding only wanted books", () => {
-  it("opens the wishlist on Standalone books for a wanted standalone book", async () => {
-    world.lookup = { body: { result: "standalone", confidence: "high", sources: [] } };
-    world.wishlist = wishlistWith("standalone", "book", "new-book-1");
+describe("where the window goes after adding", () => {
+  it("opens Standalone books of the wishlist for a wanted standalone book, without reading the wishlist", async () => {
+    world.lookup = STANDALONE;
     show();
     await searchAndPick("шестерка", "Want");
     fireEvent.click(await screen.findByRole("button", { name: "Add" }));
@@ -1404,12 +1404,20 @@ describe("where the window goes after adding only wanted books", () => {
     await waitFor(() =>
       expect(router.replace).toHaveBeenCalledWith("/wishlist?section=standalone"),
     );
-    expect(sent("GET", "/api/wishlist")).toHaveLength(1);
+    expect(sent("GET", "/api/wishlist")).toHaveLength(0);
   });
 
-  it("opens New series for a new series of wanted books", async () => {
+  it("opens the library for a standalone book marked Have", async () => {
+    world.lookup = STANDALONE;
+    show();
+    await searchAndPick("шестерка", "Have");
+    fireEvent.click(await screen.findByRole("button", { name: "Add" }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/library"));
+  });
+
+  it("opens the page of a new series made of wanted books", async () => {
     world.lookup = { body: { result: "unknown" } };
-    world.wishlist = wishlistWith("newSeries", "series", "new-series");
     show();
     await searchAndPick("шестерка", "Want");
     fireEvent.click(await screen.findByRole("radio", { name: /New series/ }));
@@ -1418,40 +1426,55 @@ describe("where the window goes after adding only wanted books", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
 
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/wishlist?section=new"));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/new-series"));
+    expect(sent("GET", "/api/wishlist")).toHaveLength(0);
   });
 
-  it("opens Continue a series for wanted books of a series the reader has started", async () => {
+  it("opens the series page for wanted books of a series the reader has started", async () => {
     world.series = [series({ id: "own", title: "Шестерка воронов", author: "Ли Бардуго" })];
     world.books = [
       book({ id: "mine", title: "Продажное королевство", seriesId: "own", seriesNumber: 2 }),
     ];
-    world.wishlist = wishlistWith("continue", "series", "own");
     show();
     await searchAndPick("шестерка", "Want");
     fireEvent.click(await screen.findByRole("button", { name: /^Add/ }));
 
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/wishlist?section=continue"));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/own"));
     expect(sent("POST", "/api/books").map((call) => (call.body as Book).ownership)).toEqual([
       "wanted",
       "wanted",
     ]);
   });
 
-  it("opens the series when one of the books added is Have", async () => {
+  it("opens the series page when one of the books added is Have", async () => {
     world.series = [series({ id: "own", title: "Шестерка воронов", author: "Ли Бардуго" })];
-    world.wishlist = wishlistWith("continue", "series", "own");
     show();
     await searchAndPick("шестерка", "Have");
     fireEvent.click(await screen.findByRole("button", { name: /^Add/ }));
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/own"));
-    expect(sent("GET", "/api/wishlist")).toHaveLength(0);
+  });
+
+  it("slides away first, then goes to where the books landed and offers Undo", async () => {
+    const animations = pretendAnimations();
+    world.lookup = STANDALONE;
+    show();
+    await searchAndPick("шестерка", "Want");
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(await screen.findByRole("button", { name: "Add" }));
+
+    await waitFor(() => expect(dialog.className).toContain("animate-pop-out"));
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+    finishAnimation(dialog);
+
+    expect(router.replace).toHaveBeenCalledWith("/wishlist?section=standalone");
+    expect(await screen.findByRole("button", { name: "Undo" })).toBeInTheDocument();
+    animations.mockRestore();
   });
 
   it("goes back from the wishlist section on Undo", async () => {
-    world.lookup = { body: { result: "standalone", confidence: "high", sources: [] } };
-    world.wishlist = wishlistWith("standalone", "book", "new-book-1");
+    world.lookup = STANDALONE;
     show();
     await searchAndPick("шестерка", "Want");
     fireEvent.click(await screen.findByRole("button", { name: "Add" }));
@@ -1467,8 +1490,7 @@ describe("where the window goes after adding only wanted books", () => {
   });
 
   it("returns to the library from the wishlist section on Undo after a direct visit to /add", async () => {
-    world.lookup = { body: { result: "standalone", confidence: "high", sources: [] } };
-    world.wishlist = wishlistWith("standalone", "book", "new-book-1");
+    world.lookup = STANDALONE;
     show("library");
     await searchAndPick("шестерка", "Want");
     fireEvent.click(await screen.findByRole("button", { name: "Add" }));
@@ -1481,16 +1503,6 @@ describe("where the window goes after adding only wanted books", () => {
 
     await waitFor(() => expect(router.replace).toHaveBeenLastCalledWith("/library"));
     expect(router.back).not.toHaveBeenCalled();
-  });
-
-  it("opens the plain wishlist when the wishlist cannot be read", async () => {
-    world.lookup = { body: { result: "standalone", confidence: "high", sources: [] } };
-    show();
-    await searchAndPick("шестерка", "Want");
-    fireEvent.click(await screen.findByRole("button", { name: "Add" }));
-
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/wishlist"));
-    expect(await screen.findByText("“Шестерка воронов” is in your wishlist")).toBeInTheDocument();
   });
 });
 

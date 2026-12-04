@@ -44,6 +44,9 @@ instead of a client copy of them (`docs/features/wishlist.md`, Invariants), and 
 draws from that cache at once. It goes to `/wishlist?section=<found>`; if the row is in no group,
 plain `/wishlist`, as after a failed read. With any Have, the destination stays `/series/<id>` or `/library`. Undo
 returns from the wishlist as it does from the other destinations, comparing paths only.
+Superseded 2026-12-04 by the author: a series always opens its page and a wanted standalone book
+opens Standalone books, with no request; see "After adding" in
+[../features/add-book.md](../features/add-book.md).
 
 ## Trade-offs accepted
 
