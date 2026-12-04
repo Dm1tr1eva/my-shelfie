@@ -366,7 +366,9 @@ in steps, each on its own branch:
 37. ✅ **The series name off a book's title, 2026-12-04** — a title from Google or the series
    lookup added into a series (step 2 or a slot) loses the series name in front of it when a
    separator follows, and a number marker after that («Літопис Сірого Ордену. Книжка 3. Пісня
-   дібров» → «Пісня дібров»); a typed title and books already on the shelf are not touched —
+   дібров» → «Пісня дібров»). A title that is only the series name takes Google's subtitle,
+   and no cut leaves two books of a save with one title; a typed title and books already on
+   the shelf are not touched —
    [designs/add-strip-series-prefix.md](designs/add-strip-series-prefix.md), [features/add-book.md](features/add-book.md)
 38. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
    wishlist or the library after "Add N books", like every other closing by an action (see the

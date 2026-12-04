@@ -5,7 +5,7 @@ import { useSWRConfig } from "swr";
 import { apiFetch } from "./api";
 import { bookKey, isLibraryKey, type Book, type NewBook } from "./books";
 import { withExpected } from "./series-lookup";
-import { stripSeriesPrefix } from "./series-title";
+import { seriesTitles, type SeriesBookTitle } from "./series-title";
 import type { ExpectedBook, NewSeries, Series } from "./series";
 
 export type SeriesTarget =
@@ -13,7 +13,7 @@ export type SeriesTarget =
   | { kind: "existing"; series: Series; addExpected: ExpectedBook[] }
   | { kind: "new"; data: NewSeries };
 
-export type PlannedBook = NewBook & { typedTitle?: boolean };
+export type PlannedBook = NewBook & SeriesBookTitle;
 
 export type AddPlan = { target: SeriesTarget; books: PlannedBook[] };
 
@@ -32,6 +32,13 @@ export class AddFailed extends Error {
   ) {
     super("Adding the books failed");
   }
+}
+
+function newBookOf(planned: PlannedBook): NewBook {
+  const book: PlannedBook = { ...planned };
+  delete book.typedTitle;
+  delete book.subtitle;
+  return book;
 }
 
 function seriesPath(id: string) {
@@ -90,18 +97,13 @@ export function useAddBooks() {
           }
         }
 
-        for (const { typedTitle, ...book } of books) {
+        const titles = added.seriesId ? seriesTitles(books, added.seriesTitle ?? "") : [];
+        for (const [index, book] of books.map(newBookOf).entries()) {
           const created = await apiFetch<Book>("/api/books", {
             method: "POST",
             body: JSON.stringify(
               added.seriesId
-                ? {
-                    ...book,
-                    title: typedTitle
-                      ? book.title
-                      : stripSeriesPrefix(book.title, added.seriesTitle ?? ""),
-                    seriesId: added.seriesId,
-                  }
+                ? { ...book, title: titles[index], seriesId: added.seriesId }
                 : { ...book, seriesNumber: undefined },
             ),
           });

@@ -1548,6 +1548,86 @@ describe("the series name in front of a picked title", () => {
       seriesNumber: 4,
     });
   });
+  it("saves a title that is just the series name with its subtitle, so the books of the series differ", async () => {
+    world.covers = {
+      найти: {
+        body: {
+          results: [
+            {
+              volumeId: "vol-dark-2",
+              title: "Тёмная империя",
+              subtitle: "Книга вторая",
+              authors: ["Елена Звёздная"],
+            },
+          ],
+        },
+      },
+    };
+    world.lookup = {
+      body: {
+        ...SIX,
+        series: {
+          name: "Тёмная империя",
+          status: "complete",
+          books: [
+            { number: 1, title: "Тёмная империя. Книга первая", released: true },
+            { number: 2, title: "Тёмная империя. Книга вторая", released: true },
+            { number: 3, title: "Тёмная империя. Книга третья", released: true },
+          ],
+        },
+        number: 2,
+      },
+    };
+    show();
+    const box = await screen.findByRole("searchbox", { name: "Search Google Books" });
+    fireEvent.change(box, { target: { value: "найти" } });
+    const row = (await screen.findByText("Тёмная империя")).closest("li")!;
+    fireEvent.click(within(row).getByRole("button", { name: "Have" }));
+    const others = await screen.findByRole("region", {
+      name: "Other books of the series · mark what you have",
+    });
+    for (const title of ["Тёмная империя. Книга первая", "Тёмная империя. Книга третья"]) {
+      fireEvent.click(
+        within(within(others).getByRole("group", { name: title })).getByRole("button", {
+          name: "Have",
+        }),
+      );
+    }
+
+    fireEvent.click(screen.getByRole("button", { name: "Add 3 books" }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/new-series"));
+    expect(sent("POST", "/api/books").map((call) => (call.body as Book).title)).toEqual([
+      "Тёмная империя. Книга вторая",
+      "Тёмная империя. Книга первая",
+      "Тёмная империя. Книга третья",
+    ]);
+    expect(sent("POST", "/api/books")[0].body).not.toHaveProperty("subtitle");
+  });
+
+  it("keeps the whole title of the picked book when the cut one would repeat another book of the series", async () => {
+    show();
+    await pickTitled("Шестерка воронов: Продажное королевство");
+    const others = await screen.findByRole("region", {
+      name: "Other books of the series · mark what you have",
+    });
+    fireEvent.click(
+      within(within(others).getByRole("group", { name: "Продажное королевство" })).getByRole(
+        "button",
+        { name: "Want" },
+      ),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Add 3 books" }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/new-series"));
+    expect(sent("POST", "/api/books").map((call) => (call.body as Book).title)).toEqual([
+      "Шестерка воронов: Продажное королевство",
+      "Продажное королевство",
+      "Третья книга",
+    ]);
+  });
+
   it("keeps a title typed by hand as it was typed when the book goes into a series", async () => {
     world.series = [series({ id: "s1", title: "Корни хаоса", totalBooks: 5 })];
     route.params = new URLSearchParams("series=s1&number=4");

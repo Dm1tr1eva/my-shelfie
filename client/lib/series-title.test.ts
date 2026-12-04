@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { stripSeriesPrefix } from "./series-title";
+import { seriesTitles, stripSeriesPrefix } from "./series-title";
 
 describe("stripSeriesPrefix", () => {
   it.each([
@@ -43,12 +43,19 @@ describe("stripSeriesPrefix", () => {
     ["Volume 10. Name", "Name"],
     ["Книга Х. Имя", "Имя"],
     ["Книга И. Имя", "Имя"],
+    ["Книга перша. Ім'я", "Ім'я"],
+    ["Книга вторая: Имя", "Имя"],
+    ["Том третий — Имя", "Имя"],
+    ["Частина п’ята. Ім'я", "Ім'я"],
+    ["Часть четвёртая. Имя", "Имя"],
+    ["Book Two: Name", "Name"],
+    ["Part First. Name", "Name"],
   ])("takes the number marker off «Series. %s»", (rest, expected) => {
     expect(stripSeriesPrefix(`Series. ${rest}`, "Series")).toBe(expected);
   });
 
   it("keeps a marker that is not followed by a number", () => {
-    expect(stripSeriesPrefix("Series. Книга перша. Имя", "Series")).toBe("Книга перша. Имя");
+    expect(stripSeriesPrefix("Series. Книга дракона. Имя", "Series")).toBe("Книга дракона. Имя");
     expect(stripSeriesPrefix("Series. Book of Names", "Series")).toBe("Book of Names");
   });
 
@@ -72,6 +79,9 @@ describe("stripSeriesPrefix", () => {
     expect(stripSeriesPrefix("Ірій. Книга 1", "Ірій")).toBe("Ірій. Книга 1");
     expect(stripSeriesPrefix("Ірій. Книга ІІ.", "Ірій")).toBe("Ірій. Книга ІІ.");
     expect(stripSeriesPrefix("Ірій. 1", "Ірій")).toBe("Ірій. 1");
+    expect(stripSeriesPrefix("Тёмная империя. Книга третья", "Тёмная империя")).toBe(
+      "Тёмная империя. Книга третья",
+    );
   });
 
   it("does not cut at a separator inside the title when the part before it is not the series", () => {
@@ -80,5 +90,67 @@ describe("stripSeriesPrefix", () => {
     );
     expect(stripSeriesPrefix("Дюна: Мессия Дюны", "Мессия")).toBe("Дюна: Мессия Дюны");
     expect(stripSeriesPrefix("Ведьмакский путь: Имя", "Ведьмак")).toBe("Ведьмакский путь: Имя");
+  });
+});
+
+describe("seriesTitles", () => {
+  it("joins the subtitle to a title that is just the series name, then keeps the whole when only a marker follows", () => {
+    expect(
+      seriesTitles(
+        [
+          { title: "Тёмная империя", subtitle: "Книга первая" },
+          { title: "Темная Империя", subtitle: "Книга вторая" },
+          { title: "Тёмная империя. Книга третья" },
+        ],
+        "Тёмная империя",
+      ),
+    ).toEqual([
+      "Тёмная империя. Книга первая",
+      "Темная Империя. Книга вторая",
+      "Тёмная империя. Книга третья",
+    ]);
+  });
+
+  it("takes the series name off a title joined with its subtitle when a name is left", () => {
+    expect(seriesTitles([{ title: "Ведьмак", subtitle: "Последнее желание" }], "Ведьмак")).toEqual([
+      "Последнее желание",
+    ]);
+  });
+
+  it("ignores the subtitle of a title that is more than the series name", () => {
+    expect(
+      seriesTitles(
+        [{ title: "Темная Империя 1", subtitle: "Третье королевство. Сарда" }],
+        "Тёмная империя",
+      ),
+    ).toEqual(["Темная Империя 1"]);
+  });
+
+  it("keeps the whole title when the cut one would repeat another book added with it", () => {
+    expect(seriesTitles([{ title: "Ведьмак: Сборник" }, { title: "Сборник" }], "Ведьмак")).toEqual([
+      "Ведьмак: Сборник",
+      "Сборник",
+    ]);
+    expect(
+      seriesTitles([{ title: "Ведьмак: Сборник" }, { title: "Ведьмак. Сборник" }], "Ведьмак"),
+    ).toEqual(["Ведьмак: Сборник", "Ведьмак. Сборник"]);
+  });
+
+  it("keeps the whole title when the cut one would be the series name", () => {
+    expect(seriesTitles([{ title: "Дюна: Дюна" }], "Дюна")).toEqual(["Дюна: Дюна"]);
+  });
+
+  it("does not cut a typed title, and counts it when looking for repeats", () => {
+    expect(
+      seriesTitles(
+        [
+          { title: "Ведьмак: Сборник", typedTitle: true },
+          { title: "Ведьмак. Кровь эльфов" },
+          { title: "Ведьмак. Сборник" },
+          { title: "Сборник", typedTitle: true },
+        ],
+        "Ведьмак",
+      ),
+    ).toEqual(["Ведьмак: Сборник", "Кровь эльфов", "Ведьмак. Сборник", "Сборник"]);
   });
 });

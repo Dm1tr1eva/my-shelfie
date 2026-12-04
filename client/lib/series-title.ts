@@ -1,8 +1,10 @@
 import { normalizeName } from "./series-lookup";
 
+export type SeriesBookTitle = { title: string; subtitle?: string; typedTitle?: boolean };
+
 const JOIN = String.raw`[.:,]\s+|\s+[—–-]\s+`;
 const SEPARATOR = new RegExp(JOIN, "gu");
-const MARKER = new RegExp(String.raw`^(\p{L}+)\s+(\d+|[IVXLCDMІХИ]+)(?:${JOIN}|[.:,]?$)`, "iu");
+const MARKER = new RegExp(String.raw`^(\p{L}+)\s+([\p{L}\d'’]+)(?:${JOIN}|[.:,]?$)`, "u");
 const MARKER_WORDS = new Set([
   "книга",
   "книжка",
@@ -13,10 +15,17 @@ const MARKER_WORDS = new Set([
   "part",
   "volume",
 ]);
+const NUMERAL = /^(?:\d+|[IVXLCDMІХИ]+)$/iu;
+const ORDINAL =
+  /^(?:(?:перв|втор|трет|четверт|пят|п'ят|шест|шост|седьм|сьом|восьм|девят|дев'ят|десят|перш|друг)(?:ая|ый|ой|ое|ья|ий|ье|а|е|я|ій|є)|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|one|two|three|four|five|six|seven|eight|nine|ten)$/u;
+
+function isNumber(word: string) {
+  return NUMERAL.test(word) || ORDINAL.test(normalizeName(word));
+}
 
 function withoutMarker(rest: string) {
   const marker = MARKER.exec(rest);
-  if (!marker || !MARKER_WORDS.has(marker[1].toLowerCase())) return rest;
+  if (!marker || !MARKER_WORDS.has(marker[1].toLowerCase()) || !isNumber(marker[2])) return rest;
   return rest.slice(marker[0].length);
 }
 
@@ -28,4 +37,22 @@ export function stripSeriesPrefix(title: string, seriesTitle: string) {
     return /\p{L}/u.test(rest) ? rest : title;
   }
   return title;
+}
+
+function wholeTitle({ title, subtitle }: SeriesBookTitle, series: string) {
+  return subtitle && normalizeName(title) === series ? `${title}. ${subtitle}` : title;
+}
+
+export function seriesTitles(books: SeriesBookTitle[], seriesTitle: string) {
+  const series = normalizeName(seriesTitle);
+  const whole = books.map((book) => wholeTitle(book, series));
+  const cut = books.map((book, index) =>
+    book.typedTitle ? whole[index] : stripSeriesPrefix(whole[index], seriesTitle),
+  );
+  const keys = cut.map(normalizeName);
+  return cut.map((title, index) =>
+    keys[index] === series || keys.some((key, other) => other !== index && key === keys[index])
+      ? whole[index]
+      : title,
+  );
 }

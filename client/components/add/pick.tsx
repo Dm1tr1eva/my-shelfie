@@ -8,6 +8,7 @@ import { useT } from "@/lib/i18n";
 
 export type Pick = {
   title: string;
+  subtitle?: string;
   authors: string[];
   ownership: Ownership;
   coverUrl?: string;
@@ -19,6 +20,7 @@ export type Pick = {
 export function pickFromResult(result: BookSearchResult, ownership: Ownership): Pick {
   return {
     title: result.title,
+    subtitle: result.subtitle,
     authors: result.authors,
     ownership,
     coverUrl: result.coverUrl,
@@ -39,6 +41,7 @@ export function newBookFrom(pick: Pick, unknownAuthor: string, seriesNumber?: nu
     ...(pick.coverUrl && { coverUrl: pick.coverUrl }),
     ...(pick.googleVolumeId && { googleVolumeId: pick.googleVolumeId }),
     ...(seriesNumber !== undefined && { seriesNumber }),
+    ...(pick.subtitle && { subtitle: pick.subtitle }),
     ...(pick.typed && { typedTitle: true }),
   };
 }

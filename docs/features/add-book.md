@@ -42,7 +42,9 @@ Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md); unreleased boo
   "To a series from my library".
 - A title from Google or the lookup saved into a series (step 2 or a slot) loses the series
   name in front of it when a separator follows, and a number marker after that (rule below). A
-  title typed by hand, and any book saved without a series, keeps its title.
+  title that is only the series name takes its Google subtitle first («Тёмная империя. Книга
+  вторая»). The cut never leaves two books of one save, or a book and its series, with one
+  title. A title typed by hand, and any book saved without a series, keeps its title.
 - Every search result links to its Google Books page, and the "Powered by Google" mark is shown
   beside the results (Google Books terms).
 - A cover of another book of the series is taken from Google only when the result's title and
@@ -76,13 +78,16 @@ Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md); unreleased boo
   the title and the author are in different scripts (Latin and Cyrillic), the whole title alone
   matches if it has three words of letters or more. The cover fades in over the placeholder
   (`BookCover` `reveal`).
-- `lib/series-title.ts` — `stripSeriesPrefix(title, seriesTitle)`, called by `save` in
-  `lib/add-books.ts` for every book with a series whose title was not typed (`typedTitle`, set
-  by the "+ manually" form, never sent). The front of the title must equal the series name
-  after `normalizeName` and be followed by `. `, `: `, `, `, ` — `, ` – ` or ` - `; then a marker
+- `lib/series-title.ts` — `seriesTitles(books, seriesTitle)`, called by `save` in
+  `lib/add-books.ts` for the books of a save with a series. A title equal to the series name
+  gets ". {subtitle}" when the search result had one (`subtitle` on the planned book, never
+  sent). Then `stripSeriesPrefix` runs on every title that was not typed (`typedTitle`, set by
+  the "+ manually" form, never sent): the front must equal the series name after
+  `normalizeName` and be followed by `. `, `: `, `, `, ` — `, ` – ` or ` - `; then a marker
   («Книга», «Книжка», «Book», «Том», «Частина», «Часть», «Part», «Volume» with an Arabic or a
-  Roman number, Latin or Cyrillic «І», «Х», «И», followed by a separator or the end) goes too;
-  what is left must have a letter, or the title stays whole.
+  Roman number, Latin or Cyrillic «І», «Х», «И», or an ordinal up to ten in the three
+  languages, followed by a separator or the end) goes too; what is left must have a letter.
+  A cut title equal to the series name or to another title of the save stays whole.
 - `components/add/slot-list.tsx` — the missing numbers of a series and "Wait for release".
 - The window follows [interaction-states.md](interaction-states.md): the shared `.btn-*`,
   `.btn-round` and `.field` and the base styles give the transitions, pressed opacity and
