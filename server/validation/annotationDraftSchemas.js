@@ -1,0 +1,13 @@
+const { z } = require("zod");
+const { ANNOTATION_LOCALES } = require("../constants/annotationDraft");
+
+const annotationDraftSchema = z
+  .object({
+    title: z.string().trim().min(1).max(200),
+    authors: z.array(z.string().trim().min(1).max(200)).min(1).max(5),
+    locale: z.enum(ANNOTATION_LOCALES),
+    annotation: z.string().trim().min(1).max(4000).optional(),
+  })
+  .strict();
+
+module.exports = { annotationDraftSchema };

@@ -148,6 +148,12 @@ function createAnthropicLookup({ model }) {
 }
 
 module.exports = {
+  ANTHROPIC_API_URL,
+  addUsage,
+  collectSearchedUrls,
+  finalText,
+  hasFailedSearch,
+  reasonForStop,
   assertAnthropicConfigured,
   createAnthropicAdapter,
   createAnthropicLookup,

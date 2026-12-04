@@ -11,6 +11,7 @@ const libraryRouter = require("./routes/library");
 const yearGoalRouter = require("./routes/yearGoal");
 const progressRouter = require("./routes/progress");
 const statsRouter = require("./routes/stats");
+const annotationsRouter = require("./routes/annotations");
 
 const app = express();
 
@@ -24,6 +25,7 @@ app.use("/api/series", seriesRouter);
 app.use("/api/year-goal", yearGoalRouter);
 app.use("/api/progress", progressRouter);
 app.use("/api/stats", statsRouter);
+app.use("/api/annotations", annotationsRouter);
 app.use("/api", libraryRouter);
 
 app.get("/api/health", (req, res) => {
