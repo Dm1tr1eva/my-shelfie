@@ -234,10 +234,16 @@ client.
     below a 22rem card and 12 px text below 17rem, so Ukrainian fits at 320 px), opened on
     the current cover's tab (none → No cover, a `books.google.*` host → Google Books, else From a
     link with the address filled in). Google Books: "N covers found" and 64 px thumbnails of the
-    book from the existing search of its title and author, kept only when the result is the same
-    book by the rule the Add a book window uses for series covers (`matchingCovers` beside
-    `matchCover` in `lib/series-covers.ts`, see [add-book.md](add-book.md)): Google answers some
-    titles with the author's other books only, and those are not shown. Every choice is saved at
+    book from the existing search of its title and author (`coverChoices` in
+    `lib/series-covers.ts`). A result is this book when its title, compared without punctuation,
+    quotes or `ё`, is the book's or the book's followed by edition text after `:`, `(`, `,` or a
+    dash, and its author shares a name of three letters or more with the book's ("Rowling, J.K."
+    and "J. K. Rowling" agree) or is written in another script (a translation: «Дж. К. Роулинг»
+    and "J. K. Rowling"). Only those covers are offered; when no result is this book, every
+    result's cover is, under "These may be other books: check before choosing.", since the reader
+    picks by eye here (2026-12-04: a stricter rule left the card empty for translated books, and
+    Google answers some titles with the author's other books only). The Add a book window keeps
+    its strict `matchCover`, because nobody looks before that cover is saved. Every choice is saved at
     once, without the optimistic write, with the Saved / Undo toast (the author's decision of
     2026-12-04 over the handoff's Cancel · Save): a click on a thumbnail; a link once it loads as
     an image (pasting, leaving the field or Enter; Enter on a loaded link that is not the cover,
@@ -398,9 +404,10 @@ both the filter every query uses and the sort `GET /` applies.
   replaces the Undo toast, so Undo goes back one step only. A link that finishes loading while
   another cover saves (its tab opened in that moment) shows "Image loaded" without saving; Enter
   saves it. Escape with the focus on another field of the panel closes the panel, as with rename.
-- **A cover is offered only for a result Google names as the same book.** An edition listed
-  under another title, in another script with a short title, or with the author written surname
-  first without initials shows no cover; a link still works.
+- **When no result is this book, the card offers covers of other books.** Google answers some
+  titles («Тёмные руны») with the author's other books only; the card shows them with a note
+  rather than nothing, and the reader decides. An edition under another title (the US "Sorcerer's
+  Stone") is not called this book while another result is.
 - **A link that loads as an image is a cover.** Nothing checks its size or type, and a host that
   later blocks hotlinking shows a broken image, as any stored link would.
 

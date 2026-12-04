@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { BookSearchResult } from "./book-search";
-import { coverQuery, matchCover, matchingCovers } from "./series-covers";
+import googleSearches from "@/test/fixtures/google-cover-searches.json";
+import { coverChoices, coverQuery, matchCover } from "./series-covers";
 
 function result(data: Partial<BookSearchResult>): BookSearchResult {
   return {
@@ -155,10 +156,100 @@ describe("matchCover", () => {
   });
 });
 
-describe("matchingCovers", () => {
-  it("keeps every cover of the same book once, in Google's order, and drops other books", () => {
+describe("coverChoices", () => {
+  type Search = { title: string; author: string; results: BookSearchResult[] };
+  const searches = googleSearches as Search[];
+
+  function search(title: string) {
+    return searches.find((entry) => entry.title === title)!;
+  }
+
+  function coversOf(entry: Search, keep: (item: BookSearchResult) => boolean) {
+    return entry.results.filter((item) => item.coverUrl && keep(item)).map((item) => item.coverUrl);
+  }
+
+  it("offers a translation whose author Google writes in another script", () => {
+    const russian = search("Гарри Поттер и философский камень");
+
+    expect(coverChoices(russian.results, russian.title, russian.author)).toEqual({
+      exact: true,
+      covers: coversOf(russian, (item) => item.title === "Гарри Поттер и философский камень"),
+    });
+  });
+
+  it("offers an edition whose title adds edition text, and drops other books and books about it", () => {
+    const stone = search("Harry Potter and the Philosopher's Stone");
+    const choices = coverChoices(stone.results, stone.title, stone.author);
+
+    expect(choices.exact).toBe(true);
+    expect(choices.covers).toEqual(
+      coversOf(
+        stone,
+        (item) => item.title.startsWith(stone.title) && item.authors[0] === "J. K. Rowling",
+      ),
+    );
+    expect(choices.covers).toHaveLength(3);
+  });
+
+  it("drops summaries and trivia books that name the title and the author", () => {
+    const history = search("The Secret History");
+
+    expect(coverChoices(history.results, history.title, history.author)).toEqual({
+      exact: true,
+      covers: coversOf(
+        history,
+        (item) => item.title === "The Secret History" && item.authors[0] === "Donna Tartt",
+      ),
+    });
+  });
+
+  it("accepts the author written surname first", () => {
+    const stone = search("Harry Potter and the Philosopher's Stone");
+
+    expect(coverChoices(stone.results, stone.title, "Rowling, J.K.")).toEqual(
+      coverChoices(stone.results, stone.title, stone.author),
+    );
+  });
+
+  it("matches a title written with other punctuation, quotes or ё", () => {
+    const found = [
+      result({
+        coverUrl: "https://books.google.com/a",
+        title: "Темные руны",
+        authors: ["Марина Суржевская"],
+      }),
+      result({
+        coverUrl: "https://books.google.com/b",
+        title: "Harry Potter & the Philosopher’s Stone",
+        authors: ["J.K. Rowling"],
+      }),
+    ];
+
+    expect(coverChoices(found, "Тёмные руны!", "Марина Суржевская").covers).toEqual([
+      "https://books.google.com/a",
+    ]);
     expect(
-      matchingCovers(
+      coverChoices(found, "Harry Potter & the Philosopher's Stone.", "Rowling").covers,
+    ).toEqual(["https://books.google.com/b"]);
+  });
+
+  it("offers every cover once, not marked exact, when no result is this book", () => {
+    const runes = search("Темные руны");
+    const mist = search("Королевство гнева и тумана");
+
+    expect(coverChoices(runes.results, runes.title, runes.author)).toEqual({
+      exact: false,
+      covers: [...new Set(coversOf(runes, () => true))],
+    });
+    expect(coverChoices(mist.results, mist.title, mist.author)).toEqual({
+      exact: false,
+      covers: [...new Set(coversOf(mist, () => true))],
+    });
+  });
+
+  it("keeps every cover of the same book once, in Google's order", () => {
+    expect(
+      coverChoices(
         [
           result({ coverUrl: "https://books.google.com/b", title: "Тёмные руны: роман" }),
           result({ coverUrl: undefined, title: "Тёмные руны" }),
@@ -169,7 +260,27 @@ describe("matchingCovers", () => {
         "Тёмные руны",
         "Сара Маас",
       ),
-    ).toEqual(["https://books.google.com/b", "https://books.google.com/a"]);
+    ).toEqual({
+      exact: true,
+      covers: ["https://books.google.com/b", "https://books.google.com/a"],
+    });
+  });
+
+  it("does not take a result with no author for this book", () => {
+    expect(
+      coverChoices(
+        [result({ coverUrl: "https://books.google.com/a", title: "Ирий", authors: [] })],
+        "Ирий",
+        "Сара Маас",
+      ),
+    ).toEqual({ exact: false, covers: ["https://books.google.com/a"] });
+  });
+
+  it("offers nothing when no result has a cover", () => {
+    expect(coverChoices([result({ coverUrl: undefined })], "Ирий", "Сара Маас")).toEqual({
+      exact: false,
+      covers: [],
+    });
   });
 });
 

@@ -46,6 +46,7 @@ export const book = {
       searching: "Looking for covers…",
       found: { one: "{count} cover found", other: "{count} covers found" },
       none: "Google Books has no covers for this book.",
+      notExact: "These may be other books: check before choosing.",
       failed: "Could not reach Google Books. A link or a plain cover still works.",
       thumb: "Cover {number}",
       url: "Image link",

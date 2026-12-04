@@ -61,11 +61,43 @@ export function matchCover(
   return result?.coverUrl ? { coverUrl: result.coverUrl, volumeId: result.volumeId } : null;
 }
 
-export function matchingCovers(results: BookSearchResult[], title: string, author: string) {
-  const matches = sameBook(title, author);
-  return [
-    ...new Set(
-      results.flatMap((result) => (result.coverUrl && matches(result) ? [result.coverUrl] : [])),
-    ),
-  ];
+const EDITION_MARKS = [":", "(", " - ", " – ", " — ", ","];
+
+function titleKey(text: string) {
+  return normalizeName(text)
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+function titleOrEdition(found: string, wanted: string) {
+  const key = titleKey(wanted);
+  if (titleKey(found) === key) return true;
+  const normalized = normalizeName(found);
+  return EDITION_MARKS.some((mark) => {
+    const at = normalized.indexOf(mark);
+    return at > 0 && titleKey(normalized.slice(0, at)) === key;
+  });
+}
+
+function nameWords(name: string) {
+  return wordsOf(name).filter((word) => word.length >= SURNAME_MIN);
+}
+
+function authorAgrees(authors: string[], author: string) {
+  if (authors.length === 0) return false;
+  const wanted = new Set(nameWords(author));
+  if (authors.some((name) => nameWords(name).some((word) => wanted.has(word)))) return true;
+  return isCyrillic(authors.join(" ")) !== isCyrillic(author);
+}
+
+export function coverChoices(results: BookSearchResult[], title: string, author: string) {
+  const withCover = results.filter((result) => result.coverUrl);
+  const same = withCover.filter(
+    (result) => titleOrEdition(result.title, title) && authorAgrees(result.authors, author),
+  );
+  const offered = same.length > 0 ? same : withCover;
+  return {
+    exact: same.length > 0,
+    covers: [...new Set(offered.map((result) => result.coverUrl!))],
+  };
 }

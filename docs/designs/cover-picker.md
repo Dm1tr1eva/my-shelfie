@@ -27,7 +27,7 @@ with the Saved / Undo toast. The header shows the saved cover.
 - **Tabs** Google Books · From a link · No cover (`tablist`), opened on the current cover's
   tab, a link filled in and checked.
 - **Google Books:** "N covers found", 64 px thumbnails as toggle buttons (`aria-pressed`) of
-  results that are the same book (`matchingCovers`). A click saves that cover; the ring and check
+  results that are this book, else of every result with a note (`coverChoices`). A click saves that cover; the ring and check
   sit on the cover being saved, then on the saved one.
 - **From a link:** no button. Paste, leaving the field and Enter load the address as a 48 px
   `<img>`: `load` → "Image loaded" and the cover is saved; `error` → "Could not open an image at

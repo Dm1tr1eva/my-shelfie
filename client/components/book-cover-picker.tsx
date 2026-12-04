@@ -8,13 +8,16 @@ import { SEARCH_MIN_LENGTH, type BookSearchResult } from "@/lib/book-search";
 import type { Book } from "@/lib/books";
 import { useT } from "@/lib/i18n";
 import { isHttpUrl } from "@/lib/links";
-import { coverQuery, matchingCovers } from "@/lib/series-covers";
+import { coverChoices, coverQuery } from "@/lib/series-covers";
 import { useExit } from "@/lib/use-exit";
 
 const TABS = ["google", "link", "none"] as const;
 
 type Tab = (typeof TABS)[number];
-type Found = { state: "searching" } | { state: "failed" } | { state: "done"; covers: string[] };
+type Found =
+  | { state: "searching" }
+  | { state: "failed" }
+  | { state: "done"; covers: string[]; exact: boolean };
 type Check =
   | { state: "idle" }
   | { state: "invalid" }
@@ -51,7 +54,7 @@ function useGoogleCovers(book: Book): Found {
         if (!current) return;
         setAnswer({
           query,
-          found: { state: "done", covers: matchingCovers(body.results, title, author) },
+          found: { state: "done", ...coverChoices(body.results, title, author) },
         });
       })
       .catch(() => {
@@ -63,7 +66,7 @@ function useGoogleCovers(book: Book): Found {
     };
   }, [query, title, author]);
 
-  if (query.length < SEARCH_MIN_LENGTH) return { state: "done", covers: [] };
+  if (query.length < SEARCH_MIN_LENGTH) return { state: "done", covers: [], exact: false };
   return answer?.query === query ? answer.found : { state: "searching" };
 }
 
@@ -101,6 +104,9 @@ function GoogleCovers({
           <p className="text-xs font-semibold uppercase tracking-[0.06em] text-muted">
             {t("book.panel.cover.found", { count: covers.length })}
           </p>
+          {found.state === "done" && !found.exact && (
+            <p className="text-sm text-muted">{t("book.panel.cover.notExact")}</p>
+          )}
           <ul className="flex flex-wrap gap-4 p-2">
             {covers.map((cover, index) => {
               const pressed = cover === chosen;

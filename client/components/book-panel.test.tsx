@@ -38,7 +38,7 @@ type Options = {
   percent?: number;
   onPatch?: (call: Call) => Reply | undefined;
   onDelete?: (call: Call) => Reply | undefined;
-  covers?: (string | { coverUrl: string; title: string; authors: string[] })[] | "down";
+  covers?: (string | { coverUrl?: string; title: string; authors: string[] })[] | "down";
 };
 
 function serve(initial: Book, { percent, onPatch, onDelete, covers = [] }: Options = {}) {
@@ -1842,12 +1842,64 @@ describe("BookPanel", () => {
         await waitFor(() => expect(headerCover()).toBe(GOOGLE_TWO));
       });
 
-      it("says Google Books has no covers when every result is another book", async () => {
+      it("offers every cover, saying they may be other books, when no result is this book", async () => {
         await open(book({ id: "b1", title: "Тёмные руны", author: "Марина Суржевская" }), {
           covers: [
             {
               coverUrl: GOOGLE_ONE,
               title: "Лекс Раут. Наследник огненной крови",
+              authors: ["Марина Суржевская"],
+            },
+            {
+              coverUrl: GOOGLE_TWO,
+              title: "Лекс Раут. Чернокнижник",
+              authors: ["Марина Суржевская"],
+            },
+          ],
+        });
+        await changeCover();
+        fireEvent.click(screen.getByRole("tab", { name: "Google Books" }));
+
+        expect(await screen.findByText("2 covers found")).toBeInTheDocument();
+        expect(
+          screen.getByText("These may be other books: check before choosing."),
+        ).toBeInTheDocument();
+        expect(screen.getAllByRole("button", { name: /^Cover \d+$/ })).toHaveLength(2);
+        expect(
+          screen.queryByText("Google Books has no covers for this book."),
+        ).not.toBeInTheDocument();
+      });
+
+      it("offers a translation whose author Google writes in another script, with no warning", async () => {
+        await open(
+          book({ id: "b1", title: "Гарри Поттер и философский камень", author: "Дж. К. Роулинг" }),
+          {
+            covers: [
+              {
+                coverUrl: GOOGLE_ONE,
+                title: "Гарри Поттер и философский камень",
+                authors: ["J. K. Rowling"],
+              },
+              {
+                coverUrl: GOOGLE_TWO,
+                title: "Как Гарри заколдовал мир. Скрытые смыслы произведений Дж.К. Роулинг",
+                authors: ["Джон Грейнджер"],
+              },
+            ],
+          },
+        );
+        await changeCover();
+        fireEvent.click(screen.getByRole("tab", { name: "Google Books" }));
+
+        expect(await screen.findByText("1 cover found")).toBeInTheDocument();
+        expect(screen.queryByText(/may be other books/)).not.toBeInTheDocument();
+      });
+
+      it("says Google Books has no covers when no result has one", async () => {
+        await open(book({ id: "b1", title: "Тёмные руны", author: "Марина Суржевская" }), {
+          covers: [
+            {
+              title: "Тёмные руны",
               authors: ["Марина Суржевская"],
             },
           ],
