@@ -8,9 +8,9 @@ Edit mode (`client/components/series-edit.tsx`) has no AI help and neither shows
 
 ## Out of scope
 
-Genres, tropes and age (next step: new answer fields, parsed leniently so one bad field cannot
-void the Add window's answer); the annotation (its own "Write with AI"); an "AI" label after
-saving.
+Genres, tropes and age ([ROADMAP](../ROADMAP.md) step 23: new answer fields, parsed leniently
+so one bad field cannot void the Add window's answer); the annotation (step 24, its own "Write
+with AI"); an "AI" label after saving.
 
 ## Scale assumptions
 
