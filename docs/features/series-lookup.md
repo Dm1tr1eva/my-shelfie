@@ -148,6 +148,13 @@ whose `authorKeys` share an author (the number comes from `titleNumbers`); then 
 A model answer for a series that already has a fresh entry is not stored; the book key points
 at the existing entry and keeps the number from the answer.
 
+**The picked book's number** (`services/seriesLookup/pickedBook.js`, before storing): when the
+model answers a series with no number, the number is that of the one listed book whose title is
+inside the input title plus subtitle (compared without case and punctuation, on word
+boundaries), or else, when the input title is the series name, of the one book out anywhere.
+Two candidates or none leave it empty. Design:
+[../designs/lookup-match-picked.md](../designs/lookup-match-picked.md).
+
 ## Trade-offs accepted
 
 - **A crafted request can put a wrong series into the shared cache**, if it is the first to ask
@@ -178,6 +185,8 @@ at the existing entry and keeps the number from the answer.
 - **A series never translated into Russian or Ukrainian is never settled** and is asked again
   every 30 days.
 - **An audiobook alone is not "out"**, and an announced translation's year is not kept.
+- **A series name with one book out counts as that book**, and a series spelt in another
+  alphabet than the input (Russian «Ирій» for Ukrainian «Ірій») defeats that rule.
 - **A fresh entry does not learn new books.** A book announced after the entry was written
   waits for the entry to expire (30 days for a series still coming out).
 - **Model and price are not checked at start.** A model id the API does not know answers `502`
@@ -240,6 +249,11 @@ not; a stricter wording ("one search per language", dropped) did worse, the Ukra
 calling #6 not out at all. On a book a few weeks old, Haiku's answer varies from run to run.
 One more lookup of Королевская кровь ($0.05) measured the output: 15 books, 4 searches, 3643
 tokens, which raised `max_tokens` to 6000. In all, $0.89.
+
+One lookup of «Ірій» (Вікторія Задорська, typed by hand, no Google Books volume) after the rule
+on the picked book ($0.05): the model itself gave number 1 and listed «Гряде Велике Полювання»
+once, out in Ukrainian only; it spelt the series «Ирій», which the reference did not list as an
+alias, so the script counted the series as missed.
 
 ## Recovery
 

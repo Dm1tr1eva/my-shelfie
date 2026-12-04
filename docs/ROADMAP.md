@@ -308,7 +308,13 @@ in steps, each on its own branch:
    "Russian only", "original only") follow in the client step —
    [designs/lookup-languages.md](designs/lookup-languages.md),
    [features/series-lookup.md](features/series-lookup.md)
-26. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
+26. ✅ **The picked book's number in a series lookup, 2026-12-04** — when the model leaves the
+   number out, the server gives the picked book its number: a listed book whose title is all the
+   input names besides the series and a number marker, or the only book out of a series the
+   input names. «Ірій» is no longer offered twice; a companion or a boxed set gets no number —
+   [designs/lookup-match-picked.md](designs/lookup-match-picked.md),
+   [features/series-lookup.md](features/series-lookup.md)
+27. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
    wishlist or the library after "Add N books", like every other closing by an action (see the
    trade-off in [features/interaction-states.md](features/interaction-states.md)); the rest to be
    planned
