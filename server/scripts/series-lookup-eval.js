@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const { parseArgs } = require("node:util");
 
 const seriesLookupProvider = require("../services/seriesLookup/provider");
+const { withPickedNumber } = require("../services/seriesLookup/pickedBook");
 const { readSeriesLookupConfig } = require("../config/seriesLookup");
 const { LOOKUP_EDITIONS, isOutAnywhere } = require("../constants/seriesLookup");
 
@@ -19,7 +20,7 @@ The reference file is a JSON array of
   { "id": 1, "title": "...", "authors": ["..."], "aliases": ["six of crows"], "number": 1,
     "released": [1, 2], "announced": [3],
     "editions": { "2": { "original": true, "ru": true, "uk": false } } }
-or { "id": 4, "title": "...", "authors": ["..."], "standalone": true }.
+or { "id": 4, "title": "...", "authors": ["..."], "standalone": true }; "subtitle" is optional.
 "number": null skips the number check (the input names a whole series). "editions" is optional:
 each flag it names is checked against the answer's "published" for that book.`;
 
@@ -124,20 +125,22 @@ async function main() {
   const rows = [];
   for (const ref of refs) {
     const started = Date.now();
-    const outcome = await seriesLookupProvider.lookUpSeries({
+    const query = {
       title: ref.title,
       authors: ref.authors,
-    });
+      ...(ref.subtitle && { subtitle: ref.subtitle }),
+    };
+    const outcome = await seriesLookupProvider.lookUpSeries(query);
+    const answer = outcome.answer && withPickedNumber(query, outcome.answer);
     const row = {
       ref,
       outcome,
-      score: score(ref, outcome.answer),
+      score: score(ref, answer),
       cost: costOf(outcome.usage),
       seconds: (Date.now() - started) / 1000,
     };
     rows.push(row);
 
-    const answer = outcome.answer;
     const books = answer?.books
       .map((book) =>
         isOutAnywhere(book.published)
@@ -147,7 +150,7 @@ async function main() {
       .join(" ");
     console.log(
       `#${ref.id} ${ref.title}: ${answer ? (answer.series ?? "standalone") : `unknown (${outcome.reason})`}` +
-        ` n=${answer?.number ?? "-"} [${books ?? ""}] ${answer?.status ?? ""} ${answer?.confidence ?? ""}` +
+        ` n=${answer?.number ?? "-"}${answer?.number !== outcome.answer?.number ? ` (model ${outcome.answer?.number ?? "-"})` : ""} [${books ?? ""}] ${answer?.status ?? ""} ${answer?.confidence ?? ""}` +
         ` | ${JSON.stringify(row.score)} | ${outcome.usage.searches} searches ${outcome.usage.outputTokens} output tokens $${row.cost.toFixed(4)} ${row.seconds.toFixed(1)}s`,
     );
     for (const [number, expected] of Object.entries(ref.editions ?? {})) {
