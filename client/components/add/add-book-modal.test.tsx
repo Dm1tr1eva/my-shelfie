@@ -876,7 +876,7 @@ describe("the window in other languages", () => {
     act(() => setLocale("ru"));
     show();
 
-    fireEvent.change(await screen.findByRole("searchbox", { name: "Поиск в Google Books" }), {
+    fireEvent.change(await screen.findByRole("searchbox", { name: "Поиск в Google Книгах" }), {
       target: { value: "шестерка" },
     });
     const row = (await screen.findByText("Шестерка воронов")).closest("li")!;
@@ -900,7 +900,7 @@ describe("the window in other languages", () => {
     act(() => setLocale("uk"));
     show();
 
-    fireEvent.change(await screen.findByRole("searchbox", { name: "Пошук у Google Books" }), {
+    fireEvent.change(await screen.findByRole("searchbox", { name: "Пошук у Google Книгах" }), {
       target: { value: "шестерка" },
     });
     const row = (await screen.findByText("Шестерка воронов")).closest("li")!;

@@ -57,11 +57,11 @@ export const book: Localized<typeof en> = {
     renameDone: "Готово",
     cover: {
       change: "Змінити обкладинку",
-      fromGoogle: "Обкладинки з Google Books",
+      fromGoogle: "Обкладинки з Google Книг",
       searching: "Шукаємо обкладинки…",
-      none: "У Google Books немає обкладинок для цієї книжки.",
+      none: "У Google Книгах немає обкладинок для цієї книжки.",
       failed:
-        "Google Books зараз не відповідає. Посилання чи проста обкладинка працюють і без нього.",
+        "Google Книги зараз не відповідають. Посилання чи проста обкладинка працюють і без них.",
       use: "Узяти обкладинку {number}",
       url: "Посилання на обкладинку",
       useUrl: "Узяти",

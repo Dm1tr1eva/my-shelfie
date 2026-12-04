@@ -1,6 +1,6 @@
 # Copy guide: voice, rules and glossary (EN · RU · UK)
 
-**Last verified against the messages:** 2026-12-03
+**Last verified against the messages:** 2026-12-04
 
 How every visible string is written. Strings live in `client/lib/i18n/messages/<locale>/`;
 English is the source of keys, `messages.test.ts` keeps the three locales in step. Decided with
@@ -73,6 +73,11 @@ bureaucratic ("данный", "выполнить запрос", "пользов
   протязі» → «протягом», «даний» → «цей».
 - **No names in address**: the Ukrainian vocative cannot be built reliably for any name, so
   no language greets the reader by name.
+- **The service is «Google Книги»** in Russian and Ukrainian, as Google names it on its own
+  site in those languages (its branding guide asks for the site's own terms). The name is
+  plural and the sentence agrees: «Google Книги сейчас не отвечают», «в Google Книгах», «из
+  Google Книг»; «у Google Книгах», «з Google Книг». «Google Books API» is the technical
+  product and keeps its English name.
 
 ## Glossary
 
@@ -140,11 +145,13 @@ bureaucratic ("данный", "выполнить запрос", "пользов
 | Empty wishlist | Здесь будут желаемые книги | Тут будуть бажанки | |
 | AI | ИИ | ШІ | |
 | AI can be wrong, please check | ИИ может ошибаться — пожалуйста, проверьте | ШІ може помилятися — перевірте, будь ласка | |
-| Found in Google Books | Найдено в Google Books | Знайдено в Google Books | |
+| Google Books | Google Книги | Google Книги | plural; «Google Books API» stays English |
+| Found in Google Books | Найдено в Google Книгах | Знайдено в Google Книгах | |
 
 ## What the test cannot catch
 
 `messages.test.ts` fails on the informal pronouns, a list of common informal imperatives and the
-second-person endings (RU `-ешь/-ёшь/-ишь`, UK `-еш/-єш/-иш/-їш`; «хеш» is a known exception). It
+second-person endings (RU `-ешь/-ёшь/-ишь`, UK `-еш/-єш/-иш/-їш`; «хеш» is a known exception),
+and on «Google Books» in Russian or Ukrainian anywhere but «Google Books API». It
 cannot see an informal imperative outside its list («Сохраняй», «Відпочинь»), a past tense that
 reveals gender, or a sentence that is polite but stiff: those are left to review.

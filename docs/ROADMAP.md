@@ -246,7 +246,8 @@ in steps, each on its own branch:
    [features/books.md](features/books.md) (Recovery)
 16. ✅ **Interface texts, 2026-12-03** — Russian and Ukrainian rewritten on «вы» / «ви», each in
    its own words, UK with «книжка»; errors say what failed and never mention the server; a test
-   fails on the informal «ты» / «ти» everywhere, the Add a book window included —
+   fails on the informal «ты» / «ти» everywhere, the Add a book window included; since
+   2026-12-04 the service is «Google Книги» in both, as Google names itself there —
    [copy-guide.md](copy-guide.md)
 17. ✅ **Add a book window, 2026-12-03** — one window over the current page: search with
    Have / Want, the series card with its sources and the other books, one "Add N books", "Where

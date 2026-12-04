@@ -65,6 +65,14 @@ describe.each(["ru", "uk"] as const)("the %s messages", (locale) => {
     }
   });
 
+  it("call the service Google Книги, keeping Google Books only in the API name", () => {
+    for (const [key, message] of translated) {
+      for (const text of texts(message)) {
+        expect(text.match(/Google Books(?! API)/g) ?? [], `${key}: ${text}`).toEqual([]);
+      }
+    }
+  });
+
   it("give every plural all four forms", () => {
     for (const [key, message] of translated) {
       if (typeof message === "string") continue;
