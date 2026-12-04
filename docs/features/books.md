@@ -237,19 +237,22 @@ client.
     book from the existing search of its title and author, kept only when the result is the same
     book by the rule the Add a book window uses for series covers (`matchingCovers` beside
     `matchCover` in `lib/series-covers.ts`, see [add-book.md](add-book.md)): Google answers some
-    titles with the author's other books only, and those are not shown; the chosen one ringed
-    with a check, the current one among them, and the "Powered by Google" mark. From a link: no button; pasting,
-    leaving the field or Enter loads the address as an image, "Image loaded" with a 48 px preview,
-    or "Could not open an image at this link" and the previous cover stays; text that is not an
-    `http(s)` address asks for https; the message is the field's description. No cover: the plain cover and one line. The big cover
-    shows the open tab's choice while the card is open. Save sends `coverUrl` (`null` for No
-    cover) without the optimistic write, disabled while it runs and on From a link while the
-    image loads, failed or the text is not an address (Save on text not yet checked checks it and
-    stays); only when it
-    succeeded does the card fade out, with the Saved / Undo toast; a choice equal to the current
-    cover closes without a request. A thumbnail shows its focus 6 px out, past the selection
-    ring. Cancel and Escape (while the focus is in the card or nowhere, no dialog is open over
-    the panel and nothing else took the key; ignored while saving) bring the current cover back and fade the card out; the focus returns to "Change cover"; the
+    titles with the author's other books only, and those are not shown. Every choice is saved at
+    once, without the optimistic write, with the Saved / Undo toast (the author's decision of
+    2026-12-04 over the handoff's Cancel · Save): a click on a thumbnail; a link once it loads as
+    an image (pasting, leaving the field or Enter; Enter on a loaded link that is not the cover,
+    after Undo, saves it again); "Use a plain cover" on No cover, next to the plain cover and one
+    line, `aria-disabled` while the cover is already plain. The ring and check sit on the cover
+    being saved, then on the saved one, and go back to it when saving fails (the error toast
+    has Retry); a choice equal to the saved cover sends nothing. While a cover saves, nothing else
+    can be chosen: thumbnails and the plain button are `aria-disabled` and ignore clicks, the link
+    field is read-only, tabs still switch. "Could not open an image at this link" saves nothing;
+    text that is not an `http(s)` address asks for https; the message is the field's description.
+    The big cover shows the saved cover. The card stays open to try another; Done and Escape
+    (while the focus is in the card or nowhere, no dialog is open over the panel and nothing else
+    took the key) fade it out without undoing anything, a save already sent still lands, and the
+    focus returns to "Change cover". A thumbnail shows its focus 6 px out, past the selection
+    ring. The
     title and author with a pencil that turns them into fields (Enter, Done or leaving both
     fields saves, Escape cancels, an empty field keeps the old value).
   - Properties: I have it (Yes / Want), Format (Paper, E-book, Audiobook), Pages or, for an
@@ -372,9 +375,10 @@ both the filter every query uses and the sort `GET /` applies.
 
 ## Trade-offs accepted
 
-- **A cover chosen but not saved is dropped when the panel closes.** The cover card has its own
-  Save; the panel's `beforeClose` saves the other fields, not the card's choice. Escape with the
-  focus on another field of the panel closes the panel, as with rename.
+- **Trying covers costs a save each.** Every choice in the cover card is saved at once and
+  replaces the Undo toast, so Undo goes back one step only. A link that finishes loading while
+  another cover saves (its tab opened in that moment) shows "Image loaded" without saving; Enter
+  saves it. Escape with the focus on another field of the panel closes the panel, as with rename.
 - **A cover is offered only for a result Google names as the same book.** An edition listed
   under another title, in another script with a short title, or with the author written surname
   first without initials shows no cover; a link still works.

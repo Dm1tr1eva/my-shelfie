@@ -110,7 +110,7 @@ scrim fading — unless it mounts with `appear={false}`, then it takes `animate-
 keyframe, so `useExit` still slides it out): the book panel does this when it replaces its
 `loading.tsx` placeholder, which has already slid in; dialogs and popovers pop in from their origin; the account menu and the select
 and tag-input lists pop in; toasts rise; the series details expand with a fade on phones; the book panel's cover card
-fades in, and fades out through `useExit` after Cancel, Escape or a successful Save (it is part
+fades in, and fades out through `useExit` after Done or Escape (it is part
 of the panel, not an overlay, so it does not use `useOverlayClose`).
 
 ## Trade-offs accepted

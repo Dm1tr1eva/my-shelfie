@@ -345,7 +345,12 @@ in steps, each on its own branch:
 33. ⬜ **"Write with AI" for an annotation** — the model's text is generated on request, never
    stored in the shared cache, and becomes the user's own only on ✓ and Done; follows step 32
    ([designs/series-ai-fill.md](designs/series-ai-fill.md), Out of scope)
-34. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
+34. ✅ **A cover saves as soon as it is chosen, 2026-12-04** — the author's decision over the
+   handoff: the cover card loses Cancel · Save and the live preview; a thumbnail, a link that
+   loads as an image or "Use a plain cover" saves at once with Undo, the card stays open to try
+   another and closes with Done or Escape, nothing else can be chosen while a cover saves —
+   [designs/cover-picker.md](designs/cover-picker.md), [features/books.md](features/books.md)
+35. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
    wishlist or the library after "Add N books", like every other closing by an action (see the
    trade-off in [features/interaction-states.md](features/interaction-states.md)); the rest to be
    planned

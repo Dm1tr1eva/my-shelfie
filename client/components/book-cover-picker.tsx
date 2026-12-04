@@ -68,12 +68,14 @@ function useGoogleCovers(book: Book) {
 function GoogleCovers({
   book,
   found,
-  picked,
+  chosen,
+  busy,
   onPick,
 }: {
   book: Book;
   found: Found;
-  picked?: string;
+  chosen: CoverChoice;
+  busy: boolean;
   onPick: (cover: string) => void;
 }) {
   const t = useT();
@@ -99,20 +101,21 @@ function GoogleCovers({
           </p>
           <ul className="flex flex-wrap gap-4 p-2">
             {covers.map((cover, index) => {
-              const chosen = cover === picked;
+              const pressed = cover === chosen;
               return (
                 <li key={cover}>
                   <button
                     type="button"
                     aria-label={t("book.panel.cover.thumb", { number: index + 1 })}
-                    aria-pressed={chosen}
+                    aria-pressed={pressed}
+                    aria-disabled={busy}
                     onClick={() => onPick(cover)}
-                    className={`relative block rounded-cover hover:-translate-y-0.5 focus-visible:outline-offset-[6px] ${
-                      chosen ? "ring-2 ring-navy ring-offset-2 ring-offset-input-strong" : ""
+                    className={`relative block rounded-cover focus-visible:outline-offset-[6px] aria-disabled:cursor-progress aria-[disabled=false]:hover:-translate-y-0.5 ${
+                      pressed ? "ring-2 ring-navy ring-offset-2 ring-offset-input-strong" : ""
                     }`}
                   >
                     <BookCover url={cover} title={book.title} size="md" />
-                    {chosen && (
+                    {pressed && (
                       <span
                         aria-hidden="true"
                         className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-navy text-page ring-2 ring-input-strong"
@@ -144,6 +147,7 @@ function GoogleCovers({
 function LinkCover({
   text,
   check,
+  busy,
   onText,
   onCheck,
   onLoad,
@@ -151,6 +155,7 @@ function LinkCover({
 }: {
   text: string;
   check: Check;
+  busy: boolean;
   onText: (text: string) => void;
   onCheck: (text: string) => void;
   onLoad: (url: string) => void;
@@ -177,6 +182,7 @@ function LinkCover({
         inputMode="url"
         placeholder="https://"
         value={text}
+        readOnly={busy}
         aria-invalid={problem}
         aria-describedby={statusId}
         onPaste={() => {
@@ -226,12 +232,10 @@ function LinkCover({
 
 export function CoverPicker({
   book,
-  onPreview,
   onSave,
   onClosed,
 }: {
   book: Book;
-  onPreview: (choice: CoverChoice) => void;
   onSave: (coverUrl: CoverChoice) => Promise<boolean>;
   onClosed: () => void;
 }) {
@@ -242,35 +246,21 @@ export function CoverPicker({
   const current = book.coverUrl ?? null;
   const [startTab] = useState(() => tabOf(book.coverUrl));
   const [tab, setTab] = useState<Tab>(startTab);
-  const [picked, setPicked] = useState(startTab === "google" ? book.coverUrl : undefined);
   const [text, setText] = useState(startTab === "link" ? (book.coverUrl ?? "") : "");
   const [check, setCheck] = useState<Check>(
     startTab === "link" && book.coverUrl
       ? { state: "checking", url: book.coverUrl }
       : { state: "idle" },
   );
-  const [saving, setSaving] = useState(false);
-  const [cancelled, setCancelled] = useState(false);
+  const [saving, setSaving] = useState<{ cover: CoverChoice } | null>(null);
   const found = useGoogleCovers(book);
   const { leaving, leave, onAnimationEnd } = useExit(card, onClosed);
+  const chosen = saving ? saving.cover : current;
+  const busy = saving !== null;
 
-  const choice: CoverChoice = cancelled
-    ? current
-    : tab === "none"
-      ? null
-      : tab === "google"
-        ? (picked ?? current)
-        : check.state === "loaded"
-          ? check.url
-          : current;
-
+  const leaveLater = useRef(leave);
   useEffect(() => {
-    onPreview(choice);
-  }, [choice, onPreview]);
-
-  const cancelLater = useRef(cancel);
-  useEffect(() => {
-    cancelLater.current = cancel;
+    leaveLater.current = leave;
   });
 
   useEffect(() => {
@@ -285,16 +275,17 @@ export function CoverPicker({
       const nowhere = !focus || focus === document.body || focus.getAttribute("role") === "dialog";
       if (!inCard && !nowhere) return;
       event.preventDefault();
-      cancelLater.current();
+      leaveLater.current();
     }
     document.addEventListener("keydown", onEscape, true);
     return () => document.removeEventListener("keydown", onEscape, true);
   }, [startTab]);
 
-  function cancel() {
-    if (saving) return;
-    setCancelled(true);
-    leave();
+  async function choose(cover: CoverChoice) {
+    if (busy || cover === current) return;
+    setSaving({ cover });
+    await onSave(cover);
+    setSaving(null);
   }
 
   function select(next: Tab) {
@@ -323,38 +314,27 @@ export function CoverPicker({
     const address = value.trim();
     if (address === "") setCheck({ state: "idle" });
     else if (!isHttpUrl(address)) setCheck({ state: "invalid" });
+    else if (check.state === "loaded" && check.url === address) void choose(address);
     else if (!("url" in check) || check.url !== address) {
       setCheck({ state: "checking", url: address });
     }
   }
 
-  async function save() {
-    if (tab === "link" && unchecked) {
-      checkLink(text);
-      return;
-    }
-    if (choice === current) {
-      leave();
-      return;
-    }
-    setSaving(true);
-    const saved = await onSave(choice);
-    setSaving(false);
-    if (saved) leave();
+  function onLinkLoad(url: string) {
+    setCheck({ state: "loaded", url });
+    void choose(url);
   }
 
-  const address = text.trim();
-  const unchecked = address !== "" && !("url" in check && check.url === address);
-  const linkBlocked =
-    tab === "link" &&
-    (check.state === "checking" || check.state === "invalid" || check.state === "failed");
   const reachable =
-    tab === "link" || (tab === "google" && found.state === "done" && found.covers.length > 0);
+    tab === "link" ||
+    tab === "none" ||
+    (tab === "google" && found.state === "done" && found.covers.length > 0);
 
   return (
     <section
       ref={card}
       aria-label={t("book.panel.cover.change")}
+      aria-busy={busy}
       onAnimationEnd={onAnimationEnd}
       className={`flex flex-col gap-3.5 rounded-card border border-mist bg-input-strong p-3.5 ${
         leaving ? "animate-fade-out" : "animate-fade-in"
@@ -406,37 +386,46 @@ export function CoverPicker({
         className="rounded-control"
       >
         {tab === "google" && (
-          <GoogleCovers book={book} found={found} picked={picked} onPick={setPicked} />
+          <GoogleCovers
+            book={book}
+            found={found}
+            chosen={chosen}
+            busy={busy}
+            onPick={(cover) => void choose(cover)}
+          />
         )}
         {tab === "link" && (
           <LinkCover
             text={text}
             check={check}
+            busy={busy}
             onText={setText}
             onCheck={checkLink}
-            onLoad={(url) => setCheck({ state: "loaded", url })}
+            onLoad={onLinkLoad}
             onError={(url) => setCheck({ state: "failed", url })}
           />
         )}
         {tab === "none" && (
-          <div className="flex items-center gap-3.5">
-            <BookCover title={book.title} size="md" />
-            <p className="text-sm text-muted">{t("book.panel.cover.plain")}</p>
+          <div className="flex flex-col items-start gap-3">
+            <div className="flex items-center gap-3.5">
+              <BookCover title={book.title} size="md" />
+              <p className="text-sm text-muted">{t("book.panel.cover.plain")}</p>
+            </div>
+            <button
+              type="button"
+              aria-disabled={busy || chosen === null}
+              onClick={() => void choose(null)}
+              className="btn-outline min-h-9 px-4 text-sm aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-card md:min-h-9"
+            >
+              {t("book.panel.cover.usePlain")}
+            </button>
           </div>
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-2 border-t border-page pt-3">
-        <button type="button" onClick={cancel} disabled={saving} className="btn-outline">
-          {t("book.panel.cover.cancel")}
-        </button>
-        <button
-          type="button"
-          onClick={() => void save()}
-          disabled={saving || linkBlocked}
-          className="btn-primary"
-        >
-          {t("book.panel.cover.save")}
+      <div className="flex justify-end border-t border-page pt-3">
+        <button type="button" onClick={leave} className="btn-outline">
+          {t("book.panel.cover.done")}
         </button>
       </div>
     </section>

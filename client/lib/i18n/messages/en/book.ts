@@ -53,9 +53,9 @@ export const book = {
       loaded: "Image loaded",
       loadFailed: "Could not open an image at this link",
       plain: "A plain cover with the book title",
+      usePlain: "Use a plain cover",
       poweredBy: "Powered by Google",
-      cancel: "Cancel",
-      save: "Save",
+      done: "Done",
     },
     have: "I have it",
     haveOptions: {

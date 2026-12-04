@@ -74,9 +74,9 @@ export const book: Localized<typeof en> = {
       loaded: "Картинка загрузилась",
       loadFailed: "Не получилось открыть картинку по этой ссылке",
       plain: "Простая обложка с названием книги",
+      usePlain: "Сделать простую обложку",
       poweredBy: "Powered by Google",
-      cancel: "Отмена",
-      save: "Сохранить",
+      done: "Готово",
     },
     have: "У меня",
     haveOptions: {

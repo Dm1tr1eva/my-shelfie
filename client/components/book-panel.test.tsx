@@ -1674,7 +1674,7 @@ describe("BookPanel", () => {
         expect(await screen.findByText("1 cover found")).toBeInTheDocument();
         expect(screen.getAllByRole("button", { name: /^Cover \d+$/ })).toHaveLength(1);
         fireEvent.click(screen.getByRole("button", { name: "Cover 1" }));
-        expect(headerCover()).toBe(GOOGLE_TWO);
+        await waitFor(() => expect(headerCover()).toBe(GOOGLE_TWO));
       });
 
       it("says Google Books has no covers when every result is another book", async () => {
@@ -1753,11 +1753,12 @@ describe("BookPanel", () => {
         releaseFirst();
         await later(50);
         expect(screen.getAllByRole("button", { name: /^Cover \d+$/ })).toHaveLength(1);
-        fireEvent.click(screen.getByRole("button", { name: "Cover 1" }));
-        expect(headerCover()).toBe(GOOGLE_TWO);
+        expect(
+          screen.getByRole("button", { name: "Cover 1" }).querySelector("img"),
+        ).toHaveAttribute("src", GOOGLE_TWO);
       });
 
-      it("shows a chosen Google cover in the header and saves it, searching once", async () => {
+      it("saves a Google cover on click and keeps the card open for another, searching once", async () => {
         const calls = await open(book({ id: "b1", title: "Ash", author: "A. Writer" }), {
           covers: [GOOGLE_ONE, GOOGLE_TWO],
         });
@@ -1765,65 +1766,73 @@ describe("BookPanel", () => {
         fireEvent.click(screen.getByRole("tab", { name: "Google Books" }));
         fireEvent.click(await screen.findByRole("button", { name: "Cover 2" }));
 
-        expect(headerCover()).toBe(GOOGLE_TWO);
         expect(screen.getByRole("button", { name: "Cover 2" })).toHaveAttribute(
           "aria-pressed",
           "true",
         );
         expect(screen.getByRole("img", { name: "Powered by Google" })).toBeInTheDocument();
-        expect(patches(calls)).toEqual([]);
-
-        fireEvent.click(within(card).getByRole("button", { name: "Save" }));
-
         await waitFor(() => expect(patches(calls)).toEqual([{ coverUrl: GOOGLE_TWO }]));
-        await waitFor(() => expect(card).not.toBeInTheDocument());
         expect(await screen.findByText("Saved")).toBeInTheDocument();
-        expect(headerCover()).toBe(GOOGLE_TWO);
-        expect(screen.getByRole("button", { name: "Change cover" })).toHaveFocus();
+        await waitFor(() => expect(headerCover()).toBe(GOOGLE_TWO));
+        expect(card).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: "Cover 1" }));
+        await waitFor(() =>
+          expect(patches(calls)).toEqual([{ coverUrl: GOOGLE_TWO }, { coverUrl: GOOGLE_ONE }]),
+        );
+        await waitFor(() => expect(headerCover()).toBe(GOOGLE_ONE));
+        expect(screen.getByRole("button", { name: "Cover 2" })).toHaveAttribute(
+          "aria-pressed",
+          "false",
+        );
         expect(calls.filter((call) => call.path.startsWith("/api/books/search"))).toEqual([
           { method: "GET", path: "/api/books/search?q=Ash%20A.%20Writer", body: undefined },
         ]);
       });
 
-      it("closes without saving when the choice is the current cover", async () => {
+      it("saves nothing when the cover clicked is already the book's", async () => {
         const calls = await open(book({ id: "b1", title: "Ash", coverUrl: GOOGLE_ONE }), {
           covers: [GOOGLE_ONE, GOOGLE_TWO],
         });
-        const card = await changeCover();
-        await screen.findByRole("button", { name: "Cover 1" });
+        await changeCover();
+        fireEvent.click(await screen.findByRole("button", { name: "Cover 1" }));
 
-        fireEvent.click(within(card).getByRole("button", { name: "Save" }));
-
-        await waitFor(() => expect(card).not.toBeInTheDocument());
         await later(50);
         expect(patches(calls)).toEqual([]);
         expect(screen.queryByText("Saved")).not.toBeInTheDocument();
       });
 
-      it("keeps the card open when saving fails", async () => {
-        await open(book({ id: "b1", title: "Ash" }), {
-          covers: [GOOGLE_ONE],
+      it("puts the ring back on the saved cover when saving fails", async () => {
+        await open(book({ id: "b1", title: "Ash", coverUrl: GOOGLE_ONE }), {
+          covers: [GOOGLE_ONE, GOOGLE_TWO],
           onPatch: () => ({ status: 500, body: { error: "Failed to update book" } }),
         });
         const card = await changeCover();
-        fireEvent.click(screen.getByRole("tab", { name: "Google Books" }));
-        fireEvent.click(await screen.findByRole("button", { name: "Cover 1" }));
-        fireEvent.click(within(card).getByRole("button", { name: "Save" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Cover 2" }));
 
         expect(await screen.findByRole("button", { name: "Retry" })).toBeInTheDocument();
-        expect(card).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Cover 1" })).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        expect(screen.getByRole("button", { name: "Cover 2" })).toHaveAttribute(
+          "aria-pressed",
+          "false",
+        );
         expect(headerCover()).toBe(GOOGLE_ONE);
+        expect(card).toBeInTheDocument();
       });
 
-      it("undoes a saved cover from the toast", async () => {
+      it("undoes a saved cover from the toast, and the ring follows", async () => {
         const calls = await open(
           book({ id: "b1", title: "Ash", coverUrl: "https://example.com/old.jpg" }),
           { covers: [GOOGLE_ONE] },
         );
-        const card = await changeCover();
+        await changeCover();
         fireEvent.click(screen.getByRole("tab", { name: "Google Books" }));
         fireEvent.click(await screen.findByRole("button", { name: "Cover 1" }));
-        fireEvent.click(within(card).getByRole("button", { name: "Save" }));
         fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
 
         await waitFor(() =>
@@ -1833,32 +1842,110 @@ describe("BookPanel", () => {
           ]),
         );
         await waitFor(() => expect(headerCover()).toBe("https://example.com/old.jpg"));
+        expect(screen.getByRole("button", { name: "Cover 1" })).toHaveAttribute(
+          "aria-pressed",
+          "false",
+        );
       });
 
-      it("previews a pasted link once the image loads and saves it", async () => {
+      it("takes no other cover while one is saving", async () => {
+        let release: () => void = () => {};
+        const held = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        const calls = await open(book({ id: "b1", title: "Ash" }), {
+          covers: [GOOGLE_ONE, GOOGLE_TWO],
+          onPatch: () => ({
+            body: book({ id: "b1", title: "Ash", coverUrl: GOOGLE_ONE }),
+            wait: held,
+          }),
+        });
+        await changeCover();
+        fireEvent.click(screen.getByRole("tab", { name: "Google Books" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Cover 1" }));
+
+        const second = screen.getByRole("button", { name: "Cover 2" });
+        expect(second).toHaveAttribute("aria-disabled", "true");
+        fireEvent.click(second);
+        fireEvent.click(screen.getByRole("tab", { name: "No cover" }));
+        const plain = screen.getByRole("button", { name: "Use a plain cover" });
+        expect(plain).toHaveAttribute("aria-disabled", "true");
+        fireEvent.click(plain);
+        fireEvent.click(screen.getByRole("tab", { name: "From a link" }));
+        expect(screen.getByRole("textbox", { name: "Image link" })).toHaveAttribute("readonly");
+
+        await later(50);
+        expect(patches(calls)).toEqual([{ coverUrl: GOOGLE_ONE }]);
+        release();
+        await waitFor(() => expect(headerCover()).toBe(GOOGLE_ONE));
+        expect(screen.getByRole("textbox", { name: "Image link" })).not.toHaveAttribute("readonly");
+        fireEvent.click(screen.getByRole("tab", { name: "Google Books" }));
+        expect(screen.getByRole("button", { name: "Cover 2" })).toHaveAttribute(
+          "aria-disabled",
+          "false",
+        );
+        expect(patches(calls)).toEqual([{ coverUrl: GOOGLE_ONE }]);
+      });
+
+      it("keeps the old cover everywhere else until the server has saved the new one", async () => {
+        let release: () => void = () => {};
+        const held = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        serve(book({ id: "b1", title: "Ash", coverUrl: "https://example.com/old.jpg" }), {
+          covers: [GOOGLE_ONE],
+          onPatch: () => ({
+            body: book({ id: "b1", title: "Ash", coverUrl: GOOGLE_ONE }),
+            wait: held,
+          }),
+        });
+        function Elsewhere() {
+          const { book: shown } = useBook("b1");
+          return <output aria-label="Cover elsewhere">{shown?.coverUrl}</output>;
+        }
+        renderApp(
+          <>
+            <Elsewhere />
+            <BookPanel id="b1" closeBy="back" />
+          </>,
+        );
+        await screen.findByRole("heading", { name: "Ash" });
+        const elsewhere = screen.getByRole("status", { name: "Cover elsewhere" });
+        await changeCover();
+        fireEvent.click(screen.getByRole("tab", { name: "Google Books" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Cover 1" }));
+
+        await later(50);
+        expect(elsewhere).toHaveTextContent("https://example.com/old.jpg");
+        expect(headerCover()).toBe("https://example.com/old.jpg");
+
+        release();
+        await waitFor(() => expect(elsewhere).toHaveTextContent(GOOGLE_ONE));
+        expect(headerCover()).toBe(GOOGLE_ONE);
+      });
+
+      it("saves a pasted link once the image loads", async () => {
         const calls = await open(book({ id: "b1", title: "Ash" }));
-        const card = await changeCover();
+        await changeCover();
         fireEvent.click(screen.getByRole("tab", { name: "From a link" }));
         const field = screen.getByRole("textbox", { name: "Image link" });
 
         fireEvent.paste(field);
         fireEvent.change(field, { target: { value: "https://example.com/new.jpg" } });
         expect(linkStatus()).toHaveTextContent("Opening the image…");
-        expect(within(card).getByRole("button", { name: "Save" })).toBeDisabled();
-        expect(headerCover()).toBeNull();
+        await later(50);
+        expect(patches(calls)).toEqual([]);
 
         fireEvent.load(linkPreview());
         expect(linkStatus()).toHaveTextContent("Image loaded");
-        expect(headerCover()).toBe("https://example.com/new.jpg");
-
-        fireEvent.click(within(card).getByRole("button", { name: "Save" }));
         await waitFor(() =>
           expect(patches(calls)).toEqual([{ coverUrl: "https://example.com/new.jpg" }]),
         );
+        await waitFor(() => expect(headerCover()).toBe("https://example.com/new.jpg"));
       });
 
       it("checks a typed link on leaving the field", async () => {
-        await open(book({ id: "b1", title: "Ash" }));
+        const calls = await open(book({ id: "b1", title: "Ash" }));
         await changeCover();
         fireEvent.click(screen.getByRole("tab", { name: "From a link" }));
         const field = screen.getByRole("textbox", { name: "Image link" });
@@ -1868,14 +1955,51 @@ describe("BookPanel", () => {
         fireEvent.blur(field);
         fireEvent.load(linkPreview());
 
-        expect(headerCover()).toBe("https://example.com/new.jpg");
+        await waitFor(() =>
+          expect(patches(calls)).toEqual([{ coverUrl: "https://example.com/new.jpg" }]),
+        );
+      });
+
+      it("does not save the book's own link again when the card opens on it", async () => {
+        const calls = await open(
+          book({ id: "b1", title: "Ash", coverUrl: "https://example.com/old.jpg" }),
+        );
+        await changeCover();
+        fireEvent.load(linkPreview());
+
+        expect(linkStatus()).toHaveTextContent("Image loaded");
+        await later(50);
+        expect(patches(calls)).toEqual([]);
+      });
+
+      it("saves a loaded link again with Enter after it was undone", async () => {
+        const calls = await open(book({ id: "b1", title: "Ash" }));
+        await changeCover();
+        fireEvent.click(screen.getByRole("tab", { name: "From a link" }));
+        const field = screen.getByRole("textbox", { name: "Image link" });
+        fireEvent.change(field, { target: { value: "https://example.com/new.jpg" } });
+        fireEvent.keyDown(field, { key: "Enter" });
+        fireEvent.load(linkPreview());
+        fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+        await waitFor(() => expect(patches(calls)).toHaveLength(2));
+        await waitFor(() => expect(headerCover()).toBeNull());
+
+        fireEvent.keyDown(field, { key: "Enter" });
+
+        await waitFor(() =>
+          expect(patches(calls)).toEqual([
+            { coverUrl: "https://example.com/new.jpg" },
+            { coverUrl: null },
+            { coverUrl: "https://example.com/new.jpg" },
+          ]),
+        );
       });
 
       it("keeps the previous cover when the link is not an image", async () => {
         const calls = await open(
           book({ id: "b1", title: "Ash", coverUrl: "https://example.com/old.jpg" }),
         );
-        const card = await changeCover();
+        await changeCover();
         fireEvent.load(linkPreview());
         const field = screen.getByRole("textbox", { name: "Image link" });
 
@@ -1887,32 +2011,12 @@ describe("BookPanel", () => {
         expect(field).toHaveAttribute("aria-invalid", "true");
         expect(field).toHaveAccessibleDescription("Could not open an image at this link");
         expect(headerCover()).toBe("https://example.com/old.jpg");
-        expect(within(card).getByRole("button", { name: "Save" })).toBeDisabled();
-
-        fireEvent.click(within(card).getByRole("button", { name: "Cancel" }));
-        await waitFor(() => expect(card).not.toBeInTheDocument());
-        expect(patches(calls)).toEqual([]);
-      });
-
-      it("keeps the card open when Save is pressed on a link that is not an address", async () => {
-        const calls = await open(book({ id: "b1", title: "Ash" }));
-        const card = await changeCover();
-        fireEvent.click(screen.getByRole("tab", { name: "From a link" }));
-        const field = screen.getByRole("textbox", { name: "Image link" });
-
-        fireEvent.change(field, { target: { value: "cover.jpg" } });
-        fireEvent.click(within(card).getByRole("button", { name: "Save" }));
-
-        expect(linkStatus()).toHaveTextContent("Start the link with https://");
-        expect(field).toHaveAccessibleDescription("Start the link with https://");
-        expect(within(card).getByRole("button", { name: "Save" })).toBeDisabled();
         await later(50);
-        expect(card).toBeInTheDocument();
         expect(patches(calls)).toEqual([]);
       });
 
       it("asks for an https address before opening it", async () => {
-        await open(book({ id: "b1", title: "Ash" }));
+        const calls = await open(book({ id: "b1", title: "Ash" }));
         await changeCover();
         fireEvent.click(screen.getByRole("tab", { name: "From a link" }));
         const field = screen.getByRole("textbox", { name: "Image link" });
@@ -1921,71 +2025,88 @@ describe("BookPanel", () => {
         fireEvent.blur(field);
 
         expect(linkStatus()).toHaveTextContent("Start the link with https://");
+        expect(field).toHaveAccessibleDescription("Start the link with https://");
         expect(screen.getByRole("tabpanel").querySelector("img")).toBeNull();
-      });
-
-      it("clears the cover with No cover", async () => {
-        const calls = await open(
-          book({ id: "b1", title: "Ash", coverUrl: "https://example.com/old.jpg" }),
-        );
-        const card = await changeCover();
-        fireEvent.click(screen.getByRole("tab", { name: "No cover" }));
-
-        expect(headerCover()).toBeNull();
-        fireEvent.click(within(card).getByRole("button", { name: "Save" }));
-
-        await waitFor(() => expect(patches(calls)).toEqual([{ coverUrl: null }]));
-        await waitFor(() => expect(card).not.toBeInTheDocument());
-        expect(headerCover()).toBeNull();
-      });
-
-      it("brings the previous cover back with Cancel", async () => {
-        const calls = await open(
-          book({ id: "b1", title: "Ash", coverUrl: "https://example.com/old.jpg" }),
-        );
-        const card = await changeCover();
-        fireEvent.click(screen.getByRole("tab", { name: "No cover" }));
-        expect(headerCover()).toBeNull();
-
-        fireEvent.click(within(card).getByRole("button", { name: "Cancel" }));
-
-        await waitFor(() => expect(card).not.toBeInTheDocument());
-        expect(headerCover()).toBe("https://example.com/old.jpg");
-        expect(screen.getByRole("button", { name: "Change cover" })).toHaveFocus();
+        await later(50);
         expect(patches(calls)).toEqual([]);
       });
 
-      it("fades the card out only once the save has succeeded", async () => {
-        const animations = pretendAnimations();
-        const calls = await open(book({ id: "b1", title: "Ash" }), { covers: [GOOGLE_ONE] });
-        const card = await changeCover();
-        fireEvent.click(screen.getByRole("tab", { name: "Google Books" }));
-        fireEvent.click(await screen.findByRole("button", { name: "Cover 1" }));
-        fireEvent.click(within(card).getByRole("button", { name: "Save" }));
-
-        expect(card.className).not.toContain("animate-fade-out");
-        expect(within(card).getByRole("button", { name: "Save" })).toBeDisabled();
-        await waitFor(() => expect(card.className).toContain("animate-fade-out"));
-        expect(patches(calls)).toEqual([{ coverUrl: GOOGLE_ONE }]);
-        finishAnimation(card);
-        expect(card).not.toBeInTheDocument();
-        animations.mockRestore();
-      });
-
-      it("shows the previous cover at once while the card fades out after Cancel", async () => {
-        const animations = pretendAnimations();
-        await open(book({ id: "b1", title: "Ash", coverUrl: "https://example.com/old.jpg" }));
+      it("makes a plain cover with one button, and only once", async () => {
+        const calls = await open(
+          book({ id: "b1", title: "Ash", coverUrl: "https://example.com/old.jpg" }),
+        );
         const card = await changeCover();
         fireEvent.click(screen.getByRole("tab", { name: "No cover" }));
-        fireEvent.click(within(card).getByRole("button", { name: "Cancel" }));
+
+        expect(headerCover()).toBe("https://example.com/old.jpg");
+        const plain = screen.getByRole("button", { name: "Use a plain cover" });
+        expect(plain).toHaveAttribute("aria-disabled", "false");
+        fireEvent.click(plain);
+
+        await waitFor(() => expect(patches(calls)).toEqual([{ coverUrl: null }]));
+        await waitFor(() => expect(headerCover()).toBeNull());
+        expect(plain).toHaveAttribute("aria-disabled", "true");
+        fireEvent.click(plain);
+        await later(50);
+        expect(patches(calls)).toEqual([{ coverUrl: null }]);
+        expect(card).toBeInTheDocument();
+      });
+
+      it("closes with Done, fading out, and gives the focus back to Change cover", async () => {
+        const animations = pretendAnimations();
+        const calls = await open(book({ id: "b1", title: "Ash" }));
+        const card = await changeCover();
+
+        fireEvent.click(within(card).getByRole("button", { name: "Done" }));
 
         expect(card.className).toContain("animate-fade-out");
-        expect(headerCover()).toBe("https://example.com/old.jpg");
         finishAnimation(card);
         expect(card).not.toBeInTheDocument();
         await later(20);
         expect(screen.getByRole("button", { name: "Change cover" })).toHaveFocus();
+        expect(patches(calls)).toEqual([]);
         animations.mockRestore();
+      });
+
+      it("closes on Escape without undoing the saved cover and keeps the panel open", async () => {
+        const calls = await open(book({ id: "b1", title: "Ash" }), { covers: [GOOGLE_ONE] });
+        const card = await changeCover();
+        fireEvent.click(screen.getByRole("tab", { name: "Google Books" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Cover 1" }));
+        await waitFor(() => expect(headerCover()).toBe(GOOGLE_ONE));
+
+        fireEvent.keyDown(screen.getByRole("tab", { name: "Google Books" }), { key: "Escape" });
+
+        await waitFor(() => expect(card).not.toBeInTheDocument());
+        expect(headerCover()).toBe(GOOGLE_ONE);
+        await later(50);
+        expect(router.back).not.toHaveBeenCalled();
+        expect(patches(calls)).toEqual([{ coverUrl: GOOGLE_ONE }]);
+      });
+
+      it("lets the card close while a cover saves, and the cover still lands", async () => {
+        let release: () => void = () => {};
+        const held = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        const calls = await open(book({ id: "b1", title: "Ash" }), {
+          covers: [GOOGLE_ONE],
+          onPatch: () => ({
+            body: book({ id: "b1", title: "Ash", coverUrl: GOOGLE_ONE }),
+            wait: held,
+          }),
+        });
+        const card = await changeCover();
+        fireEvent.click(screen.getByRole("tab", { name: "Google Books" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Cover 1" }));
+
+        fireEvent.keyDown(screen.getByRole("tab", { name: "Google Books" }), { key: "Escape" });
+        await waitFor(() => expect(card).not.toBeInTheDocument());
+
+        release();
+        await waitFor(() => expect(headerCover()).toBe(GOOGLE_ONE));
+        expect(patches(calls)).toEqual([{ coverUrl: GOOGLE_ONE }]);
+        expect(router.back).not.toHaveBeenCalled();
       });
 
       it("closes the card, not the panel, on Escape when the focus is nowhere", async () => {
@@ -1997,7 +2118,6 @@ describe("BookPanel", () => {
         fireEvent.keyDown(document.body, { key: "Escape" });
 
         await waitFor(() => expect(card).not.toBeInTheDocument());
-        expect(headerCover()).toBe("https://example.com/old.jpg");
         await later(50);
         expect(router.back).not.toHaveBeenCalled();
       });
@@ -2031,88 +2151,6 @@ describe("BookPanel", () => {
 
         await waitFor(() => expect(confirm).not.toBeInTheDocument());
         expect(card).toBeInTheDocument();
-      });
-
-      it("ignores Escape and Cancel while the cover is being saved", async () => {
-        let release: () => void = () => {};
-        const held = new Promise<void>((resolve) => {
-          release = resolve;
-        });
-        const calls = await open(book({ id: "b1", title: "Ash" }), {
-          covers: [GOOGLE_ONE],
-          onPatch: () => ({
-            body: book({ id: "b1", title: "Ash", coverUrl: GOOGLE_ONE }),
-            wait: held,
-          }),
-        });
-        const card = await changeCover();
-        fireEvent.click(screen.getByRole("tab", { name: "Google Books" }));
-        fireEvent.click(await screen.findByRole("button", { name: "Cover 1" }));
-        fireEvent.click(within(card).getByRole("button", { name: "Save" }));
-
-        expect(within(card).getByRole("button", { name: "Cancel" })).toBeDisabled();
-        fireEvent.keyDown(screen.getByRole("tab", { name: "Google Books" }), { key: "Escape" });
-        await later(50);
-        expect(card).toBeInTheDocument();
-        expect(headerCover()).toBe(GOOGLE_ONE);
-        expect(router.back).not.toHaveBeenCalled();
-
-        release();
-        await waitFor(() => expect(card).not.toBeInTheDocument());
-        expect(patches(calls)).toEqual([{ coverUrl: GOOGLE_ONE }]);
-        expect(headerCover()).toBe(GOOGLE_ONE);
-      });
-
-      it("keeps the old cover everywhere else until the server has saved the new one", async () => {
-        let release: () => void = () => {};
-        const held = new Promise<void>((resolve) => {
-          release = resolve;
-        });
-        serve(book({ id: "b1", title: "Ash", coverUrl: "https://example.com/old.jpg" }), {
-          covers: [GOOGLE_ONE],
-          onPatch: () => ({
-            body: book({ id: "b1", title: "Ash", coverUrl: GOOGLE_ONE }),
-            wait: held,
-          }),
-        });
-        function Elsewhere() {
-          const { book: shown } = useBook("b1");
-          return <output aria-label="Cover elsewhere">{shown?.coverUrl}</output>;
-        }
-        renderApp(
-          <>
-            <Elsewhere />
-            <BookPanel id="b1" closeBy="back" />
-          </>,
-        );
-        await screen.findByRole("heading", { name: "Ash" });
-        const elsewhere = screen.getByRole("status", { name: "Cover elsewhere" });
-        const card = await changeCover();
-        fireEvent.click(screen.getByRole("tab", { name: "Google Books" }));
-        fireEvent.click(await screen.findByRole("button", { name: "Cover 1" }));
-        fireEvent.click(within(card).getByRole("button", { name: "Save" }));
-
-        await later(50);
-        expect(elsewhere).toHaveTextContent("https://example.com/old.jpg");
-
-        release();
-        await waitFor(() => expect(elsewhere).toHaveTextContent(GOOGLE_ONE));
-      });
-
-      it("brings the previous cover back with Escape and keeps the panel open", async () => {
-        const calls = await open(
-          book({ id: "b1", title: "Ash", coverUrl: "https://example.com/old.jpg" }),
-        );
-        const card = await changeCover();
-        fireEvent.click(screen.getByRole("tab", { name: "No cover" }));
-
-        fireEvent.keyDown(screen.getByRole("tab", { name: "No cover" }), { key: "Escape" });
-
-        await waitFor(() => expect(card).not.toBeInTheDocument());
-        expect(headerCover()).toBe("https://example.com/old.jpg");
-        await later(50);
-        expect(router.back).not.toHaveBeenCalled();
-        expect(patches(calls)).toEqual([]);
       });
 
       it("says when Google Books cannot be reached and keeps the other ways", async () => {
