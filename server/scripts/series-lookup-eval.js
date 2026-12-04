@@ -161,6 +161,12 @@ async function main() {
       `  sources: ${answer?.sources.join(" ") || "-"}` +
         ` | ${outcome.usage.searches} searches ${outcome.usage.outputTokens} output tokens $${row.cost.toFixed(4)} ${row.seconds.toFixed(1)}s`,
     );
+    if (answer) {
+      console.log(
+        `  genres: ${answer.genres.join(", ") || "-"} | age: ${answer.age ? `${answer.age}+` : "-"}` +
+          ` | tropes: ${answer.tropes.join("; ") || "-"}`,
+      );
+    }
     for (const [number, expected] of Object.entries(ref.editions ?? {})) {
       const book = answer?.books.find((entry) => entry.number === Number(number));
       console.log(

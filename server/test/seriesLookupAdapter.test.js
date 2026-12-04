@@ -204,6 +204,98 @@ describe("the Anthropic series lookup adapter", () => {
     assert.ok(system.includes('{"foundAs": {"title": string, "author": string}|null, "series"'));
   });
 
+  async function lookUpTags(tags) {
+    const { adapter } = adapterWith([modelReply({ answer: { ...SIX_OF_CROWS, ...tags } })]);
+    const outcome = await adapter.lookUp(QUERY, TODAY);
+    assert.equal(outcome.reason, null);
+    return outcome.answer;
+  }
+
+  it("reads the genres, tropes and age mark of the series", async () => {
+    const answer = await lookUpTags({
+      genres: ["fantasy", " Young adult "],
+      tropes: ["Найденная семья", "Ограбление"],
+      age: 16,
+    });
+
+    assert.deepEqual(answer.genres, ["Fantasy", "Young adult"]);
+    assert.deepEqual(answer.tropes, ["Найденная семья", "Ограбление"]);
+    assert.equal(answer.age, "16");
+  });
+
+  it("keeps only the preset genres, each once and three at most", async () => {
+    const answer = await lookUpTags({
+      genres: ["Fantasy", "Grimdark", "FANTASY", 5, null, "Romance", "Horror", "Classics"],
+    });
+
+    assert.deepEqual(answer.genres, ["Fantasy", "Romance", "Horror"]);
+  });
+
+  it("drops control and invisible characters from tropes, and tropes left empty, too long or repeated", async () => {
+    const answer = await lookUpTags({
+      tropes: [
+        "\u0000Найденная\u200B семья\u2066",
+        "  ",
+        "\u200B\u202E",
+        "x".repeat(61),
+        "НАЙДЕННАЯ СЕМЬЯ",
+        7,
+        { name: "Heist" },
+        "  Ограбление ",
+        "y".repeat(60),
+      ],
+    });
+
+    assert.deepEqual(answer.tropes, ["Найденная семья", "Ограбление", "y".repeat(60)]);
+  });
+
+  it("keeps eight tropes at most", async () => {
+    const tropes = Array.from({ length: 10 }, (_, index) => `Trope ${index + 1}`);
+
+    const answer = await lookUpTags({ tropes });
+
+    assert.deepEqual(answer.tropes, tropes.slice(0, 8));
+  });
+
+  for (const [age, read] of [
+    [12, "12"],
+    [16, "16"],
+    [18, "18"],
+    [0, null],
+    [6, null],
+    [17, null],
+    ["16", null],
+    [[18], null],
+    [null, null],
+    [undefined, null],
+  ]) {
+    it(`reads the age mark ${format("%o", age)} as ${read ?? "no age"}`, async () => {
+      const answer = await lookUpTags({ age });
+
+      assert.equal(answer.age, read);
+    });
+  }
+
+  it("keeps the rest of the answer when the genres, tropes and age cannot be read", async () => {
+    const answer = await lookUpTags({ genres: "Fantasy", tropes: { heist: true }, age: "18+" });
+
+    assert.equal(answer.series, "Шестерка воронов");
+    assert.deepEqual(answer.genres, []);
+    assert.deepEqual(answer.tropes, []);
+    assert.equal(answer.age, null);
+  });
+
+  it("asks the model for genres from the preset list, tropes and the age mark", async () => {
+    const { client, adapter } = adapterWith([modelReply()]);
+
+    await adapter.lookUp(QUERY, TODAY);
+
+    const { system } = client.calls[0];
+    assert.ok(system.includes('"genres": [string], "tropes": [string], "age": number|null'));
+    assert.ok(system.includes('"Fantasy", "Romantasy", "Romance", "Science fiction"'));
+    assert.ok(system.includes('"Non-fiction", "Poetry".'));
+  });
+
   it("reads a standalone answer", async () => {
     const { adapter } = adapterWith([modelReply({ answer: STANDALONE })]);
 

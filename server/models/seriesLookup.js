@@ -3,6 +3,7 @@ const {
   LOOKUP_SERIES_STATUSES,
   LOOKUP_CONFIDENCE_LEVELS,
   LOOKUP_EDITIONS,
+  LOOKUP_AGE_MARKS,
 } = require("../constants/seriesLookup");
 
 const publishedSchema = new mongoose.Schema(
@@ -38,6 +39,9 @@ const seriesLookupSchema = new mongoose.Schema(
     originalName: { type: String, default: null },
     status: { type: String, enum: LOOKUP_SERIES_STATUSES, required: true },
     books: { type: [lookupBookSchema], default: [] },
+    genres: { type: [String], default: [] },
+    tropes: { type: [String], default: [] },
+    age: { type: String, enum: [...Object.values(LOOKUP_AGE_MARKS), null], default: null },
     confidence: { type: String, enum: LOOKUP_CONFIDENCE_LEVELS, required: true },
     sources: { type: [String], default: [] },
     titleKeys: { type: [String], default: [] },

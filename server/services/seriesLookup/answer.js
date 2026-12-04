@@ -3,6 +3,11 @@ const {
   LOOKUP_SERIES_STATUSES,
   LOOKUP_CONFIDENCE_LEVELS,
   LOOKUP_EDITIONS,
+  LOOKUP_GENRES,
+  LOOKUP_GENRES_MAX,
+  LOOKUP_TROPES_MAX,
+  LOOKUP_TROPE_MAX,
+  LOOKUP_AGE_MARKS,
   isOutAnywhere,
 } = require("../../constants/seriesLookup");
 
@@ -45,9 +50,17 @@ const foundAsSchema = z.object({
   author: foundAsText,
 });
 
+const tropeText = z
+  .string()
+  .transform(withoutInvisibleCharacters)
+  .pipe(z.string().trim().min(1).max(LOOKUP_TROPE_MAX));
+
 const answerSchema = z
   .object({
     foundAs: z.unknown().optional(),
+    genres: z.unknown().optional(),
+    tropes: z.unknown().optional(),
+    age: z.unknown().optional(),
     series: z.string().trim().min(1).max(TITLE_MAX).nullable(),
     seriesOriginal: z.string().trim().min(1).max(TITLE_MAX).nullable(),
     number: bookNumber.nullable(),
@@ -115,6 +128,36 @@ function withoutYearOnceOut(book) {
   return isOutAnywhere(book.published) ? { ...book, expectedYear: null } : book;
 }
 
+function listOf(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+function readGenres(value) {
+  const kept = [];
+  for (const item of listOf(value)) {
+    if (typeof item !== "string") continue;
+    const name = item.trim().toLowerCase();
+    const genre = LOOKUP_GENRES.find((preset) => preset.toLowerCase() === name);
+    if (genre && !kept.includes(genre)) kept.push(genre);
+  }
+  return kept.slice(0, LOOKUP_GENRES_MAX);
+}
+
+function readTropes(value) {
+  const kept = [];
+  for (const item of listOf(value)) {
+    const trope = tropeText.safeParse(item);
+    if (!trope.success) continue;
+    const key = trope.data.toLowerCase();
+    if (!kept.some((other) => other.toLowerCase() === key)) kept.push(trope.data);
+  }
+  return kept.slice(0, LOOKUP_TROPES_MAX);
+}
+
+function readAge(value) {
+  return typeof value === "number" ? (LOOKUP_AGE_MARKS[value] ?? null) : null;
+}
+
 function parseAnswer(text, searchedUrls) {
   const parsed = answerSchema.safeParse(readJsonObject(text));
   if (!parsed.success) return null;
@@ -125,6 +168,9 @@ function parseAnswer(text, searchedUrls) {
   return {
     ...answer,
     foundAs: foundAs.success ? foundAs.data : null,
+    genres: readGenres(answer.genres),
+    tropes: readTropes(answer.tropes),
+    age: readAge(answer.age),
     books: withReadablePublished(answer.books)
       .map(withoutYearOnceOut)
       .sort((a, b) => a.number - b.number),

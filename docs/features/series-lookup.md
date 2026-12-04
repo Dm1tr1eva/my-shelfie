@@ -35,7 +35,14 @@ languages: [../designs/lookup-languages.md](../designs/lookup-languages.md); the
   language is "not out", a language other than the three is ignored, and a book whose
   `published` is absent or unreadable is left out of the list rather than failing the answer.
 - A book's `expectedYear` is kept only when it is out nowhere; `answer.js` drops it otherwise.
-- Only entries of the current answer version (`LOOKUP_ANSWER_VERSION`, 3), series and book
+- `genres`, `tropes` and `age` are read field by field and never fail an answer: a genre outside
+  the 12 presets (`LOOKUP_GENRES`, the client's `DEFAULT_GENRES`, matched ignoring case) is
+  dropped, duplicates too, three at most; a trope loses control and invisible characters
+  (`\p{Cc}`, `\p{Cf}`, as `foundAs`: it reaches other users through the shared cache), is
+  trimmed, dropped if empty, over 60 characters or a case-insensitive repeat, eight at most; the
+  age is the number 12, 16 or 18, read as `"12"`, `"16"`, `"18"`; 0, 6, anything else or a
+  non-number is no age. A field that is not a list is empty.
+- Only entries of the current answer version (`LOOKUP_ANSWER_VERSION`, 4), series and book
   entries alike, are read; an entry of another version is replaced by the next lookup as if it had
   expired.
 - An answer is at most 60 books and 5 sources, and every name and title at most 150 characters, so the
@@ -105,7 +112,9 @@ removed), `googleVolumeId` (`[A-Za-z0-9_-]`, up to 40), `language` (a code such 
         "released": true,
         "published": { "original": true, "ru": true, "uk": true }
       }
-    ]
+    ],
+    "genres": ["Fantasy", "Young adult"],
+    "age": "18"
   },
   "number": 1,
   "confidence": "high",
@@ -118,7 +127,10 @@ removed), `googleVolumeId` (`[A-Za-z0-9_-]`, up to 40), `language` (a code such 
 (nothing else). `foundAs` is the book as the source names it, often in the original language; it
 is absent when the answer came from the cache through another book of the series.
 `number` is absent when the input names the whole series or no source gives it; `originalName`
-and `expectedYear` are absent when unknown. `published` says whether a book is out in its original
+and `expectedYear` are absent when unknown. `genres` (preset keys, untranslated), `tropes` (in the
+input edition's language) and `age` (`"12"`, `"16"` or `"18"`, the publisher's mark) are absent
+when the answer has none; they come from the pages the lookup already reads, with no search of
+their own. `published` says whether a book is out in its original
 language, in Russian (`ru`) and in Ukrainian (`uk`): a print or e-book edition, not a fan
 translation or an audiobook alone; a Russian or Ukrainian original sets `original` and its own
 language. `released` is `true` when any of the three is, and `expectedYear` is only given for a
@@ -133,8 +145,10 @@ not configured`, and `Failed to look up the series` for anything unexpected.
 
 - `series_lookups`, one per series and edition language: `seriesKey` (normalised original
   name, normalised name in the edition's language and the sorted normalised authors of the input,
-  unique), `version` (3 since the book found was required; 2 carried `published`; entries without
-  it, from before 2026-12-04, carry `released`; none of them is read), `name`, `originalName`, `status`, `books`, `confidence`, `sources`, `titleKeys`
+  unique), `version` (4 since the answer carries genres, tropes and age; 3 since the book found was
+  required; 2 carried `published`; entries without
+  it, from before 2026-12-04, carry `released`; none of them is read), `name`, `originalName`, `status`, `books`, `genres`, `tropes`, `age` (`null` when none), `confidence`,
+  `sources`, `titleKeys`
   (normalised input title, series names and book titles, indexed), `titleNumbers` (normalised
   title → number, for the book titles and the input title), `authorKeys`, `expiresAt`. The
   edition name is in the key because a fresh entry is not overwritten: with one entry per
@@ -171,6 +185,10 @@ title. Design:
 [../designs/lookup-match-picked.md](../designs/lookup-match-picked.md).
 
 ## Trade-offs accepted
+
+- **The 12 preset genres are written twice**: `LOOKUP_GENRES` on the server, `DEFAULT_GENRES` on
+  the client; the two packages share no code. A preset renamed on one side only is dropped by
+  the parser or shown untranslated; both lists change together.
 
 - **A crafted request can put a wrong series into the shared cache**, if it is the first to ask
   about that series. The title and subtitle are free text in the prompt, and the series answers
@@ -293,11 +311,20 @@ before, "standalone" with low confidence; after, `unknown` (`not_found`). «Ци
 «Ірій», kept their series, number, books and all 9 edition flags; «Ірій» was found as its
 Ukrainian edition, «Ирій. Гряде Велике Полювання. Книга 1». In all, $0.29.
 
+Run on 2026-12-04 for genres, tropes and age ([../designs/series-ai-tags.md](../designs/series-ai-tags.md)),
+nine series, Russian and Ukrainian editions (9 calls, $0.46, 13–30 s, 2.5–5.3k output tokens, the
+same as without the fields): series, number and books listed 9/9. Genres were right in all nine
+(Six of Crows and Shadow and Bone "Fantasy, Young adult"; Empyrean "Fantasy, Romantasy"; ACOTAR
+"Romantasy, Fantasy, Romance"; Dune "Science fiction"). Age: 18+ for Six of Crows (AST's pages
+show 18+ on several editions), Empyrean, ACOTAR and Blood and Ash; 16+ for The Witcher; none for
+Dune and the two Ukrainian editions; 18+ for The Hunger Games could not be confirmed on AST's
+pages. Tropes came only for Empyrean and Blood and Ash, in Russian.
+
 ## Recovery
 
 Entries of an older answer version are never read; to drop them at once:
-`db.series_lookups.deleteMany({ version: { $ne: 3 } })` and
-`db.series_lookup_books.deleteMany({ version: { $ne: 3 } })`.
+`db.series_lookups.deleteMany({ version: { $ne: 4 } })` and
+`db.series_lookup_books.deleteMany({ version: { $ne: 4 } })`.
 
 Delete a wrong answer so the next lookup asks the model again (mongosh, on the production
 database):

@@ -15,6 +15,9 @@ const SIX_OF_CROWS = {
     { number: 1, title: "Шестерка воронов", published: EVERYWHERE, expectedYear: null },
   ],
   status: "complete",
+  genres: [],
+  tropes: [],
+  age: null,
   confidence: "high",
   sources: [SOURCE, OTHER_SOURCE],
 };
@@ -26,6 +29,9 @@ const STANDALONE = {
   number: null,
   books: [],
   status: "unknown",
+  genres: [],
+  tropes: [],
+  age: null,
   confidence: "medium",
   sources: [SOURCE],
 };

@@ -1,5 +1,12 @@
+const {
+  LOOKUP_GENRES,
+  LOOKUP_GENRES_MAX,
+  LOOKUP_TROPES_MAX,
+  LOOKUP_TROPE_MAX,
+} = require("../../constants/seriesLookup");
+
 const ANSWER_SHAPE =
-  '{"foundAs": {"title": string, "author": string}|null, "series": string|null, "seriesOriginal": string|null, "number": number|null, "books": [{"number": number, "title": string, "published": {"original": boolean, "ru": boolean, "uk": boolean}, "expectedYear": number|null}], "status": "ongoing"|"complete"|"unknown", "confidence": "high"|"medium"|"low", "sources": [string]}';
+  '{"foundAs": {"title": string, "author": string}|null, "series": string|null, "seriesOriginal": string|null, "number": number|null, "books": [{"number": number, "title": string, "published": {"original": boolean, "ru": boolean, "uk": boolean}, "expectedYear": number|null}], "status": "ongoing"|"complete"|"unknown", "genres": [string], "tropes": [string], "age": number|null, "confidence": "high"|"medium"|"low", "sources": [string]}';
 
 function buildSystemPrompt(today) {
   const date = today.toISOString().slice(0, 10);
@@ -21,6 +28,9 @@ Rules:
 - published says where a book is out: original in its original language, ru in Russian, uk in Ukrainian. A book written in Russian or Ukrainian that is out has original true and also ru or uk true. Out means a published print or e-book edition, a finished book on a platform such as Litnet or Author.Today included; a fan or amateur translation, a text on a reading site and an audiobook alone are not editions. A book out in English is out even when no Russian or Ukrainian source mentions it.
 - An announced book that is out nowhere is listed, with every published value false, only when a source announces it: the author's or publisher's site, a pre-order, or a serial platform such as Litnet or Author.Today where it is being published. expectedYear is the year a source gives for its first edition, otherwise null; it is null for a book that is out anywhere.
 - status is "complete" when the author has finished the series, "ongoing" when more books are planned or being published, otherwise "unknown".
+- genres lists up to ${LOOKUP_GENRES_MAX} genres of the series from this list, the most fitting first, each written exactly as here: ${LOOKUP_GENRES.map((genre) => `"${genre}"`).join(", ")}. Use only genres that the pages you read give the series; [] when none of the list fits.
+- tropes lists up to ${LOOKUP_TROPES_MAX} tropes of the series that the pages you read name, such as enemies to lovers or found family, each a short phrase of at most ${LOOKUP_TROPE_MAX} characters in the input edition's language; [] when no page names any. Never guess tropes from the title.
+- age is the publisher's age mark on the series' books in the input edition's language, such as 16 for "16+", the highest across the series: 0, 6, 12, 16 or 18; null when no page gives one.
 - confidence is "high" when independent sources agree, "medium" when one reliable source confirms the answer, otherwise "low".
 - The input edition's language is the language field when it is given, otherwise the language of the input title. Write each title in that language when the book has an edition in it; otherwise in Russian or Ukrainian, whichever edition exists; otherwise in the original language. series is the series name in the input edition's language when known, chosen the same way; seriesOriginal is the name in the original language.
 - Titles and names are the title or name only, without subtitles, descriptions or notes.
@@ -28,7 +38,7 @@ Rules:
 
 Reply with only a JSON object in exactly this shape, with no explanation, prose or code fences before or after it and no other fields:
 ${ANSWER_SHAPE}
-For a standalone book, series, seriesOriginal and number are null and books is [].`;
+For a standalone book, series, seriesOriginal, number and age are null and books, genres and tropes are [].`;
 }
 
 function buildUserMessage(query) {

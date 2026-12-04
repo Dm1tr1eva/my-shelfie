@@ -548,6 +548,67 @@ describe("POST /api/series/lookup", () => {
     });
   });
 
+  describe("the genres, tropes and age mark of a series", () => {
+    const TAGGED = {
+      ...SIX_OF_CROWS,
+      genres: ["Fantasy", "Young adult"],
+      tropes: ["Ограбление", "Найденная семья"],
+      age: "16",
+    };
+    const TAGS = { genres: TAGGED.genres, tropes: TAGGED.tropes, age: "16" };
+
+    function tagsOf(body) {
+      const { genres, tropes, age } = body.series;
+      return { genres, tropes, age };
+    }
+
+    it("are returned with the series and kept in the cache for another book of it", async () => {
+      const cookie = await signIn("reader@example.com");
+      modelAnswers(TAGGED);
+
+      const first = await lookUp(cookie, SIX);
+      const other = await lookUp(await signIn("other@example.com"), {
+        title: "Продажное королевство",
+        authors: SIX.authors,
+      });
+
+      assert.deepEqual(tagsOf(first.body), TAGS);
+      assert.deepEqual(tagsOf(other.body), TAGS);
+      assert.equal(calls.length, 1);
+    });
+
+    it("are asked for again on a series cached before the lookup gave them", async () => {
+      const cookie = await signIn("reader@example.com");
+      modelAnswers(SIX_OF_CROWS);
+      await lookUp(cookie, SIX);
+      await SeriesLookup.collection.updateMany(
+        {},
+        { $set: { version: 3 }, $unset: { genres: "", tropes: "", age: "" } },
+      );
+      await SeriesLookupBook.collection.updateMany({}, { $set: { version: 3 } });
+      calls = [];
+      modelAnswers(TAGGED);
+
+      const response = await lookUp(cookie, SIX);
+
+      assert.equal(calls.length, 1);
+      assert.deepEqual(tagsOf(response.body), TAGS);
+    });
+
+    it("are left out when the answer has none", async () => {
+      const cookie = await signIn("reader@example.com");
+      modelAnswers(SIX_OF_CROWS);
+
+      const response = await lookUp(cookie, SIX);
+
+      assert.deepEqual(tagsOf(response.body), {
+        genres: undefined,
+        tropes: undefined,
+        age: undefined,
+      });
+    });
+  });
+
   describe("a series cached before it said in which languages a book is out", () => {
     async function cacheTheOldWay(cookie) {
       modelAnswers(SIX_OF_CROWS);
