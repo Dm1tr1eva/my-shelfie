@@ -32,8 +32,10 @@ export function readLibraryParams(
   return { query: (params.get(QUERY) ?? "").trim().slice(0, MAX_VALUE_LENGTH), filters };
 }
 
-export function writeLibraryParams(query: string, filters: Filters) {
-  const params = new URLSearchParams();
+export function writeLibraryParams(query: string, filters: Filters, keep = "") {
+  const params = new URLSearchParams(keep);
+  params.delete(QUERY);
+  for (const key of LIBRARY_FILTER_KEYS) params.delete(key);
   if (query.trim() !== "") params.set(QUERY, query.trim());
 
   for (const key of LIBRARY_FILTER_KEYS) {

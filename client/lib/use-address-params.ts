@@ -11,7 +11,7 @@ export function useAddressParams(keys?: FilterKey[]) {
 
   function show(next: LibraryParams) {
     setParams(next);
-    const search = writeLibraryParams(next.query, next.filters);
+    const search = writeLibraryParams(next.query, next.filters, window.location.search);
     window.history.replaceState(
       null,
       "",

@@ -40,6 +40,19 @@ describe("library URL parameters", () => {
     expect(writeLibraryParams(" ", NO_FILTERS)).toBe("");
   });
 
+  it("keeps the parameters it does not own and replaces the ones it does", () => {
+    expect(
+      writeLibraryParams(
+        "ash",
+        { ...NO_FILTERS, genre: ["Fantasy"] },
+        "?section=new&q=old&genre=Romance&genre=Horror",
+      ),
+    ).toBe("section=new&q=ash&genre=Fantasy");
+    expect(writeLibraryParams("", NO_FILTERS, "?section=standalone&q=old")).toBe(
+      "section=standalone",
+    );
+  });
+
   it("reads back what it writes", () => {
     const state = { query: "Сага & co", filters: { ...NO_FILTERS, trope: ["Found family"] } };
 
