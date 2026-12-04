@@ -281,8 +281,9 @@ in steps, each on its own branch:
    [designs/add-unreleased.md](designs/add-unreleased.md), [features/add-book.md](features/add-book.md)
 22. ✅ **Covers for the other books of a series, 2026-12-04** — each other book on the series
    card is looked up live in Google Books (title and author, three at a time) and shows and
-   saves a cover only when the title and the author match, or the whole title of three words
-   or more across scripts; otherwise the placeholder stays, silently —
+   saves a cover only when the title and the author's surname match, or the whole title of
+   three words or more across scripts; otherwise the placeholder stays, silently. A query is
+   sent once per window, and "Powered by Google" stands beside the list once a cover shows —
    [designs/add-series-covers.md](designs/add-series-covers.md), [features/add-book.md](features/add-book.md)
 23. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
    wishlist or the library after "Add N books", like every other closing by an action (see the
@@ -499,15 +500,15 @@ Constraints from Google's terms, read on 2026-10-06 — the stage 7 design must 
   keeping copies longer than the response's cache headers allow. What a user saves to their
   shelf is their own entry: title and author pre-filled but editable, the Google volume id,
   and the cover as a URL pointing at Google rather than a stored image. The description is
-  shown live or not stored — never copied into `Book.description`. The backend's search cache
-  respects the cache headers.
+  shown live or not stored — never copied into `Book.description`. The backend keeps no search
+  cache: the responses carry no cache headers to allow one.
 - **A privacy policy page** describing what the app collects (email, name, password hash,
   reading list) — required for any API client by the Google APIs ToS.
 - **A takedown contact.** Books API ToS: remove content alleged to infringe third-party rights
   and give rights holders a way to ask — a contact on the privacy page covers it.
 - **Free to use.** Books API ToS forbids charging users without Google's agreement.
-- **Respect quotas** — debounced search input on the client, a cache on the server, no
-  rotating keys to get around limits.
+- **Respect quotas** — debounced search input on the client, no repeated calls for one window
+  (there is no server cache, see above), no rotating keys to get around limits.
 - **Results depend on the server's location.** The API restricts results "based on your server
   or client application's IP address"; check what the deployed backend's region gets back.
 
