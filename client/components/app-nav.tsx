@@ -18,8 +18,8 @@ export function AppNav() {
   const t = useT();
 
   return (
-    <header className="hidden bg-navy text-page md:block">
-      <div className="mx-auto flex h-[68px] w-full max-w-5xl items-center justify-between gap-4 px-8">
+    <header className="sticky top-0 z-40 hidden bg-navy text-page md:block">
+      <div className="mx-auto flex h-header w-full max-w-5xl items-center justify-between gap-4 px-8">
         <Logo href="/dashboard" />
 
         <nav aria-label={t("shell.nav.main")}>

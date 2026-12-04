@@ -13,7 +13,7 @@ export function MobileHeader() {
   const t = useT();
 
   return (
-    <header className="flex h-14 items-center justify-between bg-navy pl-4 pr-2 text-page md:hidden">
+    <header className="sticky top-0 z-40 flex h-header items-center justify-between bg-navy pl-4 pr-2 text-page md:hidden">
       {inner ? (
         <Link
           href="/library"

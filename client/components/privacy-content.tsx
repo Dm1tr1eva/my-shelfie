@@ -20,7 +20,7 @@ export function PrivacyContent() {
 
       <nav
         aria-label={t("privacy.onThisPage")}
-        className="flex flex-col gap-2 lg:sticky lg:top-6 lg:self-start"
+        className="flex flex-col gap-2 lg:sticky lg:top-[calc(var(--spacing-header)+1.5rem)] lg:self-start"
       >
         <p className="text-sm font-semibold uppercase tracking-wide text-muted">
           {t("privacy.onThisPage")}

@@ -9,10 +9,10 @@ export function PublicHeader({ showSignIn }: { showSignIn: boolean }) {
   const t = useT();
 
   return (
-    <header className="bg-navy text-page">
+    <header className="sticky top-0 z-40 bg-navy text-page">
       <nav
         aria-label={t("shell.nav.main")}
-        className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-3 pl-4 pr-2 sm:px-8 md:h-[68px]"
+        className="mx-auto flex h-header w-full max-w-5xl items-center justify-between gap-3 pl-4 pr-2 sm:px-8"
       >
         <Logo narrowMarkOnly />
 

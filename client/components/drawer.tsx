@@ -113,7 +113,7 @@ export function Drawer({
     <div
       className={`fixed inset-0 z-50 flex ${
         centered
-          ? "items-stretch md:items-start md:justify-center md:px-6 md:pt-[min(84px,8dvh)]"
+          ? "items-stretch md:items-start md:justify-center md:px-6 md:pt-[min(calc(var(--spacing-header)+1rem),8dvh)]"
           : "items-end md:items-stretch md:justify-end"
       }`}
     >
