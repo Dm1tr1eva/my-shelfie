@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import { BookCover } from "./book-cover";
 
 describe("BookCover", () => {
@@ -26,6 +26,18 @@ describe("BookCover", () => {
       "src",
       "https://books.google.com/cover?id=vol1",
     );
+  });
+
+  it("keeps the drawn cover under a revealed image until the image has loaded, then shows it", () => {
+    const { container } = render(
+      <BookCover title="Корона з попелу" url="https://books.google.com/cover?id=vol1" reveal />,
+    );
+    const image = container.querySelector("img")!;
+
+    expect(container.querySelector("[aria-hidden='true']")).not.toBeNull();
+    expect(image).toHaveClass("opacity-0");
+    fireEvent.load(image);
+    expect(image).toHaveClass("opacity-100");
   });
 
   it("draws a cover with the real title instead of an image when there is no cover", () => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { BookIcon, HeadphonesIcon, TabletIcon } from "@/components/icons";
 import type { Format } from "@/lib/catalogue-constants";
 import { useDomain } from "@/lib/i18n/domain";
@@ -44,41 +45,53 @@ export function BookCover({
   size = "fill",
   number,
   format,
+  reveal = false,
 }: {
   url?: string;
   title: string;
   size?: keyof typeof SIZES;
   number?: number;
   format?: Format;
+  reveal?: boolean;
 }) {
   const box = `${SIZES[size]} aspect-[2/3] shrink-0`;
   const domain = useDomain();
   const Icon = format ? FORMAT_ICONS[format] : undefined;
   const badgeLabel = format ? domain.formatBook(format) : undefined;
+  const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
+
+  const image = url && (
+    // eslint-disable-next-line @next/next/no-img-element -- next/image would keep a copy of the cover in Vercel's optimizer, which Google's terms do not allow
+    <img
+      src={withoutPageCurl(url)}
+      alt=""
+      width={128}
+      height={192}
+      loading="lazy"
+      onLoad={reveal ? () => setLoadedUrl(url) : undefined}
+      className={`h-full w-full rounded-cover object-cover shadow-cover ${
+        reveal
+          ? `absolute inset-0 transition-opacity ${loadedUrl === url ? "opacity-100" : "opacity-0"}`
+          : ""
+      }`}
+    />
+  );
+  const placeholder = (
+    <div
+      aria-hidden="true"
+      className={`relative flex h-full w-full flex-col justify-end overflow-hidden rounded-cover p-[11%] font-serif italic leading-[1.1] shadow-cover ${pairFor(title)}`}
+    >
+      <span className="absolute inset-y-0 left-0 w-1 bg-page/15" />
+      {size !== "sm" && (
+        <span className="line-clamp-6 break-words [font-size:max(9px,11cqw)]">{title}</span>
+      )}
+    </div>
+  );
 
   return (
     <div className={`relative @container ${box}`}>
-      {url ? (
-        // eslint-disable-next-line @next/next/no-img-element -- next/image would keep a copy of the cover in Vercel's optimizer, which Google's terms do not allow
-        <img
-          src={withoutPageCurl(url)}
-          alt=""
-          width={128}
-          height={192}
-          loading="lazy"
-          className="h-full w-full rounded-cover object-cover shadow-cover"
-        />
-      ) : (
-        <div
-          aria-hidden="true"
-          className={`relative flex h-full w-full flex-col justify-end overflow-hidden rounded-cover p-[11%] font-serif italic leading-[1.1] shadow-cover ${pairFor(title)}`}
-        >
-          <span className="absolute inset-y-0 left-0 w-1 bg-page/15" />
-          {size !== "sm" && (
-            <span className="line-clamp-6 break-words [font-size:max(9px,11cqw)]">{title}</span>
-          )}
-        </div>
-      )}
+      {url && !reveal ? image : placeholder}
+      {reveal && image}
 
       {number !== undefined && (
         <span
