@@ -40,6 +40,23 @@ describe("BookCover", () => {
     expect(image).toHaveClass("opacity-100");
   });
 
+  it("hides a new revealed image until it has loaded too", () => {
+    const { container, rerender } = render(
+      <BookCover title="Корона з попелу" url="https://books.google.com/cover?id=vol1" reveal />,
+    );
+    fireEvent.load(container.querySelector("img")!);
+
+    rerender(
+      <BookCover title="Корона з попелу" url="https://books.google.com/cover?id=vol2" reveal />,
+    );
+    const image = container.querySelector("img")!;
+
+    expect(image).toHaveAttribute("src", "https://books.google.com/cover?id=vol2");
+    expect(image).toHaveClass("opacity-0");
+    fireEvent.load(image);
+    expect(image).toHaveClass("opacity-100");
+  });
+
   it("draws a cover with the real title instead of an image when there is no cover", () => {
     const { container, getByText } = render(<BookCover title="Корона з попелу" />);
 
