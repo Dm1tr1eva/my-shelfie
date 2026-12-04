@@ -142,11 +142,38 @@ describe("the Anthropic series lookup adapter", () => {
     assert.deepEqual(outcome.answer.foundAs, SIX_OF_CROWS_FOUND_AS);
   });
 
+  it("drops control and invisible characters from the book it found", async () => {
+    const { adapter } = adapterWith([
+      modelReply({
+        answer: {
+          ...SIX_OF_CROWS,
+          foundAs: { title: "\u0000Six\u200B of \u202ECrows", author: "Leigh\tBardugo\u2066" },
+        },
+      }),
+    ]);
+
+    const outcome = await adapter.lookUp(QUERY, TODAY);
+
+    assert.deepEqual(outcome.answer.foundAs, SIX_OF_CROWS_FOUND_AS);
+  });
+
   for (const [name, foundAs] of [
     ["says it found no page about the book", null],
     ["leaves out the book it found", undefined],
     ["names the found book with an empty title", { title: " ", author: "Leigh Bardugo" }],
     ["names the found book without an author", { title: "Six of Crows" }],
+    [
+      "names the found book with an author of spaces only",
+      { title: "Six of Crows", author: "   " },
+    ],
+    [
+      "names the found book with an author over 150 characters",
+      { title: "Six of Crows", author: "x".repeat(151) },
+    ],
+    [
+      "names the found book with a title of invisible characters only",
+      { title: "\u200B\u202E\u0000", author: "Leigh Bardugo" },
+    ],
     [
       "names the found book with a title over 150 characters",
       { title: "x".repeat(151), author: "A" },

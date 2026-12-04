@@ -11,7 +11,7 @@ sources were searched, even none (`answer.js:116`). On `main` a made-up book, «
 
 ## Out of scope
 
-The client ("Нашёл как: …", the next branch); checking that a source page names the book (the
+The client ("Нашёл как: …" as plain text, the next branch); checking that a source page names the book (the
 server sees URLs, not pages); caching "unknown".
 
 ## Scale assumptions
@@ -22,20 +22,20 @@ As in [series-lookup.md](series-lookup.md): tens of lookups a day, a few dozen c
 
 **Prompt.** Answer `series` or `standalone` only when a search result is about this very book by
 this author: any edition, translated title or transliterated name. A page about another
-author's book of the same title, or another book of this author, proves nothing. `sources` are only pages about this book or its series.
+author's book of the same title, or another book of this author, proves nothing. `sources` are
+only pages about this book or its series.
 
 **Answer shape.** A new field `foundAs: { title, author } | null`: the book as the confirming page
 names it. Null when there is no such page; the rest of the answer is then ignored.
 
-**Server.** `foundAs` is parsed on its own: missing, null or malformed (empty, over 150
-characters, wrong type) gives `unknown` with reason `not_found`, never an invalid answer or a
-crash. An answer left with no verified source is `unknown` too (`no_source`): a URL the model
+**Server.** `foundAs` is parsed on its own, control and invisible characters (`\p{Cc}`,
+`\p{Cf}`) dropped: missing, null or malformed (empty, over 150 characters, wrong type) gives
+`unknown` with reason `not_found`, never an invalid answer or a crash. An answer left with no verified source is `unknown` too (`no_source`): a URL the model
 did not search is no page. Until now it was kept with low confidence.
 
 **Cache.** `foundAs` is stored with the book entry and returned with a hit by book key. Book
 entries gain the `version` series entries have, and it goes to 3: every cached answer predates
-the rule, so each is asked once more (about $0.03). A hit through another book's series
-(`findSeriesByTitle`) carries no `foundAs`: it was found for that other book.
+the rule, so each is asked once more (about $0.03).
 
 **DTO.** `series` and `standalone` results carry `foundAs` when the entry has it.
 
@@ -52,11 +52,11 @@ plus «Шестерка воронов» and «Ірій» as regressions.
 
 - The server cannot tell whether `foundAs` is honest; it makes the model say what it found, and
   the client will show it, so a wrong match becomes visible.
-- A real book with no page on the web is now `unknown`, not a guessed "standalone"; the reader
-  places it by hand.
+- A series served through another book's title (`findSeriesByTitle`) has no `foundAs`, so a
+  wrong match there stays as hidden as before.
+- A real book with no page on the web is `unknown`; the reader places it by hand.
 - `unknown` is not cached: asking again costs a model call and a slot of the daily limit;
   caching would keep a miss after a page appears.
-- Old entries stay, unread, until their TTL.
 
 ## Cost
 
@@ -66,5 +66,4 @@ tests and docs; about 150 lines, no dependency. The eval costs about $0.25.
 ## Open questions
 
 - Should the client show `foundAs` always, or only when it differs from the input?
-- `no_source` is stricter than the brief; if the eval shows sound answers lost to it, it goes
-  back to low confidence.
+- `no_source` is stricter than the brief; it lost no sound answer in the eval.

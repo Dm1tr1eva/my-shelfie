@@ -627,8 +627,27 @@ describe("POST /api/series/lookup", () => {
 
       const response = await lookUp(cookie, SIX);
 
+      assert.equal(response.status, 200);
       assert.equal(calls.length, 1);
-      assert.deepEqual(response.body.foundAs, SIX_OF_CROWS_FOUND_AS);
+      assert.deepEqual(response.body, {
+        result: "series",
+        series: {
+          name: "Шестерка воронов",
+          originalName: "Six of Crows",
+          status: "complete",
+          books: [
+            { number: 2, title: "Продажное королевство", released: true, published: EVERYWHERE },
+            { number: 1, title: "Шестерка воронов", released: true, published: EVERYWHERE },
+          ],
+        },
+        number: 1,
+        confidence: "high",
+        sources: [
+          { url: SOURCE, domain: "en.wikipedia.org" },
+          { url: OTHER_SOURCE, domain: "goodreads.com" },
+        ],
+        foundAs: SIX_OF_CROWS_FOUND_AS,
+      });
       const [stored] = await SeriesLookupBook.find().lean();
       assert.deepEqual(stored.foundAs, SIX_OF_CROWS_FOUND_AS);
       assert.equal(stored.version, LOOKUP_ANSWER_VERSION);

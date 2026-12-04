@@ -25,7 +25,9 @@ languages: [../designs/lookup-languages.md](../designs/lookup-languages.md); the
 - A `series` or `standalone` answer names the book it found: `foundAs`, the title and author as
   the confirming page gives them. The prompt asks for it only when a search result is about this
   very book by this author (any edition, translated title or transliterated name); without it, or
-  with a malformed one, the answer is `unknown` (reason `not_found`), never an error.
+  with a malformed one, the answer is `unknown` (reason `not_found`), never an error. Control and
+  invisible characters (`\p{Cc}`, `\p{Cf}`) are dropped from it first: it reaches other users
+  through the shared cache.
 - The cache holds no user id ([ADR 0001](../adr/0001-shared-reference-data.md)).
 - A fresh series entry is never overwritten: a later answer for the same series only replaces
   an entry whose `expiresAt` has passed.
@@ -203,7 +205,8 @@ title. Design:
   «Ірій» in both), that rule does not fire.
 - **The server cannot tell whether `foundAs` is honest**: it only sees URLs, not pages. It makes
   the model say which book it found, so a wrong match (a book of the same title by another
-  author) becomes visible to the reader.
+  author) becomes visible to the reader. A series served through another book's title
+  (`findSeriesByTitle`) has no `foundAs`, so a wrong match there stays as hidden as before.
 - **A real book no page is about is `unknown`**, not a guessed standalone, and an `unknown` is
   not cached: asking again costs a model call and a slot of the daily limit.
 - **Entries from before the book found was required are asked again once** (about $0.03 each).

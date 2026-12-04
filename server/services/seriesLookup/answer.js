@@ -31,9 +31,18 @@ const answerBookSchema = z
   })
   .strict();
 
+function withoutInvisibleCharacters(text) {
+  return text.replace(/\p{Cc}+/gu, " ").replace(/\p{Cf}/gu, "");
+}
+
+const foundAsText = z
+  .string()
+  .transform(withoutInvisibleCharacters)
+  .pipe(z.string().trim().min(1).max(TITLE_MAX));
+
 const foundAsSchema = z.object({
-  title: z.string().trim().min(1).max(TITLE_MAX),
-  author: z.string().trim().min(1).max(TITLE_MAX),
+  title: foundAsText,
+  author: foundAsText,
 });
 
 const answerSchema = z
