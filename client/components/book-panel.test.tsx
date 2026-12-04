@@ -28,7 +28,7 @@ vi.mock("next/navigation", () => ({
 
 const saga = series({ id: "saga", title: "Saga of Ash" });
 
-type Reply = { status?: number; body?: unknown; wait?: Promise<unknown> };
+type Reply = { status?: number; body?: unknown; wait?: Promise<unknown>; late?: boolean };
 
 function later(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -38,10 +38,11 @@ type Options = {
   percent?: number;
   onPatch?: (call: Call) => Reply | undefined;
   onDelete?: (call: Call) => Reply | undefined;
+  onDraft?: (call: Call) => Reply;
   covers?: (string | { coverUrl?: string; title: string; authors: string[] })[] | "down";
 };
 
-function serve(initial: Book, { percent, onPatch, onDelete, covers = [] }: Options = {}) {
+function serve(initial: Book, { percent, onPatch, onDelete, onDraft, covers = [] }: Options = {}) {
   let current = initial;
   const calls = mockApi((call) => {
     const { method, path, body } = call;
@@ -55,6 +56,9 @@ function serve(initial: Book, { percent, onPatch, onDelete, covers = [] }: Optio
       }
       current = next as Book;
       return { body: current, wait: later(30) };
+    }
+    if (method === "POST" && path === "/api/annotations/draft") {
+      return onDraft?.(call) ?? { status: 500, body: { error: "Failed to write the annotation" } };
     }
     if (method === "DELETE" && path === `/api/books/${initial.id}`) {
       return onDelete?.(call) ?? { status: 204 };
@@ -893,6 +897,237 @@ describe("BookPanel", () => {
 
       await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/library"));
       expect(router.back).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("write with AI", () => {
+    const SUGGESTION = "A thief gathers a crew for an impossible heist.";
+    const DRAFT = {
+      result: "draft",
+      text: SUGGESTION,
+      foundAs: { title: "Six of Crows", author: "Leigh Bardugo" },
+      sources: [{ url: "https://en.wikipedia.org/wiki/Six_of_Crows", domain: "en.wikipedia.org" }],
+    };
+
+    afterEach(() => {
+      localStorage.clear();
+      act(() => resetLocale());
+    });
+
+    function drafts(calls: Call[]) {
+      return calls.filter((call) => call.path === "/api/annotations/draft");
+    }
+
+    function writeButton() {
+      return screen.getByRole("button", { name: "Write with AI" });
+    }
+
+    function annotationArea() {
+      return screen.getByRole("textbox", { name: "Annotation" });
+    }
+
+    it("asks with the title, the author, the interface language and the field's text, and saves nothing before ✓", async () => {
+      const calls = await open(
+        book({ id: "b1", title: "Ash", author: "A. Writer", annotation: "My own words." }),
+        { onDraft: () => ({ body: DRAFT }) },
+      );
+
+      fireEvent.click(writeButton());
+
+      expect(await screen.findByText("AI suggests a continuation")).toBeInTheDocument();
+      expect(drafts(calls).map((call) => call.body)).toEqual([
+        { title: "Ash", authors: ["A. Writer"], locale: "en", annotation: "My own words." },
+      ]);
+      expect(screen.getByText("Found: Six of Crows — Leigh Bardugo")).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "en.wikipedia.org" })).toHaveAttribute(
+        "href",
+        "https://en.wikipedia.org/wiki/Six_of_Crows",
+      );
+      expect(screen.getByRole("textbox", { name: "Suggested text" })).toHaveValue(SUGGESTION);
+      expect(screen.getByText(/AI can be wrong/)).toBeInTheDocument();
+      expect(annotationArea()).toHaveValue("My own words.");
+      expect(patches(calls)).toEqual([]);
+    });
+
+    it("appends the accepted text as a new paragraph, saves it once and goes away", async () => {
+      const calls = await open(book({ id: "b1", title: "Ash", annotation: "My own words." }), {
+        onDraft: () => ({ body: DRAFT }),
+      });
+      fireEvent.click(writeButton());
+
+      fireEvent.click(await screen.findByRole("button", { name: "Add to the annotation" }));
+
+      await waitFor(() =>
+        expect(patches(calls)).toEqual([{ annotation: `My own words.\n\n${SUGGESTION}` }]),
+      );
+      expect(annotationArea()).toHaveValue(`My own words.\n\n${SUGGESTION}`);
+      await waitFor(() =>
+        expect(screen.queryByRole("textbox", { name: "Suggested text" })).toBeNull(),
+      );
+      expect(writeButton()).toBeEnabled();
+    });
+
+    it("leaves the accepted text in the field with Retry when saving fails, so it cannot be added twice", async () => {
+      let failing = true;
+      const calls = await open(book({ id: "b1", title: "Ash", annotation: "My own words." }), {
+        onDraft: () => ({ body: DRAFT }),
+        onPatch: () =>
+          failing ? { status: 500, body: { error: "Failed to update book" } } : undefined,
+      });
+      fireEvent.click(writeButton());
+
+      fireEvent.click(await screen.findByRole("button", { name: "Add to the annotation" }));
+
+      expect(await screen.findByRole("button", { name: "Retry" })).toBeInTheDocument();
+      expect(annotationArea()).toHaveValue(`My own words.\n\n${SUGGESTION}`);
+      await waitFor(() =>
+        expect(screen.queryByRole("textbox", { name: "Suggested text" })).toBeNull(),
+      );
+
+      failing = false;
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+      await waitFor(() =>
+        expect(patches(calls).at(-1)).toEqual({ annotation: `My own words.\n\n${SUGGESTION}` }),
+      );
+      expect(annotationArea()).toHaveValue(`My own words.\n\n${SUGGESTION}`);
+    });
+
+    it("writes a whole annotation into an empty field and sends no annotation", async () => {
+      const calls = await open(book({ id: "b1", title: "Ash" }), {
+        onDraft: () => ({ body: DRAFT }),
+      });
+      fireEvent.click(writeButton());
+
+      expect(await screen.findByText("AI wrote an annotation")).toBeInTheDocument();
+      expect(drafts(calls)[0].body).not.toHaveProperty("annotation");
+      fireEvent.click(screen.getByRole("button", { name: "Add to the annotation" }));
+
+      await waitFor(() => expect(patches(calls)).toEqual([{ annotation: SUGGESTION }]));
+    });
+
+    it("asks in the interface's language", async () => {
+      setLocale("uk");
+      const calls = await open(book({ id: "b1", title: "Ash" }), {
+        onDraft: () => ({ body: DRAFT }),
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: "Дописати з ШІ" }));
+
+      await waitFor(() => expect(drafts(calls)[0]?.body).toMatchObject({ locale: "uk" }));
+    });
+
+    it("saves the suggestion as edited before ✓, and offers no ✓ for an emptied one", async () => {
+      const calls = await open(book({ id: "b1", title: "Ash" }), {
+        onDraft: () => ({ body: DRAFT }),
+      });
+      fireEvent.click(writeButton());
+      const suggestion = await screen.findByRole("textbox", { name: "Suggested text" });
+
+      fireEvent.change(suggestion, { target: { value: "   " } });
+      expect(screen.getByRole("button", { name: "Add to the annotation" })).toBeDisabled();
+      fireEvent.change(suggestion, { target: { value: "A heist, edited by me." } });
+      fireEvent.click(screen.getByRole("button", { name: "Add to the annotation" }));
+
+      await waitFor(() =>
+        expect(patches(calls)).toEqual([{ annotation: "A heist, edited by me." }]),
+      );
+    });
+
+    it("keeps text typed while AI was writing and adds the suggestion after it", async () => {
+      let answer: () => void = () => {};
+      const wait = new Promise((resolve) => (answer = () => resolve(null)));
+      const calls = await open(book({ id: "b1", title: "Ash" }), {
+        onDraft: () => ({ body: DRAFT, wait }),
+      });
+      fireEvent.click(writeButton());
+      fireEvent.focus(annotationArea());
+      fireEvent.change(annotationArea(), { target: { value: "Typed meanwhile." } });
+
+      await act(async () => answer());
+      fireEvent.click(await screen.findByRole("button", { name: "Add to the annotation" }));
+
+      await waitFor(() =>
+        expect(patches(calls).at(-1)).toEqual({
+          annotation: `Typed meanwhile.\n\n${SUGGESTION}`,
+        }),
+      );
+    });
+
+    it("drops the suggestion with ✕ and saves nothing", async () => {
+      const calls = await open(book({ id: "b1", title: "Ash", annotation: "Mine." }), {
+        onDraft: () => ({ body: DRAFT }),
+      });
+      fireEvent.click(writeButton());
+
+      fireEvent.click(await screen.findByRole("button", { name: "Reject the suggestion" }));
+
+      await waitFor(() =>
+        expect(screen.queryByRole("textbox", { name: "Suggested text" })).toBeNull(),
+      );
+      expect(annotationArea()).toHaveValue("Mine.");
+      await later(40);
+      expect(patches(calls)).toEqual([]);
+    });
+
+    it("says when it cannot tell which book this is, and asks again with Try again", async () => {
+      const calls = await open(book({ id: "b1", title: "Ash" }), {
+        onDraft: () => ({ body: { result: "unknown" } }),
+      });
+      fireEvent.click(writeButton());
+
+      expect(await screen.findByText("AI is not sure which book this is")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      await waitFor(() => expect(drafts(calls)).toHaveLength(2));
+    });
+
+    it("explains a failure, with Try again except over the daily limit", async () => {
+      let reply: Reply = { status: 429, body: { error: "Daily annotation draft limit reached" } };
+      await open(book({ id: "b1", title: "Ash" }), { onDraft: () => reply });
+      fireEvent.click(writeButton());
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Today's AI annotations are used up. Write it by hand or try again tomorrow.",
+      );
+      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+
+      reply = { status: 502, body: { error: "Annotation drafts are unavailable right now" } };
+      fireEvent.click(writeButton());
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Writing with AI is unavailable right now",
+      );
+      expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    });
+
+    it("stops with Cancel, and an answer that comes later changes nothing", async () => {
+      let answer: () => void = () => {};
+      const wait = new Promise((resolve) => (answer = () => resolve(null)));
+      await open(book({ id: "b1", title: "Ash" }), {
+        onDraft: () => ({ body: DRAFT, wait, late: true }),
+      });
+      fireEvent.click(writeButton());
+      expect(screen.getByText("Writing the annotation…").closest("[role=status]")).toHaveAttribute(
+        "aria-busy",
+        "true",
+      );
+      expect(writeButton()).toBeDisabled();
+
+      fireEvent.click(screen.getByRole("button", { name: "Stop writing with AI" }));
+      await act(async () => answer());
+      await later(30);
+
+      expect(screen.queryByText("Writing the annotation…")).toBeNull();
+      expect(screen.queryByRole("textbox", { name: "Suggested text" })).toBeNull();
+      expect(writeButton()).toBeEnabled();
+    });
+
+    it("is off for an annotation over 4,000 characters, and says why", async () => {
+      await open(book({ id: "b1", title: "Ash", annotation: "x".repeat(4001) }));
+
+      expect(writeButton()).toBeDisabled();
+      expect(writeButton()).toHaveAccessibleDescription(
+        "AI extends annotations of up to 4,000 characters",
+      );
     });
   });
 

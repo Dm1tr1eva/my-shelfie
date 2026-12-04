@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
+import { AnnotationAI } from "@/components/annotation-ai";
 import { AutoTextarea } from "@/components/auto-textarea";
 import { BookCover } from "@/components/book-cover";
 import { CoverPicker } from "@/components/book-cover-picker";
@@ -278,6 +279,11 @@ function Annotation({ book, save }: { book: Book; save: SaveBook }) {
   );
   const draft = useDraft("annotation", book.annotation ?? "", commit);
 
+  function acceptDraft(text: string) {
+    draft.setValue(text);
+    return commit(text);
+  }
+
   return (
     <section className="flex flex-col gap-2">
       <h2 className="text-xl font-semibold">
@@ -294,6 +300,12 @@ function Annotation({ book, save }: { book: Book; save: SaveBook }) {
           void draft.flush();
         }}
         className="rounded-card border border-mist bg-card px-3 py-2.5 text-sm leading-relaxed"
+      />
+      <AnnotationAI
+        title={book.title}
+        author={book.author}
+        annotation={draft.value}
+        onAccept={acceptDraft}
       />
     </section>
   );
