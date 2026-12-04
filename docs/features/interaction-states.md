@@ -16,10 +16,15 @@ rule is in `CLAUDE.md` ("UI states and motion"); this page is what is in place.
   (light on navy surfaces, `focus-visible:outline-page`), and below 768px the page keeps
   `6rem` of scroll padding above the floating tab bar so a focused element is never under it.
 - The header stays at the top while the page scrolls, and nothing the page scrolls to ends under
-  it: `html` keeps `scroll-padding-top` of the header's height plus 1rem, which focus by Tab,
-  `#anchor` links and the focus returned to `main h1` all honour (checked live at 320, 375, 768
-  and 1440: a focused element stops 16px below the header). `app/sticky-top.test.tsx` guards the
-  classes and the rule.
+  it: links, buttons, fields, summaries, `[tabindex]` and `[id]` inside `main` and `footer` keep
+  `scroll-margin-top` of the header's height plus 1rem, which focus by Tab, `#anchor` links and
+  the focus returned to `main h1` honour (checked live at 320, 375, 768 and 1440: a focused
+  element stops 16px below the header).
+- Opening a book or Add a book leaves the page under it where it was. `globals.css` has no
+  `scroll-padding-top`: Next reads it on every navigation and scrolled the page to the top when an
+  overlay at `top: 0` opened. jsdom has no layout, so `app/sticky-top.test.tsx` only keeps the
+  property out of the file; the scroll position itself is checked live (1440 and 375: scrolled to
+  800, 1600 or 2400, a book or Add a book opens and `scrollY` stays).
 - Durations and easings come only from the motion tokens. `app/motion-rules.test.ts` fails on
   an arbitrary or numeric Tailwind duration, delay or easing (`duration-[…]`, `duration-300`,
   `delay-75`, `ease-in-out`, `ease-linear`), on an arbitrary property `[transition…:…]` or
