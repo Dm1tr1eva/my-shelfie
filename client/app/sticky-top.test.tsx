@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { render, screen } from "@testing-library/react";
 import { AppNav } from "@/components/app-nav";
@@ -14,8 +14,30 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/library",
 }));
 
-const css = readFileSync(path.resolve(import.meta.dirname, "globals.css"), "utf8");
+const root = path.resolve(import.meta.dirname, "..");
+const css = readFileSync(path.join(root, "app", "globals.css"), "utf8");
+const layout = readFileSync(path.join(root, "app", "layout.tsx"), "utf8");
 const HEADER = "var(--spacing-header)";
+
+function sources(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = path.join(dir, name);
+    if (statSync(full).isDirectory()) return sources(full);
+    return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) ? [full] : [];
+  });
+}
+
+const code = ["app", "components", "lib"].flatMap((dir) =>
+  sources(path.join(root, dir)).map((file) => ({
+    file: path.relative(root, file),
+    text: readFileSync(file, "utf8"),
+  })),
+);
+
+const TOP_PADDING_DECLARATION = /scroll-padding(?:-top|-block|-block-start)?\s*:/g;
+const TOP_PADDING_UTILITY = /\bscroll-(?:p|py|pt)-[\w[]/g;
+const TOP_PADDING_IN_SCRIPT =
+  /\bscrollPadding(?:Top|Block|BlockStart)?\b|["'`]scroll-padding(?:-top|-block|-block-start)?["'`]/;
 
 function classesUpTo(element: HTMLElement, stop: HTMLElement) {
   const found: string[] = [];
@@ -62,8 +84,16 @@ describe("the sticky header", () => {
     expect(targets?.[2]).toContain(`scroll-margin-top: calc(${HEADER} + 1rem)`);
   });
 
-  it("leaves scroll-padding-top off the page, so opening an overlay does not scroll the page under it to the top", () => {
-    expect(css).not.toMatch(/scroll-padding-top/);
+  it("gives the page no top scroll padding, so opening an overlay does not scroll the page under it to the top", () => {
+    const htmlTag = /<html\b[^>]*>/.exec(layout)?.[0] ?? "";
+
+    expect(htmlTag).not.toBe("");
+    expect(css.match(TOP_PADDING_DECLARATION) ?? []).toEqual([]);
+    expect(css.match(TOP_PADDING_UTILITY) ?? []).toEqual([]);
+    expect(htmlTag.match(TOP_PADDING_UTILITY) ?? []).toEqual([]);
+    expect(
+      code.filter(({ text }) => TOP_PADDING_IN_SCRIPT.test(text)).map(({ file }) => file),
+    ).toEqual([]);
   });
 
   it("keeps the privacy page's contents below the header while they stick", () => {
