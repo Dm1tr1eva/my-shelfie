@@ -258,6 +258,24 @@ describe("Wishlist", () => {
     expect(rowTitles()).toEqual(["Saga of Ash"]);
   });
 
+  it("keeps the search on screen in the address when a tab is opened after Back", async () => {
+    serve();
+    renderApp(<Wishlist />);
+    const search = await screen.findByRole("searchbox", { name: "Search the wishlist" });
+
+    fireEvent.click(tab("New series"));
+    fireEvent.change(search, { target: { value: "x" } });
+    expect(window.location.search).toBe("?section=new&q=x");
+    act(() => window.history.back());
+    await waitFor(() => expect(tab("Continue a series")).toHaveAttribute("aria-selected", "true"));
+    expect(search).toHaveValue("x");
+
+    fireEvent.click(tab("Standalone books"));
+
+    expect(new URLSearchParams(window.location.search).get("q")).toBe("x");
+    expect(new URLSearchParams(window.location.search).get("section")).toBe("standalone");
+  });
+
   it("names each desire level on its pill", async () => {
     serve();
     renderApp(<Wishlist />);
@@ -321,21 +339,25 @@ describe("Wishlist", () => {
     expect(wishlistReads(calls)).toBe(2);
   });
 
-  it("narrows every section by title or author, counting the matches on the tabs", async () => {
+  it("narrows every section by title or author, keeping the tab and counting the matches on the tabs", async () => {
     serve();
     renderApp(<Wishlist />);
     const search = await screen.findByRole("searchbox", { name: "Search the wishlist" });
 
     fireEvent.change(search, { target: { value: "solo" } });
-    expect(rowTitles()).toEqual(["Loose Leaf"]);
+    expect(tab("Continue a series")).toHaveAttribute("aria-selected", "true");
+    expect(rowTitles()).toEqual([]);
     expect(tabNames()).toEqual([
       "Continue a seriesContinue 0",
       "New seriesNew 0",
       "Standalone booksStandalone 1",
     ]);
     expect(window.location.search).toBe("?q=solo");
+    fireEvent.click(tab("Standalone books"));
+    expect(rowTitles()).toEqual(["Loose Leaf"]);
 
     fireEvent.change(search, { target: { value: "fresh" } });
+    fireEvent.click(tab("New series"));
     expect(rowTitles()).toEqual(["Fresh Start"]);
 
     fireEvent.change(search, { target: { value: "zzz" } });
@@ -438,9 +460,14 @@ describe("Wishlist", () => {
     expect(await screen.findByRole("searchbox", { name: "Search the wishlist" })).toHaveValue(
       "leaf",
     );
-    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
-      "Loose Leaf",
+    expect(tab("Continue a series")).toHaveAttribute("aria-selected", "true");
+    expect(tabNames()).toEqual([
+      "Continue a seriesContinue 0",
+      "New seriesNew 0",
+      "Standalone booksStandalone 1",
     ]);
+    fireEvent.click(tab("Standalone books"));
+    expect(rowTitles()).toEqual(["Loose Leaf"]);
     expect(screen.getByRole("button", { name: "Filters · 1" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove filter Standalone books" })).toBeVisible();
   });

@@ -11,6 +11,7 @@ import { WishlistRow } from "@/components/wishlist-row";
 import type { DesireLevel } from "@/lib/catalogue-constants";
 import { activeFilterCount, filterPanelGroups, panelChipLabel, type Filters } from "@/lib/filters";
 import { useT } from "@/lib/i18n";
+import { writeLibraryParams } from "@/lib/library-params";
 import { useDomain } from "@/lib/i18n/domain";
 import { useAddressParams } from "@/lib/use-address-params";
 import { useRequireAuth } from "@/lib/use-require-auth";
@@ -140,7 +141,7 @@ export function Wishlist() {
   const shownCount = rowsOf(groups).length;
   const current =
     groupKeyOfSection(searchParams.get("section")) ??
-    groups.find((group) => group.items.length > 0)?.key ??
+    wishlist.groups.find((group) => group.items.length > 0)?.key ??
     WISHLIST_GROUP_KEYS[0];
   const shown = groups.find((group) => group.key === current);
   const labels = { t, domain };
@@ -151,7 +152,7 @@ export function Wishlist() {
 
   function openSection(key: WishlistGroupKey) {
     if (key === current) return;
-    const params = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(writeLibraryParams(query, filters, window.location.search));
     params.set("section", WISHLIST_SECTIONS[key]);
     window.history.pushState(null, "", `${window.location.pathname}?${params}`);
   }

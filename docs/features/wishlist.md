@@ -99,8 +99,9 @@ Code: `services/wishlist.js` (a pure function over the book and series DTOs),
   Tab order, and the panel fades in. Below a 40rem container a tab shows a short label
   ("Continue", "New", "Standalone") and keeps the full one for screen readers. The open tab is
   `?section=continue|new|standalone`; choosing a tab pushes a history entry, so Back and Forward
-  move between tabs and the link can be shared. Without a valid `section` the first tab with
-  rows opens, Continue when all are empty. An empty tab says what lands there; an empty
+  move between tabs and the link can be shared; the pushed address carries the search and
+  filters on screen with it. Without a valid `section` the first tab with rows in the whole
+  wishlist opens (search and filters do not move it), Continue when all are empty. An empty tab says what lands there; an empty
   wishlist is one empty state with "Add a book" and no tabs. Loading shows a skeleton, a failed
   load an error with "Try again".
 - A row: a 64px cover (a book's carries its format mark), title, author, `SeriesSegments` for a
@@ -139,7 +140,11 @@ a series, capped at 2,000) and `series` through `seriesService.listDocs`.
   format, and the rest describe owned books. Age is not sent either: the client has no age
   filter yet.
 - **Back restores the tab, not an earlier search**: search and filters replace the current
-  history entry, so going back to an earlier tab keeps today's search.
+  history entry, so going back to an earlier tab keeps today's search on screen, and the next
+  tab chosen writes it into the address again.
+- **Adding a book from the wishlist page reads `/api/wishlist` twice**: the page stays mounted
+  under the Add a book window and reloads, and the window reads it once more for the section
+  to open. About 0.3 s, only when adding from the wishlist page itself.
 - **The default tab can change between visits** as sections fill and empty; a link with
   `section` does not.
 - **Rows keep their order after a desire change** until the next load, so a row does not move
