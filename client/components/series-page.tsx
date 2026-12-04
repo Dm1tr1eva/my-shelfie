@@ -142,7 +142,7 @@ function SeriesView({ series, books }: { series: Series; books: Book[] }) {
         }
       >
         {inline ? (
-          <SeriesEdit series={series} onClose={closeEditing} sheet={false} />
+          <SeriesEdit series={series} books={books} onClose={closeEditing} sheet={false} />
         ) : (
           <div className="flex min-w-0 flex-col gap-5 md:col-start-1 md:row-start-1">
             <div className="flex items-start gap-3">
@@ -192,7 +192,9 @@ function SeriesView({ series, books }: { series: Series; books: Book[] }) {
         )}
       </section>
 
-      {editing && !wide && <SeriesEdit series={series} onClose={closeEditing} sheet />}
+      {editing && !wide && (
+        <SeriesEdit series={series} books={books} onClose={closeEditing} sheet />
+      )}
       <SeriesBooks series={series} slots={slots} />
       <Toast toast={toast} onDismiss={dismiss} />
     </div>

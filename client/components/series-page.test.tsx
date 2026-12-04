@@ -49,7 +49,7 @@ const BOOKS = [
   book({ id: "extra", title: "Ash Stories", seriesId: "saga", status: "want" }),
 ];
 
-type Reply = { status?: number; body?: unknown; wait?: Promise<unknown> };
+type Reply = { status?: number; body?: unknown; wait?: Promise<unknown>; late?: boolean };
 
 function later(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -61,10 +61,12 @@ function serve(
     books = BOOKS,
     onPatch,
     onDelete,
+    onLookup,
   }: {
     books?: typeof BOOKS;
     onPatch?: (call: Call) => Reply | undefined;
     onDelete?: () => Reply;
+    onLookup?: (call: Call) => Reply;
   } = {},
 ) {
   let current = initial;
@@ -82,6 +84,7 @@ function serve(
       return { body: current, wait: later(30) };
     }
     if (method === "DELETE" && path === "/api/series/saga") return onDelete?.() ?? { status: 204 };
+    if (method === "POST" && path === "/api/series/lookup") return onLookup?.(call);
     if (path === "/api/series/saga") return { body: { series: current, books } };
     if (path === "/api/series/gone") return { status: 404, body: { error: "Series not found" } };
     if (path === "/api/series") return { body: { series: [current] } };
@@ -487,6 +490,7 @@ describe("SeriesPage", () => {
             genres: ["Fantasy", "Romance"],
             tropes: ["dragons", "slow burn", "found family"],
             annotation: null,
+            expected: [{ number: 4, expectedYear: 2027, source: "manual" }],
           },
         ]),
       );
@@ -791,6 +795,344 @@ describe("SeriesPage", () => {
       );
       await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
       expect(router.push).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("expected numbers", () => {
+    async function editing() {
+      fireEvent.click(screen.getByRole("button", { name: "Edit the series" }));
+      return screen.findByRole("form", { name: "Editing the series" });
+    }
+
+    it("adds, re-dates and removes expected numbers by hand, and Done sends the list whole", async () => {
+      const calls = await open({
+        ...SAGA,
+        expected: [
+          { number: 4, expectedYear: 2027, source: "manual" },
+          { number: 5, expectedYear: 2029, source: "ai" },
+        ],
+      });
+      const form = await editing();
+      const expected = within(form).getByRole("group", { name: "Expected" });
+
+      expect(within(expected).getByText("AI estimate")).toBeInTheDocument();
+      fireEvent.change(within(expected).getByLabelText("Year for #5"), {
+        target: { value: "2030" },
+      });
+      expect(within(expected).queryByText("AI estimate")).not.toBeInTheDocument();
+      const number = within(expected).getByLabelText("Number to expect");
+      fireEvent.change(number, { target: { value: "6" } });
+      fireEvent.keyDown(number, { key: "Enter" });
+      fireEvent.click(within(expected).getByRole("button", { name: "Remove #4" }));
+      fireEvent.click(within(form).getByRole("button", { name: "Done" }));
+
+      await waitFor(() =>
+        expect(patches(calls)[0]).toMatchObject({
+          expected: [
+            { number: 5, expectedYear: 2030, source: "manual" },
+            { number: 6, source: "manual" },
+          ],
+        }),
+      );
+    });
+
+    it("refuses a number that has a book or is listed, and a year out of range", async () => {
+      const calls = await open();
+      const form = await editing();
+      const expected = within(form).getByRole("group", { name: "Expected" });
+      const number = within(expected).getByLabelText("Number to expect");
+      const add = within(expected).getByRole("button", { name: "Add number" });
+
+      for (const [typed, problem] of [
+        ["2", "This number already has a book."],
+        ["4", "This number is already on the list."],
+        ["0", "A number above zero, like 4 or 2.5."],
+      ]) {
+        fireEvent.change(number, { target: { value: typed } });
+        fireEvent.click(add);
+        expect(within(expected).getByRole("alert")).toHaveTextContent(problem);
+      }
+      expect(within(expected).getAllByRole("listitem")).toHaveLength(1);
+
+      fireEvent.change(within(expected).getByLabelText("Year for #4"), {
+        target: { value: "1800" },
+      });
+      fireEvent.change(number, { target: { value: "" } });
+      fireEvent.click(within(form).getByRole("button", { name: "Done" }));
+
+      expect(within(expected).getByRole("alert")).toHaveTextContent("A year from 1900 to 2200.");
+      await later(60);
+      expect(patches(calls)).toEqual([]);
+    });
+  });
+
+  describe("fill with AI", () => {
+    const UNSURE = series({
+      ...SAGA,
+      status: "unknown",
+      expected: [
+        { number: 4, expectedYear: 2027, source: "manual" },
+        { number: 2, source: "ai" },
+        { number: 7, expectedYear: 2030, source: "ai" },
+      ],
+    });
+    const out = (number: number) => ({ number, title: `Book ${number}`, released: true });
+    const coming = (number: number, expectedYear?: number) => ({
+      number,
+      title: `Book ${number}`,
+      released: false,
+      expectedYear,
+    });
+    const ANSWER = {
+      result: "series",
+      series: {
+        name: "Корни хаоса",
+        originalName: "Roots of Ash",
+        status: "ongoing",
+        books: [
+          out(1),
+          out(2),
+          out(3),
+          coming(4, 2028),
+          coming(5, 2029),
+          coming(6),
+          coming(7, 2031),
+        ],
+      },
+      confidence: "high",
+      sources: [{ url: "https://example.org/roots", domain: "example.org" }],
+    };
+
+    async function editing() {
+      fireEvent.click(screen.getByRole("button", { name: "Edit the series" }));
+      return screen.findByRole("form", { name: "Editing the series" });
+    }
+
+    function lookups(calls: Call[]) {
+      return calls.filter((call) => call.path === "/api/series/lookup");
+    }
+
+    function fillButton(form: HTMLElement) {
+      return within(form).getByRole("button", { name: "Fill empty fields with AI" });
+    }
+
+    it("asks with the title and the author only and lists each suggestion with ✓ and ✕", async () => {
+      const calls = await open(UNSURE, { onLookup: () => ({ body: ANSWER }) });
+      const form = await editing();
+
+      fireEvent.click(fillButton(form));
+
+      expect(await within(form).findByText("AI filled 6 fields")).toBeInTheDocument();
+      expect(lookups(calls).map((call) => call.body)).toEqual([
+        { title: "Roots of Ash", authors: ["A. Writer"] },
+      ]);
+      expect(within(form).getByText("Found: Корни хаоса (Roots of Ash)")).toBeInTheDocument();
+      expect(within(form).getByRole("link", { name: "example.org" })).toHaveAttribute(
+        "href",
+        "https://example.org/roots",
+      );
+      const rows = within(form)
+        .getAllByRole("button", { name: /^Accept: / })
+        .map((button) => button.getAttribute("aria-label"));
+      expect(rows).toEqual([
+        "Accept: Status, Ongoing",
+        "Accept: Books in the series, 7",
+        "Accept: Expected, #5, not before 2029",
+        "Accept: Expected, #6",
+        "Accept: Expected, #7: not before 2031 instead of 2030",
+        "Accept: Expected, Remove #2: it is in the series",
+      ]);
+      expect(
+        within(form).getByRole("button", { name: "Reject: Expected, #6" }),
+      ).toBeInTheDocument();
+      expect(within(form).getByText(/AI can be wrong/)).toBeInTheDocument();
+      expect(patches(calls)).toEqual([]);
+    });
+
+    it("puts an accepted value into the form, drops a rejected one, and saves only with Done", async () => {
+      const calls = await open(UNSURE, { onLookup: () => ({ body: ANSWER }) });
+      const form = await editing();
+      fireEvent.click(fillButton(form));
+      await within(form).findByText("AI filled 6 fields");
+
+      fireEvent.click(within(form).getByRole("button", { name: /^Accept: Status/ }));
+      expect(within(form).getByRole("radio", { name: "Ongoing" })).toHaveAttribute(
+        "aria-checked",
+        "true",
+      );
+      fireEvent.click(within(form).getByRole("button", { name: /^Accept: Books in the series/ }));
+      expect(within(form).getByLabelText("Books in the series")).toHaveValue("7");
+      fireEvent.click(within(form).getByRole("button", { name: /^Accept: Expected, #5/ }));
+      fireEvent.click(within(form).getByRole("button", { name: /^Reject: Expected, #6/ }));
+      fireEvent.click(within(form).getByRole("button", { name: /^Accept: Expected, #7/ }));
+      expect(within(form).getByText("AI filled 1 field")).toBeInTheDocument();
+      expect(patches(calls)).toEqual([]);
+      fireEvent.click(within(form).getByRole("button", { name: /^Accept: Expected, Remove #2/ }));
+
+      expect(within(form).queryByText(/AI filled/)).not.toBeInTheDocument();
+      fireEvent.click(within(form).getByRole("button", { name: "Done" }));
+      await waitFor(() =>
+        expect(patches(calls)[0]).toMatchObject({
+          status: "ongoing",
+          totalBooks: 7,
+          expected: [
+            { number: 4, expectedYear: 2027, source: "manual" },
+            { number: 5, expectedYear: 2029, source: "ai" },
+            { number: 7, expectedYear: 2031, source: "ai" },
+          ],
+        }),
+      );
+    });
+
+    it("accepts everything at once, or rejects everything and changes nothing", async () => {
+      const calls = await open(UNSURE, { onLookup: () => ({ body: ANSWER }) });
+      const form = await editing();
+      fireEvent.click(fillButton(form));
+      fireEvent.click(await within(form).findByRole("button", { name: "Reject all" }));
+      expect(within(form).queryByText(/AI filled/)).not.toBeInTheDocument();
+      expect(within(form).getByLabelText("Books in the series")).toHaveValue("5");
+
+      fireEvent.click(fillButton(form));
+      fireEvent.click(await within(form).findByRole("button", { name: "Accept all" }));
+      expect(within(form).queryByText(/AI filled/)).not.toBeInTheDocument();
+      fireEvent.click(within(form).getByRole("button", { name: "Done" }));
+
+      await waitFor(() =>
+        expect(patches(calls)[0]).toMatchObject({
+          status: "ongoing",
+          totalBooks: 7,
+          expected: [
+            { number: 4, expectedYear: 2027, source: "manual" },
+            { number: 5, expectedYear: 2029, source: "ai" },
+            { number: 6, source: "ai" },
+            { number: 7, expectedYear: 2031, source: "ai" },
+          ],
+        }),
+      );
+    });
+
+    it("never overwrites what was filled in while it thought or after it answered", async () => {
+      let answer: () => void = () => {};
+      const wait = new Promise((resolve) => (answer = () => resolve(null)));
+      const calls = await open(UNSURE, { onLookup: () => ({ body: ANSWER, wait }) });
+      const form = await editing();
+      fireEvent.click(fillButton(form));
+      fireEvent.click(within(form).getByRole("radio", { name: "Complete" }));
+
+      await act(async () => answer());
+      await within(form).findByText(/AI filled/);
+      expect(within(form).queryByRole("button", { name: /^Accept: Status/ })).toBeNull();
+      fireEvent.change(within(form).getByLabelText("Books in the series"), {
+        target: { value: "9" },
+      });
+      fireEvent.click(within(form).getByRole("button", { name: /^Accept: Books in the series/ }));
+      expect(within(form).getByLabelText("Books in the series")).toHaveValue("9");
+      fireEvent.click(within(form).getByRole("button", { name: "Done" }));
+
+      await waitFor(() =>
+        expect(patches(calls)[0]).toMatchObject({ status: "complete", totalBooks: 9 }),
+      );
+    });
+
+    it("leaves expected numbers alone when the answer is unsure", async () => {
+      await open(UNSURE, { onLookup: () => ({ body: { ...ANSWER, confidence: "low" } }) });
+      const form = await editing();
+      fireEvent.click(fillButton(form));
+
+      expect(await within(form).findByText("AI filled 2 fields")).toBeInTheDocument();
+      expect(within(form).queryByRole("button", { name: /^Accept: Expected/ })).toBeNull();
+    });
+
+    it("says when it cannot tell which series this is, and asks again with Try again", async () => {
+      const calls = await open(UNSURE, { onLookup: () => ({ body: { result: "unknown" } }) });
+      const form = await editing();
+      fireEvent.click(fillButton(form));
+
+      expect(
+        await within(form).findByText("AI is not sure which series this is"),
+      ).toBeInTheDocument();
+      fireEvent.click(within(form).getByRole("button", { name: "Try again" }));
+      await waitFor(() => expect(lookups(calls)).toHaveLength(2));
+    });
+
+    it("says so when the series already has everything AI knows", async () => {
+      await open(SAGA, {
+        onLookup: () => ({
+          body: { ...ANSWER, series: { ...ANSWER.series, books: [out(1), out(2), out(3)] } },
+        }),
+      });
+      const form = await editing();
+      fireEvent.click(fillButton(form));
+
+      expect(
+        await within(form).findByText("Everything AI knows is already here"),
+      ).toBeInTheDocument();
+      fireEvent.click(within(form).getByRole("button", { name: "Hide" }));
+      expect(within(form).queryByText("Everything AI knows is already here")).toBeNull();
+    });
+
+    it("explains a failed fill, with Try again except over the daily limit", async () => {
+      let reply: Reply = { status: 429, body: { error: "Daily series lookup limit reached" } };
+      await open(UNSURE, { onLookup: () => reply });
+      const form = await editing();
+      fireEvent.click(fillButton(form));
+
+      expect(await within(form).findByRole("alert")).toHaveTextContent(
+        "You have used today's series searches",
+      );
+      expect(within(form).queryByRole("button", { name: "Try again" })).toBeNull();
+
+      reply = { status: 502, body: { error: "Series lookup is unavailable right now" } };
+      fireEvent.click(fillButton(form));
+      expect(await within(form).findByRole("alert")).toHaveTextContent(
+        "Series search is unavailable right now",
+      );
+      expect(within(form).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    });
+
+    it("stops with Cancel, and an answer that comes later changes nothing", async () => {
+      let answer: () => void = () => {};
+      const wait = new Promise((resolve) => (answer = () => resolve(null)));
+      await open(UNSURE, { onLookup: () => ({ body: ANSWER, wait, late: true }) });
+      const form = await editing();
+      fireEvent.click(fillButton(form));
+      expect(within(form).getByRole("status")).toHaveTextContent("Looking up the series…");
+      expect(fillButton(form)).toBeDisabled();
+
+      fireEvent.click(within(form).getByRole("button", { name: "Stop the AI fill" }));
+      await act(async () => answer());
+      await later(30);
+
+      expect(within(form).queryByText("Looking up the series…")).toBeNull();
+      expect(within(form).queryByText(/AI filled/)).toBeNull();
+      expect(fillButton(form)).toBeEnabled();
+    });
+
+    it("saves with Done without waiting for the answer", async () => {
+      const calls = await open(UNSURE, {
+        onLookup: () => ({ body: ANSWER, wait: new Promise(() => {}) }),
+      });
+      const form = await editing();
+      fireEvent.click(fillButton(form));
+      fireEvent.click(within(form).getByRole("button", { name: "Done" }));
+
+      await waitFor(() => expect(patches(calls)).toHaveLength(1));
+      await waitFor(() => expect(screen.queryByRole("form")).not.toBeInTheDocument());
+    });
+
+    it("cannot be asked without a title and an author", async () => {
+      await open();
+      const form = await editing();
+      const author = within(form).getByLabelText("Author");
+      const title = within(form).getByLabelText("Title");
+
+      fireEvent.change(author, { target: { value: " " } });
+      expect(fillButton(form)).toBeDisabled();
+      fireEvent.change(author, { target: { value: "A. Writer" } });
+      fireEvent.change(title, { target: { value: "" } });
+      expect(fillButton(form)).toBeDisabled();
+      fireEvent.change(title, { target: { value: "Roots of Ash" } });
+      expect(fillButton(form)).toBeEnabled();
     });
   });
 

@@ -1,24 +1,37 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { AutoTextarea } from "@/components/auto-textarea";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Drawer } from "@/components/drawer";
 import { GenreMultiSelect } from "@/components/genre-multi-select";
+import { ExpectedEditor } from "@/components/expected-editor";
 import { EditIcon, TrashIcon } from "@/components/icons";
+import { AIFillButton, AIFillPanel, type FillState } from "@/components/series-ai-fill";
 import { TagInput } from "@/components/tag-input";
-import { useBooks } from "@/lib/books";
+import { ApiError } from "@/lib/api";
+import { useBooks, type Book } from "@/lib/books";
 import type { AgeRating } from "@/lib/catalogue-constants";
 import { tropeSuggestions } from "@/lib/genres";
 import { useT } from "@/lib/i18n";
 import { useDomain } from "@/lib/i18n/domain";
-import { failureText } from "@/lib/i18n/server-errors";
+import { failureText, translateError } from "@/lib/i18n/server-errors";
 import { isWholeIn } from "@/lib/numbers";
 import { SERIES_STATUSES, useSeriesActions, type Series, type SeriesStatus } from "@/lib/series";
+import {
+  TOTAL_MAX,
+  applySuggestion,
+  draftsOf,
+  expectedOf,
+  suggestionsFor,
+  yearValid,
+  type FillForm,
+  type Suggestion,
+} from "@/lib/series-fill";
+import { lookUpSeries } from "@/lib/series-lookup";
 import { useOverlayClose } from "@/lib/use-exit";
 
-const TOTAL_MAX = 200;
 const AGES: AgeRating[] = ["none", "12", "16", "18"];
 
 function Segments<T extends string>({
@@ -90,10 +103,12 @@ function Row({
 
 function SeriesForm({
   series,
+  books: seriesBooks,
   onClose,
   sheet,
 }: {
   series: Series;
+  books: Book[];
   onClose: () => void;
   sheet: boolean;
 }) {
@@ -103,7 +118,7 @@ function SeriesForm({
   const ids = useId();
   const id = (name: string) => `${ids}-${name}`;
   const { updateSeries, deleteSeries } = useSeriesActions();
-  const close = useOverlayClose(onClose);
+  const closeOverlay = useOverlayClose(onClose);
   const { books } = useBooks();
   const [title, setTitle] = useState(series.title);
   const [author, setAuthor] = useState(series.author ?? "");
@@ -115,20 +130,115 @@ function SeriesForm({
   const [genres, setGenres] = useState(series.genres);
   const [tropes, setTropes] = useState(series.tropes);
   const [annotation, setAnnotation] = useState(series.annotation ?? "");
+  const [expected, setExpected] = useState(() => draftsOf(series.expected));
+  const [fill, setFill] = useState<FillState>({ state: "idle" });
+  const asked = useRef<AbortController | null>(null);
+  const latest = useRef<FillForm>({ status, total, expected });
+  const translate = useRef(t);
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [asking, setAsking] = useState(false);
 
+  const form: FillForm = { status, total, expected };
+
+  useEffect(() => {
+    latest.current = { status, total, expected };
+    translate.current = t;
+  });
+
+  useEffect(() => () => asked.current?.abort(), []);
+
   const titleMissing = title.trim() === "";
   const totalWrong = total.trim() !== "" && !isWholeIn(total, 1, TOTAL_MAX);
+  const yearsWrong = expected.some((draft) => !yearValid(draft.year));
+  const canAsk = !titleMissing && author.trim() !== "";
+  const taken = new Set(
+    seriesBooks.map((book) => book.seriesNumber).filter((n): n is number => n !== undefined),
+  );
 
   const suggestions = tropeSuggestions(books);
+
+  function stopAsking() {
+    asked.current?.abort();
+    asked.current = null;
+  }
+
+  function ask() {
+    stopAsking();
+    const request = new AbortController();
+    asked.current = request;
+    setFill({ state: "thinking" });
+    lookUpSeries({ title: title.trim(), authors: [author.trim()] }, request.signal)
+      .then((result) => {
+        if (request.signal.aborted) return;
+        if (result.result !== "series") {
+          setFill({ state: "unsure" });
+          return;
+        }
+        const found = {
+          name: result.series.name,
+          originalName: result.series.originalName,
+          sources: result.sources,
+        };
+        const pending = suggestionsFor(
+          latest.current,
+          seriesBooks,
+          result.series,
+          result.confidence,
+        );
+        setFill(
+          pending.length === 0 ? { state: "nothing", found } : { state: "review", found, pending },
+        );
+      })
+      .catch((err) => {
+        if (request.signal.aborted) return;
+        setFill({
+          state: "failed",
+          reason: translateError(err, translate.current),
+          retry: !(err instanceof ApiError && err.status === 429),
+        });
+      });
+  }
+
+  function putIntoForm(next: FillForm) {
+    setStatus(next.status);
+    setTotal(next.total);
+    setExpected(next.expected);
+  }
+
+  function accept(suggestion: Suggestion) {
+    const next = applySuggestion(latest.current, seriesBooks, suggestion);
+    if (next) {
+      latest.current = next;
+      putIntoForm(next);
+    }
+  }
+
+  function acceptAll() {
+    if (fill.state !== "review") return;
+    for (const suggestion of fill.pending) accept(suggestion);
+  }
+
+  function resolved(suggestion: Suggestion) {
+    setFill((current) => {
+      if (current.state !== "review") return current;
+      const pending = current.pending.filter((item) => item !== suggestion);
+      return pending.length === 0 ? { state: "idle" } : { ...current, pending };
+    });
+  }
+
+  function close() {
+    stopAsking();
+    closeOverlay();
+  }
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setChecked(true);
-    if (titleMissing || totalWrong) return;
+    if (titleMissing || totalWrong || yearsWrong) return;
+    stopAsking();
+    if (fill.state !== "idle") setFill({ state: "idle" });
     setPending(true);
     setError(null);
     try {
@@ -141,6 +251,7 @@ function SeriesForm({
         genres,
         tropes,
         annotation: annotation.trim() === "" ? null : annotation,
+        expected: expectedOf(expected),
       });
       close();
     } catch (err) {
@@ -163,14 +274,32 @@ function SeriesForm({
 
   return (
     <form onSubmit={save} noValidate aria-labelledby={id("heading")} className="flex flex-col">
-      <div className="flex items-center gap-2 bg-navy px-5 py-4 text-page md:px-8">
-        <EditIcon size={16} />
-        <h2 id={id("heading")} className="font-sans text-base font-semibold">
-          {t("series.page.form.heading")}
-        </h2>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 bg-navy px-5 py-3 text-page md:px-8">
+        <span className="flex items-center gap-2">
+          <EditIcon size={16} />
+          <h2 id={id("heading")} className="font-sans text-base font-semibold">
+            {t("series.page.form.heading")}
+          </h2>
+        </span>
+        <AIFillButton disabled={!canAsk || fill.state === "thinking" || pending} onClick={ask} />
       </div>
 
       <div className="flex flex-col gap-5 px-5 py-6 md:px-8">
+        {fill.state !== "idle" && (
+          <AIFillPanel
+            fill={fill}
+            form={form}
+            onCancel={stopAsking}
+            onRetry={ask}
+            onDismiss={() => {
+              stopAsking();
+              setFill({ state: "idle" });
+            }}
+            onAccept={accept}
+            onResolved={resolved}
+            onAcceptAll={acceptAll}
+          />
+        )}
         <Row label={t("series.page.form.title")} htmlFor={id("title")}>
           <input
             id={id("title")}
@@ -225,6 +354,17 @@ function SeriesForm({
               {t("series.page.form.totalInvalid")}
             </p>
           )}
+        </Row>
+        <Row label={t("series.page.form.expected.label")} labelId={id("expected")}>
+          <div role="group" aria-labelledby={id("expected")} aria-describedby={id("expected-hint")}>
+            <ExpectedEditor
+              id={id}
+              drafts={expected}
+              onChange={setExpected}
+              taken={taken}
+              checked={checked}
+            />
+          </div>
         </Row>
         <Row label={t("series.page.form.age")} labelId={id("age")}>
           <Segments
@@ -300,10 +440,12 @@ function SeriesForm({
 
 export function SeriesEdit({
   series,
+  books,
   onClose,
   sheet,
 }: {
   series: Series;
+  books: Book[];
   onClose: () => void;
   sheet: boolean;
 }) {
@@ -312,7 +454,7 @@ export function SeriesEdit({
   if (!sheet) {
     return (
       <div className="overflow-hidden rounded-card border-2 border-navy bg-card">
-        <SeriesForm series={series} onClose={onClose} sheet={sheet} />
+        <SeriesForm series={series} books={books} onClose={onClose} sheet={sheet} />
       </div>
     );
   }
@@ -320,7 +462,7 @@ export function SeriesEdit({
   return (
     <Drawer label={t("series.page.form.heading")} header={null} onClose={onClose} tall>
       <div className="-mx-5 -my-4">
-        <SeriesForm series={series} onClose={onClose} sheet={sheet} />
+        <SeriesForm series={series} books={books} onClose={onClose} sheet={sheet} />
       </div>
     </Drawer>
   );

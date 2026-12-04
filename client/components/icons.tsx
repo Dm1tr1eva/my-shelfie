@@ -99,6 +99,23 @@ export function CheckIcon({ size }: IconProps) {
   );
 }
 
+export function SparkleIcon({ size }: IconProps) {
+  return (
+    <Svg size={size}>
+      <path
+        d="M11 2c.7 5.3 2.7 7.3 8 8-5.3.7-7.3 2.7-8 8-.7-5.3-2.7-7.3-8-8 5.3-.7 7.3-2.7 8-8z"
+        fill="currentColor"
+        stroke="none"
+      />
+      <path
+        d="M19 15.5c.2 1.6.9 2.3 2.5 2.5-1.6.2-2.3.9-2.5 2.5-.2-1.6-.9-2.3-2.5-2.5 1.6-.2 2.3-.9 2.5-2.5z"
+        fill="currentColor"
+        stroke="none"
+      />
+    </Svg>
+  );
+}
+
 export function XIcon({ size }: IconProps) {
   return (
     <Svg size={size}>
