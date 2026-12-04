@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BookCover } from "@/components/book-cover";
+import { LookupSources } from "@/components/lookup-sources";
 import { Select } from "@/components/select";
 import type { AddPlan } from "@/lib/add-books";
 import type { Book, NewBook, Ownership } from "@/lib/books";
@@ -13,7 +14,6 @@ import {
   lookUpSeries,
   type LookupBook,
   type LookupResult,
-  type LookupSource,
 } from "@/lib/series-lookup";
 import type { ExpectedBook, Series } from "@/lib/series";
 import { HaveWant, PickRow, authorOf, newBookFrom, type Pick } from "./pick";
@@ -45,28 +45,6 @@ function whereAfter(result: LookupResult, title: string): Where {
     return { kind: "new", title, number: result.number ? String(result.number) : "1" };
   }
   return { kind: "standalone" };
-}
-
-function Sources({ sources }: { sources: LookupSource[] }) {
-  const t = useT();
-  if (sources.length === 0) return null;
-
-  return (
-    <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
-      {t("add.place.according")}
-      {sources.slice(0, 2).map((source) => (
-        <a
-          key={source.url}
-          href={source.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="rounded-pill border border-mist bg-card px-2 py-0.5 font-semibold text-navy hover:bg-beige active:bg-mist"
-        >
-          {source.domain}
-        </a>
-      ))}
-    </p>
-  );
 }
 
 function ChoiceButton({
@@ -367,7 +345,7 @@ export function PlaceStep({
                 ? t("add.place.numberInSeries", { number: found.number })
                 : t("add.place.inSeries")}
             </p>
-            <Sources sources={found.sources} />
+            <LookupSources sources={found.sources} />
           </div>
           <h3 className="font-serif text-[26px] font-semibold leading-tight md:text-[28px]">
             {found.series.name}
@@ -489,7 +467,7 @@ export function PlaceStep({
           {result?.result === "unknown" && canLookUp && (
             <p className="text-sm text-ink-soft">{t("add.where.notFound")}</p>
           )}
-          {result?.result === "standalone" && <Sources sources={result.sources} />}
+          {result?.result === "standalone" && <LookupSources sources={result.sources} />}
 
           {offerGuess && found && (
             <RadioCard
