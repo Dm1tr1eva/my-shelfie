@@ -18,8 +18,8 @@ The Add a book window recognises a book only by its Google volume id
 
 ## Scale assumptions
 
-Up to 500 books (the list the window already holds), 40 search results, a few dozen books in a
-series. Comparing every pair per render is cheap.
+Up to 500 books, 40 search results, a few dozen books in a series: comparing every pair per
+render is cheap.
 
 ## Approach
 
@@ -36,9 +36,8 @@ underneath loads them, a direct visit to `/add` included. No new request.
 
 **Step 1, a result.** Same volume id: unchanged. Same title and author, another volume id: a
 line «В библиотеке уже есть «X»» (or «В вишлисте уже есть «X»»), the shelf title linking to its
-book. Have / Want stay: it may be the other format. Naming the shelf book, rather than saying
-"similar", lets the reader judge; the line has no gender of the reader and no full stop (copy
-guide).
+book. Have / Want stay: it may be the other format. Naming the shelf book, not "similar", lets
+the reader judge.
 
 **Hand-typed.** The same line under the fields once both are filled, in a polite live region,
 updated on typing; adding stays possible.
