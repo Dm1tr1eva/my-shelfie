@@ -9,6 +9,7 @@ export const auth = {
   login: {
     heading: "Welcome back",
     lead: "Sign in to open your shelves.",
+    again: "Please sign in again",
     enterBoth: "Enter your email and password.",
     mismatch: "That email and password do not match an account.",
     submit: "Sign in",

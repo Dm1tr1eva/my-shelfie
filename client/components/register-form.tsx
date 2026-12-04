@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { PasswordField, TextField } from "@/components/auth-fields";
 import { useAuth, ApiError } from "@/lib/auth-context";
 import { useT, type Translate } from "@/lib/i18n";
 import { translateServerError } from "@/lib/i18n/server-errors";
+import { browser, safeReturnPath, withNext } from "@/lib/return-to";
 
 type Field = "name" | "email" | "password" | "confirm";
 type Errors = Partial<Record<Field, React.ReactNode>>;
@@ -35,7 +36,7 @@ function validate(values: Record<Field, string>, t: Translate): Errors {
 }
 
 export function RegisterForm() {
-  const router = useRouter();
+  const next = useSearchParams().get("next");
   const { register } = useAuth();
   const t = useT();
   const [values, setValues] = useState<Record<Field, string>>({
@@ -74,14 +75,14 @@ export function RegisterForm() {
     setPending(true);
     try {
       await register(values.email.trim(), values.password, values.name.trim());
-      router.push("/dashboard");
+      browser.open(safeReturnPath(next, window.location.origin));
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         setErrors({
           email: (
             <>
               {t("auth.register.emailTaken")}{" "}
-              <Link href="/login" className="link">
+              <Link href={withNext("/login", next)} className="link">
                 {t("auth.register.signInInstead")}
               </Link>
             </>
@@ -174,7 +175,7 @@ export function RegisterForm() {
 
         <p className="text-center">
           {t("auth.register.already")}{" "}
-          <Link href="/login" className="link">
+          <Link href={withNext("/login", next)} className="link">
             {t("auth.register.signIn")}
           </Link>
         </p>

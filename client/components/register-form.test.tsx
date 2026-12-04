@@ -1,12 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { mockApi, renderApp } from "@/test/helpers";
+import { browser } from "@/lib/return-to";
 import { RegisterForm } from "./register-form";
 
-const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
+const opened = vi.spyOn(browser, "open").mockImplementation(() => {});
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => router,
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 const fill = (label: string, value: string) =>
@@ -30,7 +31,8 @@ async function open(handler: Parameters<typeof mockApi>[0] = () => undefined) {
 
 describe("RegisterForm", () => {
   beforeEach(() => {
-    router.push.mockReset();
+    window.history.replaceState(null, "", "/");
+    opened.mockClear();
   });
 
   afterEach(() => {
@@ -120,7 +122,7 @@ describe("RegisterForm", () => {
     fillValid();
     submit();
 
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/dashboard"));
+    await waitFor(() => expect(opened).toHaveBeenCalledWith("/dashboard"));
     expect(calls[0]).toEqual({
       method: "POST",
       path: "/api/auth/register",
@@ -139,7 +141,7 @@ describe("RegisterForm", () => {
     expect(await screen.findByText(/This email already has an account/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sign in instead" })).toHaveAttribute("href", "/login");
     expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
-    expect(router.push).not.toHaveBeenCalled();
+    expect(opened).not.toHaveBeenCalled();
   });
 
   it("puts the server's complaint about the password under the password field", async () => {
@@ -166,4 +168,39 @@ describe("RegisterForm", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong. Try again.");
   });
+
+  it("returns to the page the reader was sent from, and keeps it on the way back to sign in", async () => {
+    window.history.replaceState(null, "", "/register?next=%2Fseries%2Fs1");
+    await open(({ path }) => {
+      if (path === "/api/auth/register") return { status: 201, body: ALICE };
+      if (path === "/api/auth/login") return { body: ALICE };
+    });
+
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      "/login?next=%2Fseries%2Fs1",
+    );
+
+    fillValid();
+    submit();
+
+    await waitFor(() => expect(opened).toHaveBeenCalledWith("/series/s1"));
+  });
+
+  it("keeps the page to return to in the link offered for a taken email", async () => {
+    window.history.replaceState(null, "", "/register?next=%2Fseries%2Fs1");
+    await open(({ path }) =>
+      path === "/api/auth/register" ? { status: 409, body: { error: "exists" } } : undefined,
+    );
+
+    fillValid();
+    submit();
+
+    expect(await screen.findByRole("link", { name: "Sign in instead" })).toHaveAttribute(
+      "href",
+      "/login?next=%2Fseries%2Fs1",
+    );
+  });
 });
+
+const ALICE = { id: "1", email: "alice@example.com", name: "Alice" };

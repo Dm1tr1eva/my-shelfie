@@ -12,6 +12,7 @@ export const auth: Localized<typeof en> = {
   login: {
     heading: "С возвращением",
     lead: "Войдите, чтобы открыть свои полки.",
+    again: "Нужно войти ещё раз",
     enterBoth: "Нужны email и пароль.",
     mismatch: "Email или пароль не подходят.",
     submit: "Войти",

@@ -1,12 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { mockApi, renderApp } from "@/test/helpers";
+import { browser } from "@/lib/return-to";
+import { AccountMenu } from "./account-menu";
 import { LoginForm } from "./login-form";
 
-const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
+const opened = vi.spyOn(browser, "open").mockImplementation(() => {});
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => router,
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 const fill = (label: string, value: string) =>
@@ -14,11 +16,13 @@ const fill = (label: string, value: string) =>
 
 describe("LoginForm", () => {
   beforeEach(() => {
-    router.push.mockReset();
+    window.history.replaceState(null, "", "/");
+    opened.mockClear();
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    localStorage.clear();
   });
 
   it("welcomes you back and offers email sign-in and account creation only", async () => {
@@ -90,11 +94,130 @@ describe("LoginForm", () => {
     fill("Password", "secret123");
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/dashboard"));
+    await waitFor(() => expect(opened).toHaveBeenCalledWith("/dashboard"));
     expect(calls).toContainEqual({
       method: "POST",
       path: "/api/auth/login",
       body: { email: "alice@example.com", password: "secret123" },
     });
   });
+
+  it("returns to the page the reader was sent from after signing in", async () => {
+    window.history.replaceState(null, "", "/login?next=%2Fbooks%2Fb1%3Ffrom%3Dwishlist");
+    mockApi(({ path }) => (path === "/api/auth/login" ? { body: ALICE } : undefined), false);
+    renderApp(<LoginForm />);
+    await screen.findByLabelText("Email");
+
+    signIn();
+
+    await waitFor(() => expect(opened).toHaveBeenCalledWith("/books/b1?from=wishlist"));
+  });
+
+  it("opens Home instead of another site named as the page to return to", async () => {
+    window.history.replaceState(null, "", "/login?next=https%3A%2F%2Fevil.com%2Fbooks");
+    mockApi(({ path }) => (path === "/api/auth/login" ? { body: ALICE } : undefined), false);
+    renderApp(<LoginForm />);
+    await screen.findByLabelText("Email");
+
+    signIn();
+
+    await waitFor(() => expect(opened).toHaveBeenCalledWith("/dashboard"));
+  });
+
+  it("keeps the page to return to on the way to creating an account", async () => {
+    window.history.replaceState(null, "", "/login?next=%2Fbooks%2Fb1");
+    mockApi(() => undefined, false);
+    renderApp(<LoginForm />);
+
+    expect(await screen.findByRole("link", { name: "Create an account" })).toHaveAttribute(
+      "href",
+      "/register?next=%2Fbooks%2Fb1",
+    );
+  });
+
+  it("asks to sign in again when this browser was signed in and the sign-in ran out", async () => {
+    localStorage.setItem("my-shelfie:signed-in", "1");
+    mockApi(() => undefined, false);
+    renderApp(<LoginForm />);
+
+    expect(
+      await within(screen.getByRole("status")).findByText("Please sign in again"),
+    ).toBeVisible();
+  });
+
+  it("says nothing more on a first visit", async () => {
+    mockApi(() => undefined, false);
+    renderApp(<LoginForm />);
+    await settle();
+
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("says nothing more when the check of the sign-in itself failed", async () => {
+    localStorage.setItem("my-shelfie:signed-in", "1");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))),
+    );
+    renderApp(<LoginForm />);
+    await settle();
+
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("asks to sign in again once a session that was already open has run out", async () => {
+    mockApi(() => undefined, true);
+    const first = renderApp(<AccountMenu />);
+    await screen.findByRole("button", { name: "Log out" });
+    first.unmount();
+
+    mockApi(() => undefined, false);
+    renderApp(<LoginForm />);
+
+    expect(
+      await within(screen.getByRole("status")).findByText("Please sign in again"),
+    ).toBeVisible();
+  });
+
+  it("asks to sign in again once a sign-in made here has run out", async () => {
+    mockApi(({ path }) => (path === "/api/auth/login" ? { body: ALICE } : undefined), false);
+    const first = renderApp(<LoginForm />);
+    await screen.findByLabelText("Email");
+    signIn();
+    await waitFor(() => expect(opened).toHaveBeenCalled());
+    first.unmount();
+
+    mockApi(() => undefined, false);
+    renderApp(<LoginForm />);
+
+    expect(
+      await within(screen.getByRole("status")).findByText("Please sign in again"),
+    ).toBeVisible();
+  });
+
+  it("says nothing more after the reader logged out, even on the next visit", async () => {
+    mockApi(({ path }) => (path === "/api/auth/logout" ? { status: 204 } : undefined), true);
+    const first = renderApp(<AccountMenu />);
+    fireEvent.click(await screen.findByRole("button", { name: "Log out" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Log out" })).toBeNull());
+    first.unmount();
+
+    mockApi(() => undefined, false);
+    renderApp(<LoginForm />);
+    await settle();
+
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
 });
+
+const ALICE = { id: "1", email: "alice@example.com", name: "Alice" };
+
+function signIn() {
+  fill("Email", "alice@example.com");
+  fill("Password", "secret123");
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+}
+
+async function settle() {
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+}

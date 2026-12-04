@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useSWRConfig } from "swr";
 import { apiFetch, ApiError } from "./api";
+import { forgetSignedIn, rememberSignedIn, wasSignedIn } from "./signed-in-flag";
 
 export type User = { id: string; email: string; name: string };
 
@@ -11,6 +12,7 @@ type Status = "loading" | "authenticated" | "anonymous";
 type AuthContextValue = {
   user: User | null;
   status: Status;
+  expired: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, name: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -21,6 +23,7 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [status, setStatus] = useState<Status>("loading");
+  const [expired, setExpired] = useState(false);
   const { mutate } = useSWRConfig();
   const forgetCachedData = useCallback(
     () => mutate(() => true, undefined, { revalidate: false }),
@@ -33,6 +36,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     apiFetch<User | null>("/api/auth/me")
       .then((me) => {
         if (cancelled) return;
+        if (me) rememberSignedIn();
+        setExpired(!me && wasSignedIn());
         setUser(me);
         setStatus(me ? "authenticated" : "anonymous");
       })
@@ -54,6 +59,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify({ email, password }),
       });
       await forgetCachedData();
+      rememberSignedIn();
+      setExpired(false);
       setUser(me);
       setStatus("authenticated");
     },
@@ -73,13 +80,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     await apiFetch<void>("/api/auth/logout", { method: "POST" });
+    forgetSignedIn();
+    setExpired(false);
     await forgetCachedData();
     setUser(null);
     setStatus("anonymous");
   }, [forgetCachedData]);
 
   return (
-    <AuthContext.Provider value={{ user, status, login, register, logout }}>
+    <AuthContext.Provider value={{ user, status, expired, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   );

@@ -8,6 +8,7 @@ import { RegisterForm } from "./register-form";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 describe("home and sign-in screens in other languages", () => {

@@ -1,15 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { PasswordField, TextField } from "@/components/auth-fields";
 import { useAuth, ApiError } from "@/lib/auth-context";
 import { useT } from "@/lib/i18n";
+import { browser, safeReturnPath, withNext } from "@/lib/return-to";
 
 export function LoginForm() {
-  const router = useRouter();
-  const { login } = useAuth();
+  const next = useSearchParams().get("next");
+  const { login, expired } = useAuth();
   const t = useT();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -28,7 +29,7 @@ export function LoginForm() {
     setPending(true);
     try {
       await login(email.trim(), password);
-      router.push("/dashboard");
+      browser.open(safeReturnPath(next, window.location.origin));
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 401
@@ -53,6 +54,14 @@ export function LoginForm() {
             {t("auth.login.heading")}
           </h1>
           <p className="text-muted">{t("auth.login.lead")}</p>
+        </div>
+
+        <div role="status">
+          {expired && (
+            <p className="rounded-control border border-navy bg-navy/[0.06] px-3 py-2 font-semibold text-navy">
+              {t("auth.login.again")}
+            </p>
+          )}
         </div>
 
         {error && (
@@ -84,7 +93,7 @@ export function LoginForm() {
 
         <p className="text-center">
           {t("auth.login.newHere")}{" "}
-          <Link href="/register" className="link">
+          <Link href={withNext("/register", next)} className="link">
             {t("auth.login.create")}
           </Link>
         </p>
