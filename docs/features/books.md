@@ -1,6 +1,6 @@
 # Feature: books
 
-**Last verified against code:** 2026-12-03
+**Last verified against code:** 2026-12-04
 
 ## What it does
 
@@ -220,8 +220,21 @@ client.
   the route answers; the panel then mounts with `appear={false}`, so it does not slide in a
   second time — [../designs/perceived-speed.md](../designs/perceived-speed.md).
   - Top: the series and `#N` (a link to the series) or "Standalone book"; the cover with
-    "Change cover" (covers of the same title and author from the existing Google Books search,
-    with the "Powered by Google" mark; a link; a plain cover, which clears `coverUrl`); the
+    "Change cover", which opens a card under the header
+    ([../designs/cover-picker.md](../designs/cover-picker.md)): tabs Google Books · From a link ·
+    No cover (a `tablist` with arrows, Home and End; short labels below a 22rem card), opened on
+    the current cover's tab (none → No cover, a `books.google.*` host → Google Books, else From a
+    link with the address filled in). Google Books: "N covers found" and 64 px thumbnails of the
+    same title and author from the existing search, the chosen one ringed with a check, the
+    current one among them, and the "Powered by Google" mark. From a link: no button; pasting,
+    leaving the field or Enter loads the address as an image, "Image loaded" with a 48 px preview,
+    or "Could not open an image at this link" and the previous cover stays; text that is not an
+    `http(s)` address asks for https. No cover: the plain cover and one line. The big cover
+    shows the open tab's choice while the card is open. Save sends `coverUrl` (`null` for No
+    cover) without the optimistic write, disabled while it runs or an image loads; only when it
+    succeeded does the card fade out, with the Saved / Undo toast; a choice equal to the current
+    cover closes without a request. Cancel, and Escape while the focus is in the card or nowhere,
+    bring the current cover back and fade the card out; the focus returns to "Change cover"; the
     title and author with a pencil that turns them into fields (Enter, Done or leaving both
     fields saves, Escape cancels, an empty field keeps the old value).
   - Properties: I have it (Yes / Want), Format (Paper, E-book, Audiobook), Pages or, for an
@@ -253,7 +266,7 @@ client.
     cover that opened the panel is gone. A book deleted while an old copy is still cached (a
     way forward to its address) shows only "Book not found", never its fields.
   - **Autosave** (`lib/use-book-autosave.ts`). Choices (toggle, selects, stars, dates, moods,
-    recommend, links, quotes, cover) are sent at once and shown at once (the SWR cache is
+    recommend, links, quotes) are sent at once and shown at once (the SWR cache is
     updated before the answer). Pages, duration, title and author are sent on leaving the field
     or Enter; the annotation and the note on leaving the field. Saves go one at a time in the
     order they were made, so two quick clicks never land the wrong way round. Every save shows
@@ -343,6 +356,12 @@ One collection, `Book` (`server/models/book.js`): `userId`, `title`, `author`, `
 both the filter every query uses and the sort `GET /` applies.
 
 ## Trade-offs accepted
+
+- **A cover chosen but not saved is dropped when the panel closes.** The cover card has its own
+  Save; the panel's `beforeClose` saves the other fields, not the card's choice. Escape with the
+  focus on another field of the panel closes the panel, as with rename.
+- **A link that loads as an image is a cover.** Nothing checks its size or type, and a host that
+  later blocks hotlinking shows a broken image, as any stored link would.
 
 - **Offset pagination, not cursor.** `CLAUDE.md` asks for cursor pagination on time-ordered
   lists; this project's own applicability note exempts it at this scale. Revisit if a list

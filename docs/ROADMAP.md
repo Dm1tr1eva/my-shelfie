@@ -285,7 +285,13 @@ in steps, each on its own branch:
    three words or more across scripts; otherwise the placeholder stays, silently. A query is
    sent once per window, and "Powered by Google" stands beside the list once a cover shows —
    [designs/add-series-covers.md](designs/add-series-covers.md), [features/add-book.md](features/add-book.md)
-23. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
+23. ✅ **Changing the cover, 2026-12-04** — "Change cover" in the book panel opens a card with
+   tabs Google Books · From a link · No cover on the current cover's tab, 64 px Google thumbnails
+   with a ring and a check, a link checked as an image on paste or on leaving the field, a plain
+   cover; the big cover shows the choice live, Save writes it and fades the card out after
+   success with Undo, Cancel and Escape bring the old cover back —
+   [designs/cover-picker.md](designs/cover-picker.md), [features/books.md](features/books.md)
+24. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
    wishlist or the library after "Add N books", like every other closing by an action (see the
    trade-off in [features/interaction-states.md](features/interaction-states.md)); the rest to be
    planned
