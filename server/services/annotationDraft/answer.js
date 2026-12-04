@@ -38,14 +38,14 @@ function comparableUrl(value) {
 
 function verifiedSources(sources, searchedUrls) {
   const searched = new Set([...searchedUrls].map(comparableUrl).filter(Boolean));
-  const kept = [];
+  const kept = new Map();
   for (const source of sources) {
     const comparable = comparableUrl(source);
-    if (comparable && searched.has(comparable) && !kept.includes(source)) {
-      kept.push(source);
+    if (comparable && searched.has(comparable) && !kept.has(comparable)) {
+      kept.set(comparable, source);
     }
   }
-  return kept;
+  return [...kept.values()];
 }
 
 function readJsonObject(text) {

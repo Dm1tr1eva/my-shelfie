@@ -131,6 +131,16 @@ describe("the Anthropic annotation drafter", () => {
     assert.deepEqual(outcome.draft.sources, [loose]);
   });
 
+  it("keeps one source for the same page written twice", async () => {
+    const { drafter } = drafterWith([
+      draftReply({ answer: { ...DRAFT, sources: [SOURCE, `${SOURCE}/`, OTHER_SOURCE] } }),
+    ]);
+
+    const outcome = await drafter.draft(QUERY);
+
+    assert.deepEqual(outcome.draft.sources, [SOURCE, OTHER_SOURCE]);
+  });
+
   it("turns control and invisible characters into spaces and keeps one paragraph", async () => {
     const { drafter } = drafterWith([
       draftReply({

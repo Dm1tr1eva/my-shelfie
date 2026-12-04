@@ -229,6 +229,21 @@ describe("POST /api/annotations/draft", () => {
       assert.equal(second.status, 429);
     });
 
+    it("counts a draft the provider failed to answer", async () => {
+      process.env.ANNOTATION_DRAFT_DAILY_LIMIT = "1";
+      const cookie = await signIn("reader@example.com");
+      mock.method(annotationDraftProvider, "draftAnnotation", async () => {
+        throw new AnnotationDraftUnavailableError();
+      });
+
+      await draftFor(cookie, SIX);
+      modelDrafts(DRAFT);
+      const second = await draftFor(cookie, SIX);
+
+      assert.equal(second.status, 429);
+      assert.equal(calls.length, 0);
+    });
+
     it("counts each user separately", async () => {
       process.env.ANNOTATION_DRAFT_DAILY_LIMIT = "1";
       const first = await signIn("first@example.com");
