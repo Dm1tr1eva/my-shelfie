@@ -5,6 +5,7 @@ import { useSWRConfig } from "swr";
 import { apiFetch } from "./api";
 import { bookKey, isLibraryKey, type Book, type NewBook } from "./books";
 import { withExpected } from "./series-lookup";
+import { stripSeriesPrefix } from "./series-title";
 import type { ExpectedBook, NewSeries, Series } from "./series";
 
 export type SeriesTarget =
@@ -90,10 +91,15 @@ export function useAddBooks() {
         for (const book of books) {
           const created = await apiFetch<Book>("/api/books", {
             method: "POST",
-            body: JSON.stringify({
-              ...book,
-              ...(added.seriesId ? { seriesId: added.seriesId } : { seriesNumber: undefined }),
-            }),
+            body: JSON.stringify(
+              added.seriesId
+                ? {
+                    ...book,
+                    title: stripSeriesPrefix(book.title, added.seriesTitle ?? ""),
+                    seriesId: added.seriesId,
+                  }
+                : { ...book, seriesNumber: undefined },
+            ),
           });
           added.bookIds.push(created.id);
         }

@@ -201,6 +201,17 @@ function sent(method: string, path: string) {
   return calls.filter((call) => call.method === method && call.path === path);
 }
 
+async function pickTitled(title: string, author = "Ли Бардуго") {
+  world.covers = {
+    ...world.covers,
+    найти: { body: { results: [{ volumeId: "vol-titled", title, authors: [author] }] } },
+  };
+  const box = await screen.findByRole("searchbox", { name: "Search Google Books" });
+  fireEvent.change(box, { target: { value: "найти" } });
+  const row = (await screen.findByText(title)).closest("li")!;
+  fireEvent.click(within(row).getByRole("button", { name: "Have" }));
+}
+
 async function searchAndPick(text = "шестерка", ownership: "Have" | "Want" = "Have") {
   const box = await screen.findByRole("searchbox", { name: "Search Google Books" });
   fireEvent.change(box, { target: { value: text } });
@@ -1477,6 +1488,65 @@ describe("where the window goes after adding only wanted books", () => {
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/wishlist"));
     expect(await screen.findByText("“Шестерка воронов” is in your wishlist")).toBeInTheDocument();
+  });
+});
+
+describe("the series name in front of a picked title", () => {
+  it("saves the title without the series name and number marker when the book goes into a new series", async () => {
+    world.lookup = { body: { ...SIX, number: 2 } };
+    show();
+    await pickTitled("Шестерка воронов. Книга 2. Продажное королевство");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Add 2 books" }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/new-series"));
+    expect(sent("POST", "/api/books")[0].body).toMatchObject({
+      title: "Продажное королевство",
+      seriesNumber: 2,
+      seriesId: "new-series",
+    });
+  });
+
+  it("saves the title without the series name when the book goes into the reader's own series", async () => {
+    world.series = [series({ id: "own", title: "Шестерка воронов", author: "Ли Бардуго" })];
+    world.lookup = { body: { ...SIX, number: 2 } };
+    show();
+    await pickTitled("ШЕСТЁРКА ВОРОНОВ: Продажное королевство");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Add 2 books" }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/own"));
+    expect(sent("POST", "/api/books")[0].body).toMatchObject({
+      title: "Продажное королевство",
+      seriesId: "own",
+    });
+  });
+
+  it("keeps the whole title of a book saved without a series", async () => {
+    world.lookup = { body: { result: "standalone", confidence: "medium", sources: [] } };
+    show();
+    await pickTitled("Шестерка воронов. Продажное королевство");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Add" }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/library"));
+    expect(sent("POST", "/api/books")[0].body).toMatchObject({
+      title: "Шестерка воронов. Продажное королевство",
+    });
+  });
+
+  it("saves the title without the series name when the book goes into a series slot", async () => {
+    world.series = [series({ id: "s1", title: "Корни хаоса", totalBooks: 5 })];
+    route.params = new URLSearchParams("series=s1&number=4");
+    show();
+    await pickTitled("Корни хаоса — Том IV — Пламя", "Саманта Шеннон");
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/s1"));
+    expect(sent("POST", "/api/books")[0].body).toMatchObject({
+      title: "Пламя",
+      seriesId: "s1",
+      seriesNumber: 4,
+    });
   });
 });
 

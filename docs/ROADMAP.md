@@ -363,7 +363,12 @@ in steps, each on its own branch:
    own date when that is later, or its newest book when nothing is wanted), ties by id; the
    desire level no longer orders rows, so changing it moves nothing; search and filters keep
    the order — [features/wishlist.md](features/wishlist.md)
-37. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
+37. ✅ **The series name off a book's title, 2026-12-04** — a title from Google or the series
+   lookup added into a series (step 2 or a slot) loses the series name in front of it when a
+   separator follows, and a number marker after that («Літопис Сірого Ордену. Книжка 3. Пісня
+   дібров» → «Пісня дібров»); a typed title and books already on the shelf are not touched —
+   [designs/add-strip-series-prefix.md](designs/add-strip-series-prefix.md), [features/add-book.md](features/add-book.md)
+38. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
    wishlist or the library after "Add N books", like every other closing by an action (see the
    trade-off in [features/interaction-states.md](features/interaction-states.md)); the rest to be
    planned

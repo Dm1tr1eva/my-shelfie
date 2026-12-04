@@ -11,7 +11,8 @@ with one button and land on the series page with an Undo toast. When no series i
 window asks where the book goes. Opened from a gap of a series it adds straight into that number.
 Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md); unreleased books of a series:
 [../designs/add-unreleased.md](../designs/add-unreleased.md); their covers:
-[../designs/add-series-covers.md](../designs/add-series-covers.md).
+[../designs/add-series-covers.md](../designs/add-series-covers.md); the series name off a title:
+[../designs/add-strip-series-prefix.md](../designs/add-strip-series-prefix.md).
 
 ## Invariants
 
@@ -39,6 +40,9 @@ Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md); unreleased boo
 - A number the target series already has (a second edition: paper and e-book) is added like any
   other, with a quiet "#N is already in the series" on the card, on the AI's guess and under
   "To a series from my library".
+- A book saved into a series (step 2 or a slot) loses the series name in front of its title
+  when a separator follows it, and a number marker after that (rule below); a book saved
+  without a series keeps its title as found.
 - Every search result links to its Google Books page, and the "Powered by Google" mark is shown
   beside the results (Google Books terms).
 - A cover of another book of the series is taken from Google only when the result's title and
@@ -72,6 +76,12 @@ Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md); unreleased boo
   the title and the author are in different scripts (Latin and Cyrillic), the whole title alone
   matches if it has three words of letters or more. The cover fades in over the placeholder
   (`BookCover` `reveal`).
+- `lib/series-title.ts` — `stripSeriesPrefix(title, seriesTitle)`, called by `save` in
+  `lib/add-books.ts` for every book with a series. The front of the title must equal the series
+  name after `normalizeName` and be followed by `. `, `: `, `, `, ` — `, ` – ` or ` - `; then a
+  marker («Книга», «Книжка», «Book», «Том», «Частина», «Часть», «Part», «Volume» with an Arabic
+  number or a capital Roman one, Latin or Cyrillic «І», «Х», «И») goes too; what is left must
+  have a letter, or the title stays whole.
 - `components/add/slot-list.tsx` — the missing numbers of a series and "Wait for release".
 - The window follows [interaction-states.md](interaction-states.md): the shared `.btn-*`,
   `.btn-round` and `.field` and the base styles give the transitions, pressed opacity and
@@ -161,6 +171,9 @@ toast.
   link of its own to Google Books; the mark beside the list stands for all of them.
 - **Up to ~15 Google calls per found series**, on the quota shared with the search; about 55
   long series a day would spend a 1,000-query daily quota.
+- **The shortened title is first seen on the series page**, not before saving; "Rename" in the
+  book panel fixes a wrong cut. Only the series' own name is taken off (an original-language
+  prefix stays), and number words («Книга перша», «Book One») are not markers.
 - **Fractional numbers** (novellas such as #2.5) are offered as other books but never counted
   as missing.
 - **The old details step is gone**: format, status, rating, genres, tropes, links and the note
