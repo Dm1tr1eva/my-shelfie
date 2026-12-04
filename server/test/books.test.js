@@ -390,6 +390,46 @@ describe("books API", () => {
       assert.equal(reread.body.coverUrl, COVER);
     });
 
+    it("refuses a cover on a host that is not a public domain name", async () => {
+      const alice = await signIn("alice@example.com");
+      const book = await addBook(alice, { coverUrl: COVER });
+
+      for (const coverUrl of ["http://127.0.0.1/x.jpg", "https://localhost/x.jpg"]) {
+        const response = await api(`/api/books/${book.id}`, {
+          method: "PATCH",
+          cookie: alice,
+          body: { coverUrl },
+        });
+        assert.equal(response.status, 400, coverUrl);
+      }
+
+      const reread = await api(`/api/books/${book.id}`, { cookie: alice });
+      assert.equal(reread.body.coverUrl, COVER);
+    });
+
+    it("keeps a cover address of exactly 2,000 characters and refuses one of 2,001", async () => {
+      const alice = await signIn("alice@example.com");
+      const book = await addBook(alice);
+      const base = "https://example.com/";
+      const longest = base + "a".repeat(2000 - base.length);
+
+      const kept = await api(`/api/books/${book.id}`, {
+        method: "PATCH",
+        cookie: alice,
+        body: { coverUrl: longest },
+      });
+      const refused = await api(`/api/books/${book.id}`, {
+        method: "PATCH",
+        cookie: alice,
+        body: { coverUrl: `${longest}a` },
+      });
+
+      assert.equal(longest.length, 2000);
+      assert.equal(kept.status, 200);
+      assert.equal(kept.body.coverUrl, longest);
+      assert.equal(refused.status, 400);
+    });
+
     it("keeps an https or http cover address", async () => {
       const alice = await signIn("alice@example.com");
       const book = await addBook(alice, { coverUrl: COVER });

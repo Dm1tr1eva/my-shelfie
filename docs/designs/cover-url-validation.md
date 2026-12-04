@@ -60,7 +60,7 @@ note with `200`. Only saving that same address again is refused.
 
 ## Cost
 
-`validation/bookSchemas.js`, `constants/library.js`, four tests in `test/books.test.js`, docs.
+`validation/bookSchemas.js`, `constants/library.js`, six tests in `test/books.test.js`, docs.
 No dependency, no migration.
 
 ## Open questions
