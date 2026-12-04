@@ -1730,7 +1730,7 @@ describe("BookPanel", () => {
         const before = [...screen.getByRole("dialog").querySelectorAll("img")].filter(
           (image) => image.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING,
         );
-        return before[0]?.getAttribute("src") ?? null;
+        return before[0]?.getAttribute("src")?.replace("&fife=w400-h600", "") ?? null;
       }
 
       function linkStatus() {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BookIcon, HeadphonesIcon, TabletIcon } from "@/components/icons";
 import type { Format } from "@/lib/catalogue-constants";
 import { useDomain } from "@/lib/i18n/domain";
@@ -27,8 +27,35 @@ const FORMAT_ICONS: Record<Format, typeof BookIcon> = {
   audio: HeadphonesIcon,
 };
 
-function withoutPageCurl(url: string) {
-  return url.replace("&edge=curl", "");
+const LARGE_COVER_BOX = { width: 400, height: 600 };
+
+function googleCoverOf(url: string) {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  if (!/^books\.google\./.test(parsed.hostname) || parsed.pathname !== "/books/content") {
+    return null;
+  }
+  parsed.searchParams.delete("edge");
+  return parsed;
+}
+
+function coverSources(url: string, size: keyof typeof SIZES) {
+  const google = googleCoverOf(url);
+  if (!google) return { small: url, large: null };
+
+  const small = google.href;
+  if (size === "sm") return { small, large: null };
+
+  google.searchParams.set("fife", `w${LARGE_COVER_BOX.width}-h${LARGE_COVER_BOX.height}`);
+  return { small, large: google.href };
+}
+
+function isSmallerThanLargeBox(image: HTMLImageElement) {
+  return image.naturalWidth < LARGE_COVER_BOX.width && image.naturalHeight < LARGE_COVER_BOX.height;
 }
 
 function pairFor(title: string) {
@@ -58,20 +85,50 @@ export function BookCover({
   const domain = useDomain();
   const Icon = format ? FORMAT_ICONS[format] : undefined;
   const badgeLabel = format ? domain.formatBook(format) : undefined;
-  const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
+  const { small, large } = url ? coverSources(url, size) : { small: undefined, large: null };
+  const [failedLarge, setFailedLarge] = useState<string | null>(null);
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const imageRef = useRef<HTMLImageElement>(null);
+  const src = large && failedLarge !== large ? large : small;
+  const waitsForLoad = reveal || large !== null;
 
-  const image = url && (
+  const fail = useCallback(() => {
+    if (large !== null) setFailedLarge(large);
+  }, [large]);
+
+  const settle = useCallback(
+    (image: HTMLImageElement) => {
+      if (src === large && isSmallerThanLargeBox(image)) {
+        fail();
+        return;
+      }
+      setLoadedSrc(src ?? null);
+    },
+    [src, large, fail],
+  );
+
+  useEffect(() => {
+    const image = imageRef.current;
+    if (!waitsForLoad || !image?.complete) return;
+    if (image.naturalWidth > 0) settle(image);
+    else fail();
+  }, [waitsForLoad, settle, fail]);
+
+  const image = src && (
     // eslint-disable-next-line @next/next/no-img-element -- next/image would keep a copy of the cover in Vercel's optimizer, which Google's terms do not allow
     <img
-      src={withoutPageCurl(url)}
+      ref={imageRef}
+      src={src}
       alt=""
       width={128}
       height={192}
       loading="lazy"
-      onLoad={reveal ? () => setLoadedUrl(url) : undefined}
+      data-large-cover={large !== null && loadedSrc === large ? "" : undefined}
+      onLoad={waitsForLoad ? (event) => settle(event.currentTarget) : undefined}
+      onError={fail}
       className={`h-full w-full rounded-cover object-cover shadow-cover ${
-        reveal
-          ? `absolute inset-0 transition-opacity ${loadedUrl === url ? "opacity-100" : "opacity-0"}`
+        waitsForLoad
+          ? `absolute inset-0 transition-opacity ${loadedSrc === src ? "opacity-100" : "opacity-0"}`
           : ""
       }`}
     />
@@ -90,8 +147,8 @@ export function BookCover({
 
   return (
     <div className={`relative @container ${box}`}>
-      {url && !reveal ? image : placeholder}
-      {reveal && image}
+      {image && !waitsForLoad ? image : placeholder}
+      {waitsForLoad && image}
 
       {number !== undefined && (
         <span

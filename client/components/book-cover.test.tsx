@@ -1,22 +1,161 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { fireEvent, render } from "@testing-library/react";
 import { BookCover } from "./book-cover";
 
-describe("BookCover", () => {
-  it("shows the cover without Google's page-curl corner", () => {
+const GOOGLE_COVER =
+  "https://books.google.com/books/content?id=vol1&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api";
+const SMALL_COVER =
+  "https://books.google.com/books/content?id=vol1&printsec=frontcover&img=1&zoom=1&source=gbs_api";
+const LARGE_COVER = `${SMALL_COVER}&fife=w400-h600`;
+
+function loadAt(image: HTMLImageElement, width: number, height: number) {
+  Object.defineProperty(image, "naturalWidth", { value: width, configurable: true });
+  Object.defineProperty(image, "naturalHeight", { value: height, configurable: true });
+  fireEvent.load(image);
+}
+
+describe("BookCover from Google Books", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("asks Google for a larger cover, without the page curl", () => {
+    const { container } = render(<BookCover title="Dune" url={GOOGLE_COVER} />);
+
+    expect(container.querySelector("img")).toHaveAttribute("src", LARGE_COVER);
+  });
+
+  it("asks for a larger cover from Google's books site in another country too", () => {
     const { container } = render(
       <BookCover
         title="Dune"
-        url="https://books.google.com/books/content?id=vol1&zoom=1&edge=curl&source=gbs_api"
+        size="md"
+        url="https://books.google.com.ua/books/content?id=vol1&zoom=1"
       />,
     );
 
     expect(container.querySelector("img")).toHaveAttribute(
       "src",
-      "https://books.google.com/books/content?id=vol1&zoom=1&source=gbs_api",
+      "https://books.google.com.ua/books/content?id=vol1&zoom=1&fife=w400-h600",
     );
   });
 
+  it("keeps the smallest cover as Google gives it", () => {
+    const { container } = render(<BookCover title="Dune" size="sm" url={GOOGLE_COVER} />);
+
+    expect(container.querySelector("img")).toHaveAttribute("src", SMALL_COVER);
+  });
+
+  it("leaves a cover pasted from another site as it is", () => {
+    const pasted = "https://covers.example.com/books/content?id=vol1&zoom=1&edge=curl";
+    const { container } = render(<BookCover title="Dune" url={pasted} />);
+
+    expect(container.querySelector("img")).toHaveAttribute("src", pasted);
+  });
+
+  it("keeps the drawn cover until the larger cover has loaded, then shows it", () => {
+    const { container } = render(<BookCover title="Dune" url={GOOGLE_COVER} />);
+    const image = container.querySelector("img")!;
+
+    expect(container.querySelector("[aria-hidden='true']")).not.toBeNull();
+    expect(image).toHaveClass("opacity-0");
+    expect(image).not.toHaveAttribute("data-large-cover");
+    loadAt(image, 400, 614);
+
+    expect(image).toHaveAttribute("src", LARGE_COVER);
+    expect(image).toHaveClass("opacity-100");
+    expect(image).toHaveAttribute("data-large-cover");
+  });
+
+  it("keeps a larger cover that fills the box by its height", () => {
+    const { container } = render(<BookCover title="Dune" url={GOOGLE_COVER} />);
+    const image = container.querySelector("img")!;
+
+    loadAt(image, 391, 600);
+
+    expect(image).toHaveAttribute("src", LARGE_COVER);
+    expect(image).toHaveClass("opacity-100");
+  });
+
+  it("goes back to Google's small cover when the larger one comes back as a small scan", () => {
+    const { container } = render(<BookCover title="Dune" url={GOOGLE_COVER} />);
+    const image = container.querySelector("img")!;
+
+    loadAt(image, 300, 473);
+
+    expect(image).toHaveAttribute("src", SMALL_COVER);
+    expect(image).toHaveClass("opacity-0");
+    expect(image).not.toHaveAttribute("data-large-cover");
+    loadAt(image, 128, 202);
+    expect(image).toHaveAttribute("src", SMALL_COVER);
+    expect(image).toHaveClass("opacity-100");
+    expect(image).not.toHaveAttribute("data-large-cover");
+  });
+
+  it("goes back to Google's small cover when the larger one fails to load", () => {
+    const { container } = render(<BookCover title="Dune" url={GOOGLE_COVER} />);
+    const image = container.querySelector("img")!;
+
+    fireEvent.error(image);
+
+    expect(image).toHaveAttribute("src", SMALL_COVER);
+    loadAt(image, 128, 202);
+    expect(image).toHaveClass("opacity-100");
+  });
+
+  it("shows a cover that had already loaded before the page came alive", () => {
+    vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+    vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(400);
+    vi.spyOn(HTMLImageElement.prototype, "naturalHeight", "get").mockReturnValue(614);
+
+    const { container } = render(<BookCover title="Dune" url={GOOGLE_COVER} />);
+    const image = container.querySelector("img")!;
+
+    expect(image).toHaveAttribute("src", LARGE_COVER);
+    expect(image).toHaveClass("opacity-100");
+  });
+
+  it("goes back to the small cover when a small scan had loaded before the page came alive", () => {
+    vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+    vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(300);
+    vi.spyOn(HTMLImageElement.prototype, "naturalHeight", "get").mockReturnValue(473);
+
+    const { container } = render(<BookCover title="Dune" url={GOOGLE_COVER} />);
+
+    expect(container.querySelector("img")).toHaveAttribute("src", SMALL_COVER);
+  });
+
+  it("goes back to the small cover when the larger one had failed before the page came alive, and keeps the drawn cover meanwhile", () => {
+    vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+    vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(0);
+
+    const { container } = render(<BookCover title="Dune" url={GOOGLE_COVER} />);
+    const image = container.querySelector("img")!;
+
+    expect(image).toHaveAttribute("src", SMALL_COVER);
+    expect(image).toHaveClass("opacity-0");
+    expect(container.querySelector("[aria-hidden='true']")).not.toBeNull();
+  });
+
+  it("asks for the larger cover again when the book's cover changes", () => {
+    const { container, rerender } = render(<BookCover title="Dune" url={GOOGLE_COVER} />);
+    fireEvent.error(container.querySelector("img")!);
+
+    rerender(
+      <BookCover
+        title="Dune"
+        url="https://books.google.com/books/content?id=vol2&zoom=1&edge=curl"
+      />,
+    );
+
+    expect(container.querySelector("img")).toHaveAttribute(
+      "src",
+      "https://books.google.com/books/content?id=vol2&zoom=1&fife=w400-h600",
+    );
+  });
+});
+
+describe("BookCover", () => {
   it("leaves a cover address that has no page curl as it is", () => {
     const { container } = render(
       <BookCover title="Dune" url="https://books.google.com/cover?id=vol1" />,
