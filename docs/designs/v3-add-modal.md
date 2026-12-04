@@ -33,6 +33,7 @@ says where it is; "+ manually".
   series / Another series / Standalone", the other books with Have / Want, "not out yet" for
   unreleased ones, one "Add N books". A series of the reader's with the same title (or original
   title) and author is used instead of a new one; numbers she has are marked.
+  Superseded: [add-unreleased.md](add-unreleased.md).
 - `low`: "Where to add?" with the guess first, flagged "AI is not sure, check".
 - `standalone`: "Where to add?" with Standalone chosen.
 - `unknown`, cancelled, `429`, `502`, `503`: "Where to add?" (new series with name and number,
