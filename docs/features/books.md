@@ -116,7 +116,7 @@ and an HTML page, not `{ error }`; only a body far past the documented limits ca
 ## Book search
 
 `services/googleBooksService.js` calls the Google Books `volumes` endpoint with `GOOGLE_BOOKS_API_KEY`
-and maps each volume to `{ volumeId, title, authors, year?, pageCount?, coverUrl?, link? }`
+and maps each volume to `{ volumeId, title, subtitle?, authors, year?, pageCount?, coverUrl?, link? }`
 (`pageCount` only when Google has a positive whole number, so the add flow can prefill `pages`). Design and
 the terms it honours: [google-books-search.md](../designs/google-books-search.md).
 
@@ -132,7 +132,8 @@ the terms it honours: [google-books-search.md](../designs/google-books-search.md
   deployed HTTPS site would log mixed-content warnings.
 - **Optional means optional.** Only `volumeId` and `title` are guaranteed; a volume without a
   title is dropped. `link` is `canonicalVolumeLink`, falling back to `infoLink`, which for
-  e-books is a Google Play Books page.
+  e-books is a Google Play Books page. `subtitle` is trimmed and left out when blank; the Add
+  a book window uses it only for a title that is just the series name.
 - **Failure is a `502`.** A non-2xx answer, a network error or the 8-second timeout throws
   `UpstreamError`, an `HttpError` the central handler answers as `502` with a generic message.
   Google's own text never reaches the client. A missing key is a plain `500`: a misconfiguration is not Google's

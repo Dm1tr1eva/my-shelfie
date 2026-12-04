@@ -10,6 +10,7 @@ const DRACULA = {
   id: "vol1",
   volumeInfo: {
     title: "Dracula",
+    subtitle: " A Mystery Story ",
     authors: ["Bram Stoker"],
     publishedDate: "1897-05-26",
     pageCount: 418,
@@ -105,6 +106,24 @@ describe("Google Books search", () => {
     assert.match(calls[0].searchParams.get("fields"), /volumeInfo\([^)]*pageCount/);
   });
 
+  it("asks Google for the subtitle of each volume", async () => {
+    const calls = stubGoogleBooks(() => googleResponse({ items: [] }));
+
+    await searchVolumes("dracula");
+
+    assert.match(calls[0].searchParams.get("fields"), /volumeInfo\([^)]*subtitle/);
+  });
+
+  it("leaves out a blank subtitle", async () => {
+    stubGoogleBooks(() =>
+      googleResponse({ items: [{ id: "vol5", volumeInfo: { title: "Blank", subtitle: "  " } }] }),
+    );
+
+    const { results } = await searchVolumes("blank");
+
+    assert.equal("subtitle" in results[0], false);
+  });
+
   it("leaves out a page count that is not a positive whole number", async () => {
     stubGoogleBooks(() =>
       googleResponse({
@@ -121,7 +140,7 @@ describe("Google Books search", () => {
     assert.equal("pageCount" in results[1], false);
   });
 
-  it("maps a volume to a result with its year, page count, an https cover and a link", async () => {
+  it("maps a volume to a result with its subtitle, year, page count, an https cover and a link", async () => {
     stubGoogleBooks(() => googleResponse({ items: [DRACULA] }));
 
     const { results } = await searchVolumes("dracula");
@@ -130,6 +149,7 @@ describe("Google Books search", () => {
       {
         volumeId: "vol1",
         title: "Dracula",
+        subtitle: "A Mystery Story",
         authors: ["Bram Stoker"],
         year: 1897,
         pageCount: 418,

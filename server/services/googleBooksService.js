@@ -4,7 +4,7 @@ const { HttpError } = require("../errors/httpError");
 const GOOGLE_BOOKS_URL = "https://www.googleapis.com/books/v1/volumes";
 const TIMEOUT_MS = 8000;
 const FIELDS =
-  "items(id,volumeInfo(title,authors,publishedDate,pageCount,imageLinks/thumbnail,canonicalVolumeLink,infoLink))";
+  "items(id,volumeInfo(title,subtitle,authors,publishedDate,pageCount,imageLinks/thumbnail,canonicalVolumeLink,infoLink))";
 
 class UpstreamError extends HttpError {
   constructor() {
@@ -22,11 +22,13 @@ function toSearchResult(item) {
   const year = /^\d{4}/.exec(info.publishedDate ?? "")?.[0];
   const cover = info.imageLinks?.thumbnail;
   const link = info.canonicalVolumeLink ?? info.infoLink;
+  const subtitle = typeof info.subtitle === "string" ? info.subtitle.trim() : "";
   const pageCount = Number.isInteger(info.pageCount) && info.pageCount > 0 ? info.pageCount : 0;
 
   return {
     volumeId: item.id,
     title: info.title,
+    ...(subtitle && { subtitle }),
     authors: info.authors ?? [],
     ...(year && { year: Number(year) }),
     ...(pageCount && { pageCount }),
