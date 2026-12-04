@@ -11,6 +11,7 @@ import { translateError } from "@/lib/i18n/server-errors";
 import {
   findOwnSeries,
   lookUpSeries,
+  type LookupBook,
   type LookupResult,
   type LookupSource,
 } from "@/lib/series-lookup";
@@ -179,7 +180,7 @@ export function PlaceStep({
   );
   const [choice, setChoice] = useState<Choice>("this");
   const [where, setWhere] = useState<Where>({ kind: "standalone" });
-  const [extras, setExtras] = useState<Map<number, Ownership>>(new Map());
+  const [extras, setExtras] = useState<Map<number, Ownership | null>>(new Map());
   const controller = useRef<AbortController | null>(null);
   const translate = useRef(t);
 
@@ -236,9 +237,17 @@ export function PlaceStep({
   const showWhere = lookup.state !== "loading" && (!showCard || choice === "other");
   const others = found ? found.series.books.filter((book) => book.number !== found.number) : [];
 
-  function seriesTargetFrom(lookupFound: FoundSeries): AddPlan["target"] {
+  function markOf(book: LookupBook): Ownership | null {
+    if (extras.has(book.number)) return extras.get(book.number) ?? null;
+    return book.released ? null : "wanted";
+  }
+
+  function seriesTargetFrom(
+    lookupFound: FoundSeries,
+    adding: Set<number | undefined>,
+  ): AddPlan["target"] {
     const expected: ExpectedBook[] = lookupFound.series.books
-      .filter((book) => !book.released && !ownNumbers.has(book.number))
+      .filter((book) => !book.released && !ownNumbers.has(book.number) && !adding.has(book.number))
       .map((book) => ({
         number: book.number,
         ...(book.expectedYear !== undefined && { expectedYear: book.expectedYear }),
@@ -260,15 +269,14 @@ export function PlaceStep({
     const main = (number?: number): NewBook => newBookFrom(pick, unknownAuthor, number);
 
     if (showCard && found && choice === "this") {
-      const extraBooks: NewBook[] = others
-        .filter((book) => book.released && !ownNumbers.has(book.number) && extras.has(book.number))
-        .map((book) => ({
-          title: book.title,
-          author,
-          ownership: extras.get(book.number)!,
-          seriesNumber: book.number,
-        }));
-      return { target: seriesTargetFrom(found), books: [main(found.number), ...extraBooks] };
+      const extraBooks: NewBook[] = others.flatMap((book) => {
+        const ownership = markOf(book);
+        if (!ownership || ownNumbers.has(book.number)) return [];
+        return [{ title: book.title, author, ownership, seriesNumber: book.number }];
+      });
+      const books = [main(found.number), ...extraBooks];
+      const adding = new Set(books.map((book) => book.seriesNumber));
+      return { target: seriesTargetFrom(found, adding), books };
     }
     if (showCard && choice === "standalone") return { target: { kind: "none" }, books: [main()] };
 
@@ -401,17 +409,14 @@ export function PlaceStep({
                 <div className="col-start-3 sm:col-start-4 sm:row-start-1">
                   {ownNumbers.has(book.number) ? (
                     <span className="text-sm text-muted">{t("add.place.onShelf")}</span>
-                  ) : !book.released ? (
-                    <span className="text-sm text-muted">{t("add.place.notOut")}</span>
                   ) : (
                     <HaveWant
-                      value={extras.get(book.number) ?? null}
+                      value={markOf(book)}
                       label={book.title}
                       onChange={(value) =>
                         setExtras((current) => {
                           const next = new Map(current);
-                          if (value) next.set(book.number, value);
-                          else next.delete(book.number);
+                          next.set(book.number, value);
                           return next;
                         })
                       }

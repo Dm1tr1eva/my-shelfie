@@ -9,15 +9,20 @@ Books, mark a result Have or Want, see which series it belongs to (from
 [series lookup](series-lookup.md)), mark what else of the series you have or want, add them all
 with one button and land on the series page with an Undo toast. When no series is known the
 window asks where the book goes. Opened from a gap of a series it adds straight into that number.
-Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md).
+Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md); unreleased books of a series:
+[../designs/add-unreleased.md](../designs/add-unreleased.md).
 
 ## Invariants
 
 - The window writes only through existing endpoints: `POST /api/series`, `POST /api/books`,
   `PATCH /api/series/:id` (`expected`), `PATCH /api/books/:id` (moving a wishlist book to the
   library). The lookup's answer reaches the database only after "Add", and only what the window
-  showed: the series name, its status and its unreleased numbers. An unsure (`low`) guess writes
-  only the series name and the book's number: no status, no `expected`.
+  showed: the series name, its status and the unreleased numbers that do not become a book in
+  this save. An unsure (`low`) guess writes only the series name and the book's number: no
+  status, no `expected`.
+- An unreleased book is an ordinary book once added: marked Want it is a wishlist book
+  (`ownership: wanted`), marked Have a library book; its number is then not `expected`. There is
+  no separate "announced book" ([../design/decisions.md](../design/decisions.md)).
 - A series of the reader's whose title (or the lookup's original title) matches, ignoring case,
   `ё`, quotes and spaces, and whose author shares a name with the book's (or has no author), is
   used instead of creating a second one. Its status is not changed; only `expected` numbers it
@@ -63,7 +68,7 @@ Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md).
 
 | Answer | The window shows |
 |---|---|
-| `series`, confidence `high` or `medium` | The card "This is #N in the series", name, author · books · status, "according to" the first two source domains as links; "Yes, this series" (chosen), "Another series" (opens "Where to add?" without the guess), "Standalone book". With "Yes": the other books, released ones with Have / Want, unreleased ones "not out yet" with the year; the button counts the books. |
+| `series`, confidence `high` or `medium` | The card "This is #N in the series", name, author · books · status, "according to" the first two source domains as links; "Yes, this series" (chosen), "Another series" (opens "Where to add?" without the guess), "Standalone book". With "Yes": the other books, each with Have / Want, an unreleased one already on Want and "announced, YEAR" under its title when the year is known; the button counts every marked book. |
 | `series`, confidence `low` | "Where to add?" flagged "AI is not sure, check", the guess first as an option (it writes only the name and the number), "New series" chosen and filled with the book's title and #1 |
 | `standalone` | "Where to add?" with "Standalone book" chosen and the sources |
 | `unknown` | "Where to add?" with "Standalone book" chosen and "No series found for this book." |
@@ -103,6 +108,11 @@ toast.
   `router.back()` lands on the same page.
 - **A second edition is not blocked**, only noted; the number shows twice on the series page.
   A slot opened with a number the series already has (only by typing the address) is not noted.
+- **The lookup's `released` flag can be wrong** (it called a book announced that had been on
+  sale for a month), so it only presets Want and the "announced" label and never hides Have /
+  Want. A book wrongly called released starts unmarked and goes to no `expected`.
+- **The release year is not saved on an added unreleased book**: `Book` has no year field. A
+  cleared unreleased book keeps its year in the series' `expected`.
 - **Fractional numbers** (novellas such as #2.5) are offered as other books but never counted
   as missing.
 - **The old details step is gone**: format, status, rating, genres, tropes, links and the note

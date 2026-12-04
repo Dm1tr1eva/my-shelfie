@@ -181,7 +181,7 @@ describe("the Add a book window", () => {
     expect(await screen.findByText("This is #1 in the series")).toBeInTheDocument();
   });
 
-  it("shows the series card with two sources, the other books and what is not out yet", async () => {
+  it("shows the series card with two sources and Have and Want on every other book, an unreleased one wanted already", async () => {
     show();
     await searchAndPick();
 
@@ -203,14 +203,117 @@ describe("the Add a book window", () => {
       within(second).getByRole("group", { name: "Продажное королевство" }),
     ).toBeInTheDocument();
     expect(within(second).getByRole("button", { name: "Have" })).toBeInTheDocument();
-    const third = within(others).getByText("Третья книга").closest("li")!;
-    expect(within(third).getByText("not out yet")).toBeInTheDocument();
-    expect(within(third).getByText("announced, 2027")).toBeInTheDocument();
-    expect(within(third).queryByRole("button", { name: "Have" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add" })).toBeEnabled();
+    expect(within(second).getByRole("button", { name: "Want" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    const third = within(others).getByRole("group", { name: "Третья книга" });
+    expect(within(third).getByRole("button", { name: "Want" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(within(third).getByRole("button", { name: "Have" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    const thirdRow = third.closest("li")!;
+    expect(within(thirdRow).getByText("announced, 2027")).toBeInTheDocument();
+    expect(within(thirdRow).queryByText("not out yet")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add 2 books" })).toBeEnabled();
   });
 
-  it("adds the book and the marked ones to a new series, then opens it with an Undo toast", async () => {
+  it("counts every marked book of the series on the button", async () => {
+    show();
+    await searchAndPick();
+    const others = await screen.findByRole("region", {
+      name: "Other books of the series · mark what you have",
+    });
+    expect(screen.getByRole("button", { name: "Add 2 books" })).toBeInTheDocument();
+
+    const second = within(others).getByRole("group", { name: "Продажное королевство" });
+    fireEvent.click(within(second).getByRole("button", { name: "Have" }));
+    expect(screen.getByRole("button", { name: "Add 3 books" })).toBeInTheDocument();
+
+    const third = within(others).getByRole("group", { name: "Третья книга" });
+    fireEvent.click(within(third).getByRole("button", { name: "Want" }));
+    expect(screen.getByRole("button", { name: "Add 2 books" })).toBeInTheDocument();
+    fireEvent.click(within(third).getByRole("button", { name: "Have" }));
+    expect(screen.getByRole("button", { name: "Add 3 books" })).toBeInTheDocument();
+  });
+
+  it("keeps a cleared unreleased book as an expected number of the new series", async () => {
+    show();
+    await searchAndPick();
+    const others = await screen.findByRole("region", {
+      name: "Other books of the series · mark what you have",
+    });
+    const third = within(others).getByRole("group", { name: "Третья книга" });
+    fireEvent.click(within(third).getByRole("button", { name: "Want" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/new-series"));
+    expect(sent("POST", "/api/series")[0].body).toEqual({
+      title: "Шестерка воронов",
+      author: "Ли Бардуго",
+      status: "complete",
+      expected: [{ number: 3, expectedYear: 2027, source: "ai" }],
+    });
+    expect(sent("POST", "/api/books")).toHaveLength(1);
+  });
+
+  it("does not expect the picked book's own number when the lookup calls it unreleased", async () => {
+    world.lookup = {
+      body: {
+        ...SIX,
+        series: {
+          ...SIX.series,
+          books: [
+            { number: 1, title: "Шестерка воронов", released: false, expectedYear: 2026 },
+            ...SIX.series.books.slice(1),
+          ],
+        },
+      },
+    };
+    show();
+    await searchAndPick();
+    fireEvent.click(
+      within(await screen.findByRole("group", { name: "Третья книга" })).getByRole("button", {
+        name: "Want",
+      }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/new-series"));
+    expect(sent("POST", "/api/series")[0].body).toMatchObject({
+      expected: [{ number: 3, expectedYear: 2027, source: "ai" }],
+    });
+  });
+
+  it("adds an unreleased book marked Have to the library, since the lookup may be wrong about it", async () => {
+    show();
+    await searchAndPick();
+    const others = await screen.findByRole("region", {
+      name: "Other books of the series · mark what you have",
+    });
+    const third = within(others).getByRole("group", { name: "Третья книга" });
+    fireEvent.click(within(third).getByRole("button", { name: "Have" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 books" }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/new-series"));
+    expect(sent("POST", "/api/series")[0].body).not.toHaveProperty("expected");
+    expect(sent("POST", "/api/books")[1].body).toEqual({
+      title: "Третья книга",
+      author: "Ли Бардуго",
+      ownership: "owned",
+      seriesNumber: 3,
+      seriesId: "new-series",
+    });
+  });
+
+  it("adds the book, the marked ones and the unreleased one to a new series, the unreleased one to the wishlist and not as expected, then opens it with an Undo toast", async () => {
     show();
     await searchAndPick();
     const others = await screen.findByRole("region", {
@@ -219,14 +322,13 @@ describe("the Add a book window", () => {
     const second = within(others).getByText("Продажное королевство").closest("li")!;
     fireEvent.click(within(second).getByRole("button", { name: "Want" }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Add 2 books" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 3 books" }));
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/new-series"));
     expect(sent("POST", "/api/series")[0].body).toEqual({
       title: "Шестерка воронов",
       author: "Ли Бардуго",
       status: "complete",
-      expected: [{ number: 3, expectedYear: 2027, source: "ai" }],
     });
     expect(sent("POST", "/api/books").map((call) => call.body)).toEqual([
       {
@@ -244,14 +346,21 @@ describe("the Add a book window", () => {
         seriesNumber: 2,
         seriesId: "new-series",
       },
+      {
+        title: "Третья книга",
+        author: "Ли Бардуго",
+        ownership: "wanted",
+        seriesNumber: 3,
+        seriesId: "new-series",
+      },
     ]);
-    expect(await screen.findByText("Added 2 books to “Шестерка воронов”")).toBeInTheDocument();
+    expect(await screen.findByText("Added 3 books to “Шестерка воронов”")).toBeInTheDocument();
   });
 
-  it("undoes the add: deletes the new books and the new series, and goes back to the page it was opened from", async () => {
+  it("undoes the add: deletes the new books, the wanted unreleased one too, and the new series, and goes back to the page it was opened from", async () => {
     show();
     await searchAndPick();
-    fireEvent.click(await screen.findByRole("button", { name: "Add" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add 2 books" }));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/new-series"));
     window.history.replaceState({}, "", "/series/new-series");
 
@@ -260,6 +369,7 @@ describe("the Add a book window", () => {
     await waitFor(() => expect(router.back).toHaveBeenCalledOnce());
     expect(router.replace).toHaveBeenCalledTimes(1);
     expect(sent("DELETE", "/api/books/new-book-1")).toHaveLength(1);
+    expect(sent("DELETE", "/api/books/new-book-2")).toHaveLength(1);
     expect(sent("DELETE", "/api/series/new-series")).toHaveLength(1);
   });
 
@@ -343,6 +453,11 @@ describe("the Add a book window", () => {
     });
     const second = within(others).getByText("Продажное королевство").closest("li")!;
     expect(within(second).getByText("on your shelf")).toBeInTheDocument();
+    fireEvent.click(
+      within(within(others).getByRole("group", { name: "Третья книга" })).getByRole("button", {
+        name: "Want",
+      }),
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
 
@@ -362,7 +477,12 @@ describe("the Add a book window", () => {
     world.series = [own];
     show();
     await searchAndPick();
-    fireEvent.click(await screen.findByRole("button", { name: "Add" }));
+    fireEvent.click(
+      within(await screen.findByRole("group", { name: "Третья книга" })).getByRole("button", {
+        name: "Want",
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/own"));
 
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
@@ -451,7 +571,7 @@ describe("the Add a book window", () => {
 
     const card = await screen.findByRole("region", { name: "Шестерка воронов" });
     expect(within(card).getByText("#1 is already in the series")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 books" }));
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/own"));
     expect(sent("POST", "/api/books")[0].body).toMatchObject({ seriesId: "own", seriesNumber: 1 });
@@ -601,7 +721,7 @@ describe("the Add a book window", () => {
         name: "Have",
       }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Add 2 books" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 3 books" }));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/new-series"));
     world.failDeleteOf = "new-book-2";
 
@@ -613,6 +733,7 @@ describe("the Add a book window", () => {
     await waitFor(() => expect(sent("DELETE", "/api/series/new-series")).toHaveLength(1));
     expect(sent("DELETE", "/api/books/new-book-1")).toHaveLength(1);
     expect(sent("DELETE", "/api/books/new-book-2")).toHaveLength(2);
+    expect(sent("DELETE", "/api/books/new-book-3")).toHaveLength(1);
   });
 
   it("does not expect a number the reader already has on the shelf", async () => {
@@ -689,7 +810,7 @@ describe("the Add a book window", () => {
       }),
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Add 2 books" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 3 books" }));
 
     expect(
       await screen.findByText(/Could not add the book. Nothing was saved./),
@@ -713,7 +834,7 @@ describe("the Add a book window", () => {
         name: "Have",
       }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Add 2 books" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 3 books" }));
 
     expect(
       await screen.findByText(/Not all the books were added, and some may have been saved./),
@@ -745,7 +866,7 @@ describe("the Add a book window", () => {
       return fetchNow(...args);
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 books" }));
 
     expect(await screen.findByRole("button", { name: "Adding…" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
@@ -900,8 +1021,13 @@ describe("the window in other languages", () => {
         name: "Хочу",
       }),
     );
-    expect(screen.getByRole("button", { name: "Добавить 2 книги" })).toBeInTheDocument();
-    expect(within(others).getByText("ещё не вышла")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Добавить 3 книги" })).toBeInTheDocument();
+    const third = within(others).getByRole("group", { name: "Третья книга" });
+    expect(within(third).getByRole("button", { name: "Хочу" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(within(others).getByText("анонс, 2027")).toBeInTheDocument();
   });
 
   it("speaks Ukrainian on the series card, says книжка and counts the books", async () => {
@@ -922,6 +1048,6 @@ describe("the window in other languages", () => {
         name: "Хочу",
       }),
     );
-    expect(screen.getByRole("button", { name: "Додати 2 книжки" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Додати 3 книжки" })).toBeInTheDocument();
   });
 });

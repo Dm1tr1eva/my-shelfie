@@ -63,7 +63,6 @@ export const add: Localized<typeof en> = {
     another: "Інша серія",
     standalone: "Окрема книжка",
     othersHeading: "Інші книжки серії · позначте, що є",
-    notOut: "ще не вийшла",
     announced: "анонс, {year}",
     onShelf: "уже на полиці",
     numberTaken: "#{number} вже є в серії",

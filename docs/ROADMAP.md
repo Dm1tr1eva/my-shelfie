@@ -274,7 +274,12 @@ in steps, each on its own branch:
    account returns to the page the reader was sent from; the return address is checked against
    our origin with a URL parser, so another site is never a target —
    [designs/sign-in-again.md](designs/sign-in-again.md)
-21. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
+21. ✅ **Unreleased books of a series, 2026-12-04** — every other book on the series card has
+   Have / Want, an unreleased one starts on Want and is added to the wishlist as an ordinary
+   book (its number no longer goes to `expected`; cleared, it does), so "Add N books" counts the
+   whole series. The lookup's `released` flag proved wrong once and no longer hides anything —
+   [designs/add-unreleased.md](designs/add-unreleased.md), [features/add-book.md](features/add-book.md)
+22. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
    wishlist or the library after "Add N books", like every other closing by an action (see the
    trade-off in [features/interaction-states.md](features/interaction-states.md)); the rest to be
    planned
