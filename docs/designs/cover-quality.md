@@ -24,8 +24,9 @@ bytes at `zoom=1`, unchanged by `fife`; no volume with a thumbnail returned it.
 
 ## Out of scope
 
-Covers pasted as links (only `books.google.*/books/content` URLs change); `sm` covers (40 CSS
-px: 128 is over 3×); the lightbox itself and the new sizes (their own branch); storing images.
+Other pasted links (only `books.google.*` `/books/content` and `/books/publisher/content`
+change: 1229 search thumbnails all used the first, the second serves the same images); `sm`
+(40 CSS px: 128 is over 3×); the lightbox and the new sizes (their own branch); storing images.
 
 ## Scale assumptions
 
@@ -44,27 +45,26 @@ A cover that passed carries `data-large-cover`. The lightbox (its own branch) us
 `fife=w800-h1200` and is offered only for such a cover, so the wrong pages never reach it; a
 cover that fell back to 128 is not a button.
 
-The server lost: the check needs the loaded image, a fetch per cover; saved books would need a
-migration. `volumes/{id}` lost: a quota request per book, and the same wrong pages as `zoom`.
+The server lost: the check needs the loaded image, and saved books a migration. `volumes/{id}`
+lost: a quota request per book, and the same wrong pages as `zoom`.
 
 **Terms.** The Branding Guidelines say "You must not alter results or content made available
 through the Google Books API Family", and the APIs Terms forbid modified or derivative content.
-Neither mentions URL parameters. Decision (accepted by the author): we only use URLs Google
-serves at sizes it offers itself, never copies (APIs Terms 5(e)); `fife` is undocumented, and if
-Google drops it the fallback shows today's thumbnail.
+Neither mentions URL parameters, and Google documents the `imageLinks` sizes, not `fife`.
+Our reading, not Google's word, accepted by the author: asking Google's own URL for a size
+does not alter the content, and we keep no copies (APIs Terms 5(e)). If `fife` goes, the
+fallback shows today's thumbnail.
 
 ## Trade-offs accepted
 
 - 36 correct 300-px scans stay at 128: telling them from a wrong page needs pixels, not size.
 - About 30 KB more per cover, lazily loaded; a scan costs two requests.
-- Google's "image not available" is not detected: no volume with a thumbnail returned it, so
-  there is no real trigger yet.
+- Google's "image not available" is not detected: no volume with a thumbnail returned it.
 
 ## Cost
 
 `client/components/book-cover.tsx` (about 30 lines), its test, `docs/features/books.md`. No
 server change. The cover-sizes branch also edits `book-cover.tsx`, so one rebases on the other.
-The `reveal` fade becomes the default for Google covers.
 
 ## Open questions
 
