@@ -34,7 +34,15 @@ function answer(books: LookupBook[], status: LookupSeries["status"] = "ongoing")
 }
 
 function form(overrides: Partial<FillForm> = {}): FillForm {
-  return { status: "ongoing", total: "", expected: [], ...overrides };
+  return {
+    status: "ongoing",
+    total: "",
+    expected: [],
+    age: "none",
+    genres: [],
+    tropes: [],
+    ...overrides,
+  };
 }
 
 function ai(number: number, year = ""): ExpectedDraft {
@@ -200,6 +208,86 @@ describe("accepting an AI suggestion", () => {
       applySuggestion(typed, [], { kind: "removeExpected", number: 4, reason: "out" }),
     ).toBeNull();
     expect(applySuggestion(typed, owned, { kind: "addExpected", number: 2 })).toBeNull();
+  });
+});
+
+describe("AI suggestions for the genres, tropes and age of a series", () => {
+  const tagged: LookupSeries = {
+    ...answer([out(1)]),
+    genres: ["Fantasy", "Young adult"],
+    tropes: ["Найденная семья", "Ограбление"],
+    age: "16",
+  };
+
+  function tags(suggestions: ReturnType<typeof suggestionsFor>) {
+    return suggestions.filter((item) => ["age", "genres", "tropes"].includes(item.kind));
+  }
+
+  it("suggests the age, the genres and the tropes when each field is empty", () => {
+    expect(tags(suggestionsFor(form(), [], tagged, "high"))).toEqual([
+      { kind: "age", age: "16" },
+      { kind: "genres", genres: ["Fantasy", "Young adult"] },
+      { kind: "tropes", tropes: ["Найденная семья", "Ограбление"] },
+    ]);
+  });
+
+  it("suggests nothing for a field that is already filled", () => {
+    const filled = form({ age: "12", genres: ["Horror"], tropes: ["Heist"] });
+
+    expect(tags(suggestionsFor(filled, [], tagged, "high"))).toEqual([]);
+  });
+
+  it("suggests nothing the answer does not have", () => {
+    const bare = { ...answer([out(1)]), genres: [], tropes: [] };
+
+    expect(tags(suggestionsFor(form(), [], bare, "high"))).toEqual([]);
+    expect(tags(suggestionsFor(form(), [], answer([out(1)]), "high"))).toEqual([]);
+  });
+
+  it("suggests no tags when the answer is unsure", () => {
+    expect(tags(suggestionsFor(form(), [], tagged, "low"))).toEqual([]);
+    expect(tags(suggestionsFor(form(), [], tagged, "medium"))).toHaveLength(3);
+  });
+
+  it("writes a trope the reader already has in the reader's spelling, ignoring case and ё", () => {
+    const answered = { ...tagged, tropes: ["НАЙДЕННАЯ СЕМЬЯ", "Ещё один шанс", "Ограбление"] };
+
+    const [suggestion] = tags(
+      suggestionsFor(form({ age: "18", genres: ["Horror"] }), [], answered, "high", [
+        "найденная семья",
+        "Еще один шанс",
+      ]),
+    );
+
+    expect(suggestion).toEqual({
+      kind: "tropes",
+      tropes: ["найденная семья", "Еще один шанс", "Ограбление"],
+    });
+  });
+
+  it("offers a trope once when two of the answer's spellings differ only in ё", () => {
+    const answered = { ...tagged, tropes: ["Ёлка", "елка"] };
+
+    const [suggestion] = tags(
+      suggestionsFor(form({ age: "18", genres: ["Horror"] }), [], answered, "high"),
+    );
+
+    expect(suggestion).toEqual({ kind: "tropes", tropes: ["Ёлка"] });
+  });
+
+  it("puts an accepted tag into the form, and refuses once the field was filled", () => {
+    expect(applySuggestion(form(), [], { kind: "age", age: "18" })?.age).toBe("18");
+    expect(applySuggestion(form(), [], { kind: "genres", genres: ["Horror"] })?.genres).toEqual([
+      "Horror",
+    ]);
+    expect(applySuggestion(form(), [], { kind: "tropes", tropes: ["Heist"] })?.tropes).toEqual([
+      "Heist",
+    ]);
+
+    const filled = form({ age: "12", genres: ["Fantasy"], tropes: ["Rivals"] });
+    expect(applySuggestion(filled, [], { kind: "age", age: "18" })).toBeNull();
+    expect(applySuggestion(filled, [], { kind: "genres", genres: ["Horror"] })).toBeNull();
+    expect(applySuggestion(filled, [], { kind: "tropes", tropes: ["Heist"] })).toBeNull();
   });
 });
 

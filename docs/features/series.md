@@ -99,6 +99,12 @@ or wanted, is missing, and each run of them is one dashed gap tile, which shows 
     has no book and no entry is added with its year; an `ai` entry with another year gets the
     new year; an `ai` entry the answer lists as out, or whose number now has a book, is removed.
     A `manual` or `fantlab` entry is never touched; an `ai` entry the answer omits stays.
+  - Age, Genres, Tropes, only when the answer's confidence is not `low` and the field is empty
+    (Not set, no genre, no trope): the answer's `age` as `12+`, `16+` or `18+`; its genres,
+    translated; its tropes as chips. A trope the reader already has on a book or a series
+    (compared ignoring case and `ё`) is offered in the reader's spelling, so the trope filter
+    does not get it twice. The row is accepted whole; one trope is removed in the Tropes field
+    after ✓. Design: [series-ai-tags.md](../designs/series-ai-tags.md).
 
   The panel says "Found: <name> (<original>)" with up to two sources, "AI filled N fields", the
   hint, Reject all and Accept all, one row per suggestion with ✓ and ✕ (a burgundy bar on the
@@ -170,6 +176,10 @@ Design: [../designs/custom-genres.md](../designs/custom-genres.md).
 - **A fill cancelled with Cancel still counts toward the daily lookup limit**; the request has
   already gone out.
 - **AI never suggests "Readable now"**, and only raises the count.
+- **AI adds nothing to a filled genre, trope or age field**, even when the answer has more.
+- **AI tropes are in the edition's language**, and often missing: the pages the lookup reads
+  (FantLab, LitRes, publishers) rarely name tropes, so the row appears for few series (2 of 9
+  in the 2026-12-04 run).
 - **The number of a book added from "Add a book to the series" is the window's guess**: the
   first missing number or the whole number after the highest. Slot mode has no number field, and the
   book panel shows a book's number without editing it; removing the series chip (×) leads to

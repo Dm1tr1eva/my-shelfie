@@ -66,5 +66,8 @@ matching, rows, i18n ×3. About 350 lines, no dependency.
 
 ## Open questions
 
-- Tropes in the edition's language, or always in English (the usual trope names)?
-- Should a filled genre list get missing preset genres added, rather than nothing?
+Answered: tropes in the edition's language; a filled genre list gets nothing.
+
+## As built
+
+Reader's tropes come from the books and series already loaded (what `/api/tropes` returns).

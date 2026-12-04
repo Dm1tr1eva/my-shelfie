@@ -18,11 +18,16 @@ export type LookupBook = {
 
 export type LookupFoundAs = { title: string; author: string };
 
+export type LookupAge = "12" | "16" | "18";
+
 export type LookupSeries = {
   name: string;
   originalName?: string;
   status: LookupSeriesStatus;
   books: LookupBook[];
+  genres?: string[];
+  tropes?: string[];
+  age?: LookupAge;
 };
 
 export type LookupResult =

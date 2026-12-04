@@ -340,9 +340,10 @@ in steps, each on its own branch:
    the count and expected numbers from series lookup, each accepted (✓) or rejected (✕) and
    saved only with Done; expected numbers are edited by hand in the same form —
    [designs/series-ai-fill.md](designs/series-ai-fill.md), [features/series.md](features/series.md)
-32. ⬜ **AI fills genres, tropes and age of a series** — new fields in the series lookup answer,
-   parsed leniently so one bad field cannot void the answer the Add a book window relies on;
-   follows step 31 ([designs/series-ai-fill.md](designs/series-ai-fill.md), Out of scope)
+32. ✅ **AI fills genres, tropes and age of a series, 2026-12-04** — the series lookup answer
+   carries preset genres, tropes and the publisher's age mark, each parsed on its own so a bad
+   field cannot void the answer; "Fill empty fields with AI" suggests them for empty fields only —
+   [designs/series-ai-tags.md](designs/series-ai-tags.md), [features/series.md](features/series.md)
 33. ⬜ **"Write with AI" for an annotation** — the model's text is generated on request, never
    stored in the shared cache, and becomes the user's own only on ✓ and Done; follows step 32
    ([designs/series-ai-fill.md](designs/series-ai-fill.md), Out of scope)

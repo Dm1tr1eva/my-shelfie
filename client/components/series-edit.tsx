@@ -18,7 +18,13 @@ import { useT } from "@/lib/i18n";
 import { useDomain } from "@/lib/i18n/domain";
 import { failureText, translateError } from "@/lib/i18n/server-errors";
 import { isWholeIn } from "@/lib/numbers";
-import { SERIES_STATUSES, useSeriesActions, type Series, type SeriesStatus } from "@/lib/series";
+import {
+  SERIES_STATUSES,
+  useSeriesActions,
+  useSeriesList,
+  type Series,
+  type SeriesStatus,
+} from "@/lib/series";
 import {
   TOTAL_MAX,
   applySuggestion,
@@ -120,6 +126,7 @@ function SeriesForm({
   const { updateSeries, deleteSeries } = useSeriesActions();
   const closeOverlay = useOverlayClose(onClose);
   const { books } = useBooks();
+  const { series: seriesList } = useSeriesList();
   const [title, setTitle] = useState(series.title);
   const [author, setAuthor] = useState(series.author ?? "");
   const [status, setStatus] = useState<SeriesStatus>(series.status);
@@ -133,17 +140,17 @@ function SeriesForm({
   const [expected, setExpected] = useState(() => draftsOf(series.expected));
   const [fill, setFill] = useState<FillState>({ state: "idle" });
   const asked = useRef<AbortController | null>(null);
-  const latest = useRef<FillForm>({ status, total, expected });
+  const latest = useRef<FillForm>({ status, total, expected, age, genres, tropes });
   const translate = useRef(t);
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [asking, setAsking] = useState(false);
 
-  const form: FillForm = { status, total, expected };
+  const form: FillForm = { status, total, expected, age, genres, tropes };
 
   useEffect(() => {
-    latest.current = { status, total, expected };
+    latest.current = { status, total, expected, age, genres, tropes };
     translate.current = t;
   });
 
@@ -158,6 +165,10 @@ function SeriesForm({
   );
 
   const suggestions = tropeSuggestions(books);
+  const knownTropes = [
+    ...suggestions.map((item) => item.name),
+    ...seriesList.flatMap((item) => item.tropes),
+  ];
 
   function stopAsking() {
     asked.current?.abort();
@@ -186,6 +197,7 @@ function SeriesForm({
           seriesBooks,
           result.series,
           result.confidence,
+          knownTropes,
         );
         setFill(
           pending.length === 0 ? { state: "nothing", found } : { state: "review", found, pending },
@@ -208,6 +220,9 @@ function SeriesForm({
     setStatus(next.status);
     setTotal(next.total);
     setExpected(next.expected);
+    setAge(next.age);
+    setGenres(next.genres);
+    setTropes(next.tropes);
   }
 
   function accept(suggestion: Suggestion) {

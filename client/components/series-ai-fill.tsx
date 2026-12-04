@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import { TropeChip } from "@/components/chips";
 import { CheckIcon, SparkleIcon, XIcon } from "@/components/icons";
 import { LookupSources } from "@/components/lookup-sources";
 import { useT } from "@/lib/i18n";
@@ -86,6 +87,19 @@ function useDescribe(form: FillForm) {
             { number: suggestion.number },
           ),
         };
+      case "age":
+        return { label: t("series.page.form.age"), value: `${suggestion.age}+` };
+      case "genres":
+        return {
+          label: t("book.genres.label"),
+          value: suggestion.genres.map(domain.genre).join(", "),
+        };
+      case "tropes":
+        return {
+          label: t("series.page.form.tropes"),
+          value: suggestion.tropes.join(", "),
+          chips: suggestion.tropes,
+        };
     }
   };
 }
@@ -93,12 +107,14 @@ function useDescribe(form: FillForm) {
 function AISuggestionRow({
   label,
   value,
+  chips,
   onAccept,
   onDone,
   leaveAll,
 }: {
   label: string;
   value: string;
+  chips?: string[];
   onAccept: () => void;
   onDone: () => void;
   leaveAll: (() => void) | null;
@@ -125,7 +141,17 @@ function AISuggestionRow({
     >
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 md:grid md:grid-cols-[136px_minmax(0,1fr)] md:items-center md:gap-4">
         <span className="text-sm font-medium text-muted">{label}</span>
-        <span className="font-semibold text-ink">{value}</span>
+        {chips ? (
+          <ul className="flex flex-wrap gap-1.5">
+            {chips.map((chip) => (
+              <li key={chip}>
+                <TropeChip trope={chip} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <span className="font-semibold text-ink">{value}</span>
+        )}
       </div>
       <span className="flex shrink-0 gap-1.5">
         <button
@@ -313,13 +339,14 @@ export function AIFillPanel({
           </div>
           <ul>
             {fill.pending.map((suggestion) => {
-              const { label, value } = describe(suggestion);
+              const { label, value, chips } = describe(suggestion);
               const last = fill.pending.length === 1;
               return (
                 <AISuggestionRow
                   key={suggestionKey(suggestion)}
                   label={label}
                   value={value}
+                  chips={chips}
                   onAccept={() => onAccept(suggestion)}
                   onDone={() => onResolved(suggestion)}
                   leaveAll={last ? () => close() : null}

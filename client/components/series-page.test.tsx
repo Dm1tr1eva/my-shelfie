@@ -901,6 +901,9 @@ describe("SeriesPage", () => {
           coming(6),
           coming(7, 2031),
         ],
+        genres: ["Fantasy", "Young adult"],
+        tropes: ["found family", "Heist"],
+        age: "18",
       },
       confidence: "high",
       sources: [{ url: "https://example.org/roots", domain: "example.org" }],
@@ -1012,6 +1015,93 @@ describe("SeriesPage", () => {
           ],
         }),
       );
+    });
+
+    describe("genres, tropes and age", () => {
+      const BARE = series({ ...SAGA, ageRating: "none", genres: [], tropes: [] });
+      const READER_BOOKS = [
+        ...BOOKS,
+        book({ id: "other", title: "Other", tropes: ["Found Family"] }),
+      ];
+
+      it("suggests them for empty fields, tropes as chips in the reader's spelling", async () => {
+        await open(BARE, { books: READER_BOOKS, onLookup: () => ({ body: ANSWER }) });
+        const form = await editing();
+
+        fireEvent.click(fillButton(form));
+        await within(form).findByText(/AI filled/);
+
+        expect(
+          within(form)
+            .getAllByRole("button", { name: /^Accept: (Age|Genres|Tropes)/ })
+            .map((button) => button.getAttribute("aria-label")),
+        ).toEqual([
+          "Accept: Age, 18+",
+          "Accept: Genres, Fantasy, Young adult",
+          "Accept: Tropes, Found Family, Heist",
+        ]);
+        const row = within(form)
+          .getByRole("button", { name: /^Accept: Tropes/ })
+          .closest("li") as HTMLElement;
+        expect(
+          within(row)
+            .getAllByRole("listitem")
+            .map((chip) => chip.textContent),
+        ).toEqual(["Found Family", "Heist"]);
+      });
+
+      it("puts accepted ones into the form and saves them with Done", async () => {
+        const calls = await open(BARE, { onLookup: () => ({ body: ANSWER }) });
+        const form = await editing();
+        fireEvent.click(fillButton(form));
+        await within(form).findByText(/AI filled/);
+
+        fireEvent.click(within(form).getByRole("button", { name: /^Accept: Age/ }));
+        fireEvent.click(within(form).getByRole("button", { name: /^Accept: Genres/ }));
+        fireEvent.click(within(form).getByRole("button", { name: /^Accept: Tropes/ }));
+        expect(within(form).getByRole("radio", { name: "18+" })).toHaveAttribute(
+          "aria-checked",
+          "true",
+        );
+        fireEvent.click(within(form).getByRole("button", { name: "Done" }));
+
+        await waitFor(() =>
+          expect(patches(calls)[0]).toMatchObject({
+            ageRating: "18",
+            genres: ["Fantasy", "Young adult"],
+            tropes: ["found family", "Heist"],
+          }),
+        );
+      });
+
+      it("keeps a trope typed before Accept instead of the suggested ones", async () => {
+        let answer: () => void = () => {};
+        const wait = new Promise((resolve) => (answer = () => resolve(null)));
+        const calls = await open(BARE, { onLookup: () => ({ body: ANSWER, wait }) });
+        const form = await editing();
+        fireEvent.click(fillButton(form));
+        await act(async () => answer());
+        await within(form).findByText(/AI filled/);
+
+        const tropes = within(form).getByRole("textbox", { name: "Tropes" });
+        fireEvent.change(tropes, { target: { value: "rivals" } });
+        fireEvent.keyDown(tropes, { key: "Enter" });
+        fireEvent.click(within(form).getByRole("button", { name: /^Accept: Tropes/ }));
+        fireEvent.click(within(form).getByRole("button", { name: "Done" }));
+
+        await waitFor(() => expect(patches(calls)[0]).toMatchObject({ tropes: ["rivals"] }));
+      });
+
+      it("suggests none of them when the answer is unsure", async () => {
+        await open(BARE, { onLookup: () => ({ body: { ...ANSWER, confidence: "low" } }) });
+        const form = await editing();
+        fireEvent.click(fillButton(form));
+        await within(form).findByText(/AI filled/);
+
+        expect(
+          within(form).queryByRole("button", { name: /^Accept: (Age|Genres|Tropes)/ }),
+        ).toBeNull();
+      });
     });
 
     it("never overwrites what was filled in while it thought or after it answered", async () => {
