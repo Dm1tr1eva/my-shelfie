@@ -3,6 +3,7 @@ const crypto = require("node:crypto");
 const seriesLookupRepository = require("../repositories/seriesLookupRepository");
 const seriesLookupUsageRepository = require("../repositories/seriesLookupUsageRepository");
 const seriesLookupProvider = require("./seriesLookup/provider");
+const { withPickedNumber } = require("./seriesLookup/pickedBook");
 const { readSeriesLookupConfig } = require("../config/seriesLookup");
 const { HttpError } = require("../errors/httpError");
 const { isOutEverywhere } = require("../constants/seriesLookup");
@@ -182,7 +183,7 @@ async function lookUpSeries(userId, query, now = new Date()) {
   logModelCall(provider, model, outcome);
 
   if (!outcome.answer) return { result: "unknown" };
-  return store(bookKey, query, outcome.answer, now);
+  return store(bookKey, query, withPickedNumber(query, outcome.answer), now);
 }
 
 module.exports = { lookUpSeries };

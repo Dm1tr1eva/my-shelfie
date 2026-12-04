@@ -296,6 +296,105 @@ describe("POST /api/series/lookup", () => {
     );
   });
 
+  describe("when the model gives no number for the book that was picked", () => {
+    const AUTHORS = ["Вікторія Задорська"];
+    const UKRAINIAN = { original: true, ru: false, uk: true };
+    const IRIY = {
+      series: "Ірій",
+      seriesOriginal: "Ірій",
+      number: null,
+      books: [
+        { number: 1, title: "Гряде Велике Полювання", published: UKRAINIAN, expectedYear: null },
+      ],
+      status: "ongoing",
+      confidence: "medium",
+      sources: [SOURCE],
+    };
+    const SECOND = { number: 2, title: "Друга книга", published: UKRAINIAN, expectedYear: null };
+
+    it("takes the only book out of a series named by the picked title as that book", async () => {
+      const cookie = await signIn("reader@example.com");
+      modelAnswers(IRIY);
+
+      const response = await lookUp(cookie, { title: "Ірій", authors: AUTHORS });
+      const again = await lookUp(cookie, { title: "Ірій", authors: AUTHORS, language: "uk" });
+
+      assert.equal(response.body.number, 1);
+      assert.equal(again.body.number, 1);
+      assert.equal(calls.length, 1);
+    });
+
+    it("counts only books that are out, not the announced next one", async () => {
+      const cookie = await signIn("reader@example.com");
+      modelAnswers({
+        ...IRIY,
+        books: [...IRIY.books, { ...SECOND, published: NOWHERE, expectedYear: 2027 }],
+      });
+
+      const response = await lookUp(cookie, { title: "Ірій", authors: AUTHORS });
+
+      assert.equal(response.body.number, 1);
+    });
+
+    it("leaves a picked title that is neither the series nor one of its books without a number", async () => {
+      const cookie = await signIn("reader@example.com");
+      modelAnswers(IRIY);
+
+      const response = await lookUp(cookie, { title: "Легенди Ірію", authors: AUTHORS });
+
+      assert.equal(response.body.number, undefined);
+    });
+
+    it("finds the book whose title the picked title and subtitle hold", async () => {
+      const cookie = await signIn("reader@example.com");
+      modelAnswers({ ...IRIY, books: [...IRIY.books, SECOND] });
+
+      const response = await lookUp(cookie, {
+        title: "Ірій",
+        subtitle: "Книга І. Гряде велике полювання",
+        authors: AUTHORS,
+      });
+
+      assert.equal(response.body.number, 1);
+    });
+
+    it("gives no number when the picked title holds the titles of two books", async () => {
+      const cookie = await signIn("reader@example.com");
+      modelAnswers({ ...IRIY, books: [...IRIY.books, SECOND] });
+
+      const response = await lookUp(cookie, {
+        title: "Ірій: Гряде Велике Полювання. Друга книга",
+        authors: AUTHORS,
+      });
+
+      assert.equal(response.body.number, undefined);
+    });
+
+    it("gives no number when the picked title names a series with two books out", async () => {
+      const cookie = await signIn("reader@example.com");
+      modelAnswers({ ...IRIY, books: [...IRIY.books, SECOND] });
+
+      const response = await lookUp(cookie, { title: "Ірій", authors: AUTHORS });
+
+      assert.equal(response.body.number, undefined);
+    });
+
+    it("does not match a book title inside a longer word", async () => {
+      const cookie = await signIn("reader@example.com");
+      modelAnswers({
+        ...IRIY,
+        books: [
+          { ...SECOND, number: 1, title: "Ірій" },
+          { ...SECOND, title: "Інша" },
+        ],
+      });
+
+      const response = await lookUp(cookie, { title: "Ірійська легенда", authors: AUTHORS });
+
+      assert.equal(response.body.number, undefined);
+    });
+  });
+
   describe("a series cached before it said in which languages a book is out", () => {
     async function cacheTheOldWay(cookie) {
       modelAnswers(SIX_OF_CROWS);
