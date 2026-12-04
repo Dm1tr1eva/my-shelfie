@@ -148,7 +148,7 @@ async function main() {
     console.log(
       `#${ref.id} ${ref.title}: ${answer ? (answer.series ?? "standalone") : `unknown (${outcome.reason})`}` +
         ` n=${answer?.number ?? "-"} [${books ?? ""}] ${answer?.status ?? ""} ${answer?.confidence ?? ""}` +
-        ` | ${JSON.stringify(row.score)} | ${outcome.usage.searches} searches $${row.cost.toFixed(4)} ${row.seconds.toFixed(1)}s`,
+        ` | ${JSON.stringify(row.score)} | ${outcome.usage.searches} searches ${outcome.usage.outputTokens} output tokens $${row.cost.toFixed(4)} ${row.seconds.toFixed(1)}s`,
     );
     for (const [number, expected] of Object.entries(ref.editions ?? {})) {
       const book = answer?.books.find((entry) => entry.number === Number(number));

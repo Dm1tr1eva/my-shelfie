@@ -45,8 +45,10 @@ parsed answer or `null`, `reason` says why it is `null`. `prompt.js` and `answer
 provider; a second adapter reuses them and adds one entry to the provider's map.
 
 **The Anthropic adapter** (`anthropicAdapter.js`): model `SERIES_LOOKUP_MODEL` (default
-`claude-haiku-5-5`), effort `medium`, `max_tokens` 4000 (thinking and search queries count;
-the trial's largest lookup used 3182, its median 1699), tool `web_search_20260318` with
+`claude-haiku-5-5`), effort `medium`, `max_tokens` 6000 (thinking and search queries count;
+the trial's largest lookup used 3182, its median 1699; since each book says where it is out,
+the 15 books of Королевская кровь took 3643 on 2026-12-04, 9% under the old cap of 4000, so the
+cap went up to leave 39%; the 2000 more tokens cost at most $0.001 a lookup), tool `web_search_20260318` with
 `allowed_callers: ["direct"]` and `max_uses: 5`, no SDK retries, 45 s timeout. The JSON is read
 from the text after the last search block. One `pause_turn` is continued by sending the paused
 content back, with the same tool: the API counts the searches of earlier requests in a continued
@@ -163,7 +165,9 @@ at the existing entry and keeps the number from the answer.
   J. Maas").
 - **Two parallel misses for one series both call the model**; the first write stays.
 - **The model can miss a Russian or Ukrainian edition**, most often of a book out in the last
-  weeks (the 2026-12-04 run below). The prompt spends a search on each language, but a missed
+  weeks: the Ukrainian edition of A Court of Thorns and Roses #6, out a month earlier, was found
+  in 1 of 6 lookups across three prompt wordings, 1 of 2 with the wording kept (the 2026-12-04
+  run below). The prompt spends a search on each language, but a missed
   edition shows as "Russian only" or "original only"; it is a suggestion with its sources, like
   everything else here.
 - **Entries from before the languages were added are asked again once** (about $0.03 a series)
@@ -192,7 +196,8 @@ input tokens plus $0.01 per search.
 scores series, number, listed books and announced books as the November 2026 trial did, and,
 where a reference names `editions` for a book, each of its `original`, `ru` and `uk` flags. It
 runs only with `--run`, `--refs <file>` and `ANTHROPIC_API_KEY`, defaults to ten books, and
-prints the cost and the title of every book a reference names in `editions`. The trial's reference list is not in the repository: it is the author's own reading
+prints the searches, output tokens and cost of each lookup and the title of every book a
+reference names in `editions`. The trial's reference list is not in the repository: it is the author's own reading
 list and the repository is public.
 
 Run on 2026-11-26 with this prompt, on the trial's eight failures and four control books (12
@@ -229,8 +234,9 @@ so it would show as "original only"; both used all five searches. Two more looku
 alone ($0.24) tried a sentence on searching a recent book's editions by its own title: with it
 (kept), the Ukrainian lookup found «Двір розколотої гармонії» with `uk`, the Russian one did
 not; a stricter wording ("one search per language", dropped) did worse, the Ukrainian lookup
-calling #6 not out at all. On a book a few weeks old, Haiku's answer varies from run to run. In
-all, $0.84.
+calling #6 not out at all. On a book a few weeks old, Haiku's answer varies from run to run.
+One more lookup of Королевская кровь ($0.05) measured the output: 15 books, 4 searches, 3643
+tokens, which raised `max_tokens` to 6000. In all, $0.89.
 
 ## Recovery
 

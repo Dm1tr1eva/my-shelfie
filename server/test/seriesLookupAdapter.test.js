@@ -47,7 +47,7 @@ describe("the Anthropic series lookup adapter", () => {
         allowed_callers: ["direct"],
       },
     ]);
-    assert.equal(params.max_tokens, 4000);
+    assert.equal(params.max_tokens, 6000);
     assert.deepEqual(params.output_config, { effort: "medium" });
     assert.equal(params.output_config.format, undefined);
     assert.match(params.system, /The current date is 2026-11-26\./);
