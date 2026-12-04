@@ -24,6 +24,9 @@ languages: [../designs/lookup-languages.md](../designs/lookup-languages.md).
 - The cache holds no user id ([ADR 0001](../adr/0001-shared-reference-data.md)).
 - A fresh series entry is never overwritten: a later answer for the same series only replaces
   an entry whose `expiresAt` has passed.
+- A book's `published` is read leniently, as the quota is already spent: a missing or `null`
+  language is "not out", a language other than the three is ignored, and a book whose
+  `published` is absent or unreadable is left out of the list rather than failing the answer.
 - A book's `expectedYear` is kept only when it is out nowhere; `answer.js` drops it otherwise.
 - Only series entries of the current answer version (`LOOKUP_ANSWER_VERSION`, 2) are read; an
   entry of another version is replaced by the next lookup as if it had expired.
