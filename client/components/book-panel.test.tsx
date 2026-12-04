@@ -1774,6 +1774,180 @@ describe("BookPanel", () => {
       expect(await screen.findByRole("heading", { name: "Ash" })).toBeInTheDocument();
     });
 
+    it("shows the year after the author", async () => {
+      await open(book({ id: "b1", title: "Ash", author: "A. Writer", year: 2023 }));
+      expect(screen.getByText("A. Writer · 2023")).toBeInTheDocument();
+    });
+
+    it("shows the author alone when there is no year", async () => {
+      await open(book({ id: "b1", title: "Ash", author: "A. Writer" }));
+      expect(screen.getByText("A. Writer")).toBeInTheDocument();
+      expect(screen.queryByText(/A\. Writer ·/)).not.toBeInTheDocument();
+    });
+
+    it("changes the year beside the author with Enter, and undoes it from the toast", async () => {
+      const calls = await open(book({ id: "b1", title: "Ash", author: "A. Writer", year: 2023 }));
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const author = screen.getByRole("textbox", { name: "Author" });
+      const year = screen.getByRole("textbox", { name: "Year" });
+      expect(year).toHaveValue("2023");
+      expect(year).toHaveAttribute("inputmode", "numeric");
+
+      fireEvent.focus(author);
+      fireEvent.blur(author, { relatedTarget: year });
+      fireEvent.focus(year);
+      await later(60);
+      expect(patches(calls)).toEqual([]);
+
+      fireEvent.change(year, { target: { value: " 2019 " } });
+      fireEvent.keyDown(year, { key: "Enter" });
+
+      expect(await screen.findByText("A. Writer · 2019")).toBeInTheDocument();
+      expect(patches(calls)).toEqual([{ year: 2019 }]);
+      await waitFor(() => expect(screen.getByRole("button", { name: "Rename" })).toHaveFocus());
+
+      fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+      await waitFor(() => expect(patches(calls)).toEqual([{ year: 2019 }, { year: 2023 }]));
+      expect(await screen.findByText("A. Writer · 2023")).toBeInTheDocument();
+    });
+
+    it("gives a book a year it did not have, and sends nothing when the year is left as it was", async () => {
+      const calls = await open(book({ id: "b1", title: "Ash", author: "A. Writer" }));
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const year = screen.getByRole("textbox", { name: "Year" });
+      expect(year).toHaveValue("");
+      fireEvent.focus(year);
+      fireEvent.change(year, { target: { value: "1965" } });
+      fireEvent.keyDown(year, { key: "Enter" });
+
+      expect(await screen.findByText("A. Writer · 1965")).toBeInTheDocument();
+      expect(patches(calls)).toEqual([{ year: 1965 }]);
+
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const again = screen.getByRole("textbox", { name: "Year" });
+      fireEvent.focus(again);
+      fireEvent.keyDown(again, { key: "Enter" });
+      await waitFor(() => expect(screen.getByRole("button", { name: "Rename" })).toHaveFocus());
+      await later(60);
+      expect(patches(calls)).toEqual([{ year: 1965 }]);
+    });
+
+    it("clears the year when the field is emptied", async () => {
+      const calls = await open(book({ id: "b1", title: "Ash", author: "A. Writer", year: 2023 }));
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const year = screen.getByRole("textbox", { name: "Year" });
+      fireEvent.focus(year);
+      fireEvent.change(year, { target: { value: " " } });
+      fireEvent.blur(year, { relatedTarget: document.body });
+
+      await waitFor(() => expect(patches(calls)).toEqual([{ year: null }]));
+      expect(await screen.findByText("A. Writer")).toBeInTheDocument();
+      expect(screen.queryByText(/A\. Writer ·/)).not.toBeInTheDocument();
+    });
+
+    it("refuses a year that is not a whole number from 1000 to 2100: the old one comes back with a short error", async () => {
+      const calls = await open(book({ id: "b1", title: "Ash", author: "A. Writer", year: 2023 }));
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const year = screen.getByRole("textbox", { name: "Year" });
+      act(() => year.focus());
+
+      for (const text of ["999", "0999", "2101", "20x3", "1965.5", "0", "12345"]) {
+        fireEvent.change(year, { target: { value: text } });
+        fireEvent.keyDown(year, { key: "Enter" });
+
+        expect(await screen.findByRole("alert")).toHaveTextContent("A year from 1000 to 2100");
+        expect(year).toHaveValue("2023");
+        expect(year).toHaveAttribute("aria-invalid", "true");
+        expect(year).toHaveAccessibleDescription("A year from 1000 to 2100");
+        expect(year).toHaveFocus();
+      }
+      await later(60);
+      expect(patches(calls)).toEqual([]);
+
+      fireEvent.change(year, { target: { value: "2" } });
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(year).toHaveAttribute("aria-invalid", "false");
+    });
+
+    it("saves the title when leaving the fields with a wrong year, and says so under the author", async () => {
+      const calls = await open(book({ id: "b1", title: "Ash", author: "A. Writer", year: 2023 }));
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const title = screen.getByRole("textbox", { name: "Title" });
+      const year = screen.getByRole("textbox", { name: "Year" });
+      fireEvent.focus(title);
+      fireEvent.change(title, { target: { value: "Ember" } });
+      fireEvent.focus(year);
+      fireEvent.change(year, { target: { value: "3000" } });
+      fireEvent.blur(year, { relatedTarget: document.body });
+
+      expect(await screen.findByRole("heading", { name: "Ember" })).toBeInTheDocument();
+      expect(patches(calls)).toEqual([{ title: "Ember" }]);
+      expect(screen.getByText("A. Writer · 2023")).toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent("A year from 1000 to 2100");
+
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("sends nothing when the fields are left with only a wrong year", async () => {
+      const calls = await open(book({ id: "b1", title: "Ash", author: "A. Writer", year: 2023 }));
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const year = screen.getByRole("textbox", { name: "Year" });
+      fireEvent.focus(year);
+      fireEvent.change(year, { target: { value: "3000" } });
+      fireEvent.blur(year, { relatedTarget: document.body });
+
+      expect(await screen.findByText("A. Writer · 2023")).toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent("A year from 1000 to 2100");
+      await later(60);
+      expect(calls.filter((call) => call.method === "PATCH")).toEqual([]);
+    });
+
+    it("drops the year error once the rename is saved", async () => {
+      await open(book({ id: "b1", title: "Ash", author: "A. Writer", year: 2023 }));
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const year = screen.getByRole("textbox", { name: "Year" });
+      fireEvent.focus(year);
+      fireEvent.change(year, { target: { value: "3000" } });
+      fireEvent.keyDown(year, { key: "Enter" });
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+
+      const author = screen.getByRole("textbox", { name: "Author" });
+      fireEvent.focus(author);
+      fireEvent.change(author, { target: { value: "B. Writer" } });
+      fireEvent.keyDown(author, { key: "Enter" });
+
+      expect(await screen.findByText("B. Writer · 2023")).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("does not save a year put back with Escape when the panel closes", async () => {
+      const calls = await open(book({ id: "b1", title: "Ash", author: "A. Writer", year: 2023 }));
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const year = screen.getByRole("textbox", { name: "Year" });
+      fireEvent.focus(year);
+      fireEvent.change(year, { target: { value: "1999" } });
+      fireEvent.keyDown(year, { key: "Escape" });
+
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+      await waitFor(() => expect(router.back).toHaveBeenCalledOnce());
+      expect(patches(calls)).toEqual([]);
+    });
+
+    it("brings the year back with Escape", async () => {
+      const calls = await open(book({ id: "b1", title: "Ash", author: "A. Writer", year: 2023 }));
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const year = screen.getByRole("textbox", { name: "Year" });
+      fireEvent.focus(year);
+      fireEvent.change(year, { target: { value: "1999" } });
+      fireEvent.keyDown(year, { key: "Escape" });
+
+      expect(await screen.findByText("A. Writer · 2023")).toBeInTheDocument();
+      await later(60);
+      expect(patches(calls)).toEqual([]);
+    });
+
     it("changes the status and shows the rows of the new status", async () => {
       const calls = await open(book({ id: "b1", title: "Ash", status: "want" }));
 

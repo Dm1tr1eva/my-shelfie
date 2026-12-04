@@ -39,6 +39,8 @@ export const book = {
     title: "Title",
     author: "Author",
     titleRequired: "The book needs a title.",
+    year: "Year",
+    yearInvalid: "A year from {min} to {max}",
     cover: {
       change: "Change cover",
       enlarge: "Open the cover larger",

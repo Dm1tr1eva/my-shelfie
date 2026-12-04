@@ -55,6 +55,8 @@ export const book: Localized<typeof en> = {
     title: "Название",
     author: "Автор",
     titleRequired: "Нужно название книги.",
+    year: "Год",
+    yearInvalid: "Год от {min} до {max}",
     cover: {
       change: "Сменить обложку",
       enlarge: "Открыть обложку крупнее",

@@ -218,6 +218,7 @@ const CROOKED = {
   title: "Продажное королевство",
   authors: ["Ли Бардуго"],
   coverUrl: "https://books.google.com/crooked",
+  year: 2016,
 };
 
 function sent(method: string, path: string) {
@@ -554,6 +555,7 @@ describe("the Add a book window", () => {
         author: "Ли Бардуго",
         ownership: "owned",
         googleVolumeId: "vol-six",
+        year: 2017,
         seriesNumber: 1,
         seriesId: "new-series",
       },
@@ -754,6 +756,7 @@ describe("the Add a book window", () => {
       author: "Ли Бардуго",
       ownership: "wanted",
       googleVolumeId: "vol-six",
+      year: 2017,
     });
     expect(await screen.findByText("“Шестерка воронов” is in your wishlist")).toBeInTheDocument();
   });
@@ -1191,6 +1194,7 @@ describe("covers of the other books of a series", () => {
       seriesNumber: 2,
       coverUrl: "https://books.google.com/crooked",
       googleVolumeId: "vol-crooked",
+      year: 2016,
       seriesId: "new-series",
     });
   });

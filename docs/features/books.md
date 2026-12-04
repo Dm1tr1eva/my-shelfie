@@ -65,7 +65,7 @@ it does not get silently dropped.
 
 | Method and path | Answers |
 |---|---|
-| `POST /` | `201` with the created book. `400` on a schema violation (missing `title`/`author`, bad `status`/`rating`, a `coverUrl` that is not an `http(s)` address, an unrecognized field — `review` included). |
+| `POST /` | `201` with the created book. `400` on a schema violation (missing `title`/`author`, bad `status`/`rating`, a `year` that is not a whole number from 1000 to 2100, a `coverUrl` that is not an `http(s)` address, an unrecognized field — `review` included). |
 | `GET /` | `200` with `{ books, total, page, limit }`, scoped to the caller. `?status=` filters; `?page=`/`?limit=` paginate (default `page=1`, `limit=20`). Also `?ownership=`, `?seriesId=`, `?genre=`, `?trope=`, `?q=` — see [series.md](series.md). |
 | `GET /search?q=&startIndex=` | `200` with `{ results, nextStartIndex? }`, up to ten Google Books matches for the text, starting at `startIndex` (0 to 40, default 0); `nextStartIndex` is present only when another page may follow. `400` unless `q` is 3–200 characters and `startIndex` is the only other parameter. `502` when Google fails. See "Book search" below. Registered before `/:id`, or `search` would be read as an id. |
 | `GET /:id` | `200` with the book. `404` if it does not exist, belongs to another user, or `:id` is not a valid ObjectId. |
@@ -76,7 +76,7 @@ it does not get silently dropped.
 body with none of the schema's fields present answers `400` ("No updatable fields provided").
 
 **What `null` means on `PATCH`:** clear the field. Allowed for the optional fields only —
-`coverUrl`, `description`, `rating`, `pages`, `durationMinutes`, `recommend`, `startedAt`,
+`coverUrl`, `description`, `year`, `rating`, `pages`, `durationMinutes`, `recommend`, `startedAt`,
 `finishedAt`; `null` for `title`, `author`, `status`, `desire`, `ageRating`, `moods` or `quotes`
 answers `400`. Mongoose stores `null`, and the DTO omits it, so a
 cleared field is absent from the response exactly like one that was never set. A cleared date
@@ -87,7 +87,7 @@ likewise), which is how a client says "finished long ago, date unknown".
 **Response shape:** `id` (string), `userId` (string — not secret; the caller already knows it
 is their own book), `title`, `author`, `status`, `format`, `desire`, `ageRating`, `moods`,
 `quotes`, `createdAt`, `updatedAt`, plus whichever of
-`coverUrl`/`googleVolumeId`/`description`/`rating`/`pages`/`durationMinutes`/`recommend`/`startedAt`/`finishedAt`
+`coverUrl`/`googleVolumeId`/`year`/`description`/`rating`/`pages`/`durationMinutes`/`recommend`/`startedAt`/`finishedAt`
 are set. An unset optional field is omitted from the object, not sent as `null`. No `_id`, no
 `__v`, no `review`.
 
@@ -117,7 +117,9 @@ and an HTML page, not `{ error }`; only a body far past the documented limits ca
 
 `services/googleBooksService.js` calls the Google Books `volumes` endpoint with `GOOGLE_BOOKS_API_KEY`
 and maps each volume to `{ volumeId, title, subtitle?, authors, year?, pageCount?, coverUrl?, link? }`
-(`pageCount` only when Google has a positive whole number, so the add flow can prefill `pages`). Design and
+(`pageCount` only when Google has a positive whole number, so the add flow can prefill `pages`;
+`year` only when the date starts with a year from 1000 to 2100, so a "0000" date cannot make
+adding the book fail with `400`). Design and
 the terms it honours: [google-books-search.md](../designs/google-books-search.md).
 
 - **Free text only.** `q` goes to Google as typed: `inauthor:` and `intitle:` find nothing for
@@ -274,7 +276,13 @@ client.
     give the focus back to the pencil. An empty title is not saved: the old one comes back with
     "The book needs a title." under the field, or under the heading when the fields were left,
     until the title is typed again, Escape cancels or the pencil is pressed; an empty author keeps
-    the old one.
+    the old one. The author line reads "Author · 2023" when the book has a year and the author
+    alone when not (the panel only: tiles and rows show no year). The pencil also turns the year
+    into a narrow "Year" field beside the author (numeric keyboard, four characters) that saves
+    with the other two in the same change and Undo; an emptied year clears it (`null`), and text
+    that is not a whole number from 1000 to 2100 is not saved: the old year comes back with
+    "A year from 1000 to 2100" under the fields, or under the author line when the fields were
+    left, the same way as an empty title.
   - Properties: I have it (Yes / Want), Format (Paper, E-book, Audiobook), Pages or, for an
     audiobook, Duration in hours and minutes (stored as `durationMinutes`), then for a book you
     have: Status (an audiobook says Listening and Listened for `reading` and `read`), and by
@@ -420,7 +428,9 @@ use `components/select.tsx`, a listbox styled with the tokens, never the browser
 ## Data
 
 One collection, `Book` (`server/models/book.js`): `userId`, `title`, `author`, `coverUrl`,
-`googleVolumeId`, `description`, `format`, `pages`, `durationMinutes`, `status`, `rating`, `review`
+`googleVolumeId`, `year` (a whole number from `YEAR_MIN` 1000 to `YEAR_MAX` 2100, optional:
+the edition's year from Google, or typed — [../designs/book-year.md](../designs/book-year.md)),
+`description`, `format`, `pages`, `durationMinutes`, `status`, `rating`, `review`
 (legacy, read only), `moods`, `recommend`, `quotes`, `desire`, `ageRating`, `startedAt`,
 `finishedAt`, plus `createdAt` / `updatedAt` from `timestamps: true`. Compound index `{ userId: 1, createdAt: -1 }` — covers
 both the filter every query uses and the sort `GET /` applies.

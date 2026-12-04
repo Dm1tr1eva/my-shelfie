@@ -383,7 +383,13 @@ in steps, each on its own branch:
    card too); a cover whose large image passed opens larger from the book panel, closing on ×,
    Escape or a click anywhere —
    [designs/cover-sizes.md](designs/cover-sizes.md), [features/books.md](features/books.md)
-40. ⬜ The following steps: AI writes a series' annotation through "Fill empty fields with AI" in
+40. ✅ **A book keeps its year, 2026-12-04** — `Book.year` (1000–2100, optional, `null`
+   clears it); the Add a book window saves the picked result's year, and for another book of the
+   series the year of the result whose cover it took; the book panel shows "Author · 2023" and
+   edits the year beside the author with the pencil. Only in the panel; older books stay without
+   a year until one is typed — [designs/book-year.md](designs/book-year.md),
+   [features/books.md](features/books.md), [features/add-book.md](features/add-book.md)
+41. ⬜ The following steps: AI writes a series' annotation through "Fill empty fields with AI" in
    series edit mode, with the same endpoint as step 33, merging the code step 33 repeats from
    the series lookup ([features/annotation-draft.md](features/annotation-draft.md), Trade-offs accepted);
    the rest to be planned

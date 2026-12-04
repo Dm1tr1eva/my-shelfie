@@ -65,4 +65,4 @@ Docs: `books.md`, `add-book.md`, ROADMAP. No dependency. Roughly 250 lines.
 
 ## Open questions
 
-- Should the year show on tiles and rows too? A separate step if the author wants it.
+- Should the year show on tiles and rows too? Decided 2026-12-04: no, the panel only.

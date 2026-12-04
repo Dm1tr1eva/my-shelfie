@@ -24,6 +24,16 @@ describe("matchCover", () => {
     ).toEqual({ coverUrl: "https://books.google.com/cover", volumeId: "acomaf" });
   });
 
+  it("brings the year of the result whose cover it takes", () => {
+    expect(
+      matchCover(
+        [result({ volumeId: "acomaf", year: 2016 })],
+        "Королевство гнева и тумана",
+        "Сара Маас",
+      ),
+    ).toEqual({ coverUrl: "https://books.google.com/cover", volumeId: "acomaf", year: 2016 });
+  });
+
   it("compares surnames, not first names", () => {
     expect(
       matchCover([result({ title: "Ирий", authors: ["Сара Смит"] })], "Ирий", "Сара Маас"),

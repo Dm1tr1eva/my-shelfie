@@ -1,7 +1,7 @@
 import type { BookSearchResult } from "./book-search";
 import { normalizeName } from "./series-lookup";
 
-export type FoundCover = { coverUrl: string; volumeId: string };
+export type FoundCover = { coverUrl: string; volumeId: string; year?: number };
 
 const QUERY_MAX = 200;
 const SURNAME_MIN = 3;
@@ -58,7 +58,12 @@ export function matchCover(
 ): FoundCover | null {
   const matches = sameBook(title, author);
   const result = results.find((item) => item.coverUrl && matches(item));
-  return result?.coverUrl ? { coverUrl: result.coverUrl, volumeId: result.volumeId } : null;
+  if (!result?.coverUrl) return null;
+  return {
+    coverUrl: result.coverUrl,
+    volumeId: result.volumeId,
+    ...(result.year !== undefined && { year: result.year }),
+  };
 }
 
 const EDITION_MARKS = [":", "(", " - ", " – ", " — ", ","];

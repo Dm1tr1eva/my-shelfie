@@ -40,6 +40,7 @@ export function newBookFrom(pick: Pick, unknownAuthor: string, seriesNumber?: nu
     ownership: pick.ownership,
     ...(pick.coverUrl && { coverUrl: pick.coverUrl }),
     ...(pick.googleVolumeId && { googleVolumeId: pick.googleVolumeId }),
+    ...(pick.year !== undefined && { year: pick.year }),
     ...(seriesNumber !== undefined && { seriesNumber }),
     ...(pick.subtitle && { subtitle: pick.subtitle }),
     ...(pick.typed && { typedTitle: true }),

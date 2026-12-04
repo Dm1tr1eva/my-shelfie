@@ -48,8 +48,8 @@ Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md); unreleased boo
 - Every search result links to its Google Books page, and the "Powered by Google" mark is shown
   beside the results (Google Books terms).
 - A cover of another book of the series is taken from Google only when the result's title and
-  author match the row (rule below), and is saved as a URL with the volume id, like a picked
-  book. Covers live only in the window's memory, never in the shared lookup cache. Once one is
+  author match the row (rule below), and is saved as a URL with the volume id and that result's
+  year, like a picked book. Covers live only in the window's memory, never in the shared lookup cache. Once one is
   shown, the "Powered by Google" mark stands beside "Other books of the series".
 
 ## Shape
@@ -178,8 +178,13 @@ toast.
   Want**: Have / Want follows `released` ("out anywhere"), and the label says the rest.
 - **"Found as" repeats the input when they match**: telling a Russian title from its English
   `foundAs` would need transliteration.
-- **The release year is not saved on an added unreleased book**: `Book` has no year field. A
-  cleared unreleased book keeps its year in the series' `expected`.
+- **The expected year is not saved on an added unreleased book**: `Book.year` is the year of
+  an edition Google found, and a release forecast is not one
+  ([../designs/book-year.md](../designs/book-year.md)). A cleared unreleased book keeps its year
+  in the series' `expected`.
+- **The year saved is the edition's, not the first publication's**: the picked result's year,
+  and for another book of the series the year of the result whose cover it took; a row with no
+  matched cover gets none. It can be changed in the book panel.
 - **Adding a book does not remove its number from an existing series' `expected`**: the window
   only adds numbers. The leftover entry is harmless, because the series page and the gaps look
   at the books first, and a book added from a slot leaves the same trace.

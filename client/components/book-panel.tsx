@@ -25,6 +25,9 @@ import {
   useBookActions,
   useBooks,
   useCachedBooks,
+  parseYear,
+  YEAR_MAX,
+  YEAR_MIN,
   type Book,
   type BookChanges,
 } from "@/lib/books";
@@ -89,22 +92,28 @@ function PanelSkeleton() {
   );
 }
 
-function TitleRefused({ id }: { id: string }) {
-  const t = useT();
+function Refusal({ id, children }: { id: string; children: string }) {
   return (
     <p id={id} role="alert" className="text-sm font-semibold text-burgundy">
-      {t("book.panel.titleRequired")}
+      {children}
     </p>
   );
+}
+
+function yearText(book: Book) {
+  return book.year === undefined ? "" : String(book.year);
 }
 
 function TitleBlock({ book, save }: { book: Book; save: SaveBook }) {
   const t = useT();
   const titleId = useId();
   const authorId = useId();
+  const yearId = useId();
   const titleErrorId = useId();
+  const yearErrorId = useId();
   const [renaming, setRenaming] = useState(false);
   const [titleRefused, setTitleRefused] = useState(false);
+  const [yearRefused, setYearRefused] = useState(false);
   const [choosingCover, setChoosingCover] = useState(false);
   const [largeCover, setLargeCover] = useState<LargeCover | null>(null);
   const [opened, setOpened] = useState<LargeCover | null>(null);
@@ -132,8 +141,18 @@ function TitleBlock({ book, save }: { book: Book; save: SaveBook }) {
         : save({ author: text.trim() }, { optimistic: false }),
     [save],
   );
+  const commitYear = useCallback(
+    (text: string) => {
+      const year = parseYear(text);
+      return year === undefined ? Promise.resolve(true) : save({ year }, { optimistic: false });
+    },
+    [save],
+  );
   const title = useDraft("title", book.title, commitTitle);
   const author = useDraft("author", book.author, commitAuthor);
+  const year = useDraft("year", yearText(book), commitYear);
+  const titleError = t("book.panel.titleRequired");
+  const yearError = t("book.panel.yearInvalid", { min: YEAR_MIN, max: YEAR_MAX });
 
   function refuseEmptyTitle() {
     if (title.value.trim() !== "") return false;
@@ -142,19 +161,31 @@ function TitleBlock({ book, save }: { book: Book; save: SaveBook }) {
     return true;
   }
 
+  function refuseWrongYear() {
+    if (parseYear(year.value) !== undefined) return false;
+    year.setValue(yearText(book));
+    setYearRefused(true);
+    return true;
+  }
+
   async function finishRenaming(refocus: boolean) {
-    const refused = refuseEmptyTitle();
-    if (refused && refocus) return;
+    const titleWrong = refuseEmptyTitle();
+    const yearWrong = refuseWrongYear();
+    if ((titleWrong || yearWrong) && refocus) return;
     const nextTitle = title.value.trim();
     const nextAuthor = author.value.trim();
+    const nextYear = parseYear(year.value);
     const changes: BookChanges = {
-      ...(!refused && nextTitle !== book.title && { title: nextTitle }),
+      ...(!titleWrong && nextTitle !== book.title && { title: nextTitle }),
       ...(nextAuthor !== "" && nextAuthor !== book.author && { author: nextAuthor }),
+      ...(nextYear !== undefined && nextYear !== (book.year ?? null) && { year: nextYear }),
     };
     if (Object.keys(changes).length > 0 && !(await save(changes, { optimistic: false }))) return;
-    if (!refused) setTitleRefused(false);
+    if (!titleWrong) setTitleRefused(false);
+    if (!yearWrong) setYearRefused(false);
     title.setEditing(false);
     author.setEditing(false);
+    year.setEditing(false);
     setRenaming(false);
     if (refocus) window.setTimeout(() => pencil.current?.focus());
   }
@@ -162,7 +193,9 @@ function TitleBlock({ book, save }: { book: Book; save: SaveBook }) {
   function cancelRenaming() {
     title.reset();
     author.reset();
+    year.reset();
     setTitleRefused(false);
+    setYearRefused(false);
     setRenaming(false);
     window.setTimeout(() => pencil.current?.focus());
   }
@@ -226,17 +259,38 @@ function TitleBlock({ book, save }: { book: Book; save: SaveBook }) {
                 onFocus={() => title.setEditing(true)}
                 className="field min-h-10 bg-input-strong font-serif text-lg font-semibold"
               />
-              {titleRefused && <TitleRefused id={titleErrorId} />}
-              <label htmlFor={authorId} className="sr-only">
-                {t("book.panel.author")}
-              </label>
-              <input
-                id={authorId}
-                value={author.value}
-                onChange={(event) => author.setValue(event.target.value)}
-                onFocus={() => author.setEditing(true)}
-                className="field min-h-10 bg-input-strong text-sm"
-              />
+              {titleRefused && <Refusal id={titleErrorId}>{titleError}</Refusal>}
+              <div className="flex gap-2">
+                <label htmlFor={authorId} className="sr-only">
+                  {t("book.panel.author")}
+                </label>
+                <input
+                  id={authorId}
+                  value={author.value}
+                  onChange={(event) => author.setValue(event.target.value)}
+                  onFocus={() => author.setEditing(true)}
+                  className="field min-h-10 min-w-0 flex-1 bg-input-strong text-sm"
+                />
+                <label htmlFor={yearId} className="sr-only">
+                  {t("book.panel.year")}
+                </label>
+                <input
+                  id={yearId}
+                  inputMode="numeric"
+                  maxLength={4}
+                  placeholder={t("book.panel.year")}
+                  value={year.value}
+                  aria-invalid={yearRefused}
+                  aria-describedby={yearRefused ? yearErrorId : undefined}
+                  onChange={(event) => {
+                    year.setValue(event.target.value);
+                    setYearRefused(false);
+                  }}
+                  onFocus={() => year.setEditing(true)}
+                  className="field min-h-10 w-20 shrink-0 bg-input-strong text-sm tabular-nums"
+                />
+              </div>
+              {yearRefused && <Refusal id={yearErrorId}>{yearError}</Refusal>}
             </div>
           ) : (
             <>
@@ -251,7 +305,9 @@ function TitleBlock({ book, save }: { book: Book; save: SaveBook }) {
                   onClick={() => {
                     title.reset();
                     author.reset();
+                    year.reset();
                     setTitleRefused(false);
+                    setYearRefused(false);
                     setRenaming(true);
                   }}
                   className="btn-round h-9 w-9"
@@ -259,8 +315,11 @@ function TitleBlock({ book, save }: { book: Book; save: SaveBook }) {
                   <EditIcon size={16} />
                 </button>
               </div>
-              <p className="text-sm text-muted">{book.author}</p>
-              {titleRefused && <TitleRefused id={titleErrorId} />}
+              <p className="text-sm text-muted">
+                {book.year === undefined ? book.author : `${book.author} · ${book.year}`}
+              </p>
+              {titleRefused && <Refusal id={titleErrorId}>{titleError}</Refusal>}
+              {yearRefused && <Refusal id={yearErrorId}>{yearError}</Refusal>}
             </>
           )}
           {!choosingCover && (

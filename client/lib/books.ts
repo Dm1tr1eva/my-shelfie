@@ -78,6 +78,16 @@ export type Genre = string;
 
 export const MAX_GENRES = 12;
 export const MAX_GENRE_LENGTH = 40;
+export const YEAR_MIN = 1000;
+export const YEAR_MAX = 2100;
+
+export function parseYear(text: string): number | null | undefined {
+  const trimmed = text.trim();
+  if (trimmed === "") return null;
+  if (!/^\d{4}$/.test(trimmed)) return undefined;
+  const year = Number(trimmed);
+  return year >= YEAR_MIN && year <= YEAR_MAX ? year : undefined;
+}
 
 export type ShopLink = { kind: LinkKind; languages: LinkLanguage[]; url: string };
 
@@ -104,6 +114,7 @@ export type Book = {
   seriesNumber?: number;
   coverUrl?: string;
   googleVolumeId?: string;
+  year?: number;
   description?: string;
   notes?: string;
   annotation?: string;
@@ -123,6 +134,7 @@ export type NewBook = {
   status?: BookStatus;
   coverUrl?: string;
   googleVolumeId?: string;
+  year?: number;
   seriesId?: string;
   seriesNumber?: number;
   genres?: Genre[];
@@ -154,6 +166,7 @@ export type BookChanges = Partial<{
   notes: string | null;
   annotation: string | null;
   coverUrl: string | null;
+  year: number | null;
   startedAt: string | null;
   finishedAt: string | null;
 }>;

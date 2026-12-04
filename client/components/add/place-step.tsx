@@ -299,6 +299,7 @@ export function PlaceStep({
             ownership,
             seriesNumber: book.number,
             ...(cover && { coverUrl: cover.coverUrl, googleVolumeId: cover.volumeId }),
+            ...(cover?.year !== undefined && { year: cover.year }),
           },
         ];
       });
