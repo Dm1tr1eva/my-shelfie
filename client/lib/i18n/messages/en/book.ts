@@ -38,7 +38,7 @@ export const book = {
     rename: "Rename",
     title: "Title",
     author: "Author",
-    renameDone: "Done",
+    titleRequired: "The book needs a title.",
     cover: {
       change: "Change cover",
       tabs: { google: "Google Books", link: "From a link", none: "No cover" },

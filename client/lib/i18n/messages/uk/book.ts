@@ -54,7 +54,7 @@ export const book: Localized<typeof en> = {
     rename: "Перейменувати",
     title: "Назва",
     author: "Автор",
-    renameDone: "Готово",
+    titleRequired: "Потрібна назва книжки.",
     cover: {
       change: "Змінити обкладинку",
       tabs: { google: "Google Книги", link: "За посиланням", none: "Без обкладинки" },

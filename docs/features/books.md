@@ -253,8 +253,14 @@ client.
     took the key) fade it out without undoing anything, a save already sent still lands, and the
     focus returns to "Change cover". A thumbnail shows its focus 6 px out, past the selection
     ring. The
-    title and author with a pencil that turns them into fields (Enter, Done or leaving both
-    fields saves, Escape cancels, an empty field keeps the old value).
+    title and author with a pencil that turns them into fields, with no Done button (the
+    author's decision of 2026-12-04): Enter or leaving both fields saves, without the optimistic
+    write and with the Saved / Undo toast, and an unchanged field sends nothing; Tab from the
+    title to the author stays in the fields; Escape puts the old values back. Enter and Escape
+    give the focus back to the pencil. An empty title is not saved: the old one comes back with
+    "The book needs a title." under the field, or under the heading when the fields were left,
+    until the title is typed again, Escape cancels or the pencil is pressed; an empty author keeps
+    the old one.
   - Properties: I have it (Yes / Want), Format (Paper, E-book, Audiobook), Pages or, for an
     audiobook, Duration in hours and minutes (stored as `durationMinutes`), then for a book you
     have: Status (an audiobook says Listening and Listened for `reading` and `read`), and by

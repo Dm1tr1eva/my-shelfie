@@ -80,11 +80,22 @@ function PanelSkeleton() {
   );
 }
 
+function TitleRefused({ id }: { id: string }) {
+  const t = useT();
+  return (
+    <p id={id} role="alert" className="text-sm font-semibold text-burgundy">
+      {t("book.panel.titleRequired")}
+    </p>
+  );
+}
+
 function TitleBlock({ book, save }: { book: Book; save: SaveBook }) {
   const t = useT();
   const titleId = useId();
   const authorId = useId();
+  const titleErrorId = useId();
   const [renaming, setRenaming] = useState(false);
+  const [titleRefused, setTitleRefused] = useState(false);
   const [choosingCover, setChoosingCover] = useState(false);
   const pencil = useRef<HTMLButtonElement>(null);
   const coverButton = useRef<HTMLButtonElement>(null);
@@ -113,7 +124,15 @@ function TitleBlock({ book, save }: { book: Book; save: SaveBook }) {
   const title = useDraft("title", book.title, commitTitle);
   const author = useDraft("author", book.author, commitAuthor);
 
+  function refuseEmptyTitle() {
+    if (title.value.trim() !== "") return false;
+    title.setValue(book.title);
+    setTitleRefused(true);
+    return true;
+  }
+
   async function finishRenaming(refocus: boolean) {
+    if (refuseEmptyTitle() && refocus) return;
     const done = await Promise.all([title.flush(), author.flush()]);
     if (!done.every(Boolean)) return;
     title.setEditing(false);
@@ -125,6 +144,7 @@ function TitleBlock({ book, save }: { book: Book; save: SaveBook }) {
   function cancelRenaming() {
     title.reset();
     author.reset();
+    setTitleRefused(false);
     setRenaming(false);
     window.setTimeout(() => pencil.current?.focus());
   }
@@ -163,10 +183,16 @@ function TitleBlock({ book, save }: { book: Book; save: SaveBook }) {
                 id={titleId}
                 autoFocus
                 value={title.value}
-                onChange={(event) => title.setValue(event.target.value)}
+                aria-invalid={titleRefused}
+                aria-describedby={titleRefused ? titleErrorId : undefined}
+                onChange={(event) => {
+                  title.setValue(event.target.value);
+                  setTitleRefused(false);
+                }}
                 onFocus={() => title.setEditing(true)}
                 className="field min-h-10 bg-input-strong font-serif text-lg font-semibold"
               />
+              {titleRefused && <TitleRefused id={titleErrorId} />}
               <label htmlFor={authorId} className="sr-only">
                 {t("book.panel.author")}
               </label>
@@ -177,13 +203,6 @@ function TitleBlock({ book, save }: { book: Book; save: SaveBook }) {
                 onFocus={() => author.setEditing(true)}
                 className="field min-h-10 bg-input-strong text-sm"
               />
-              <button
-                type="button"
-                onClick={() => void finishRenaming(true)}
-                className="btn-outline self-start"
-              >
-                {t("book.panel.renameDone")}
-              </button>
             </div>
           ) : (
             <>
@@ -198,6 +217,7 @@ function TitleBlock({ book, save }: { book: Book; save: SaveBook }) {
                   onClick={() => {
                     title.reset();
                     author.reset();
+                    setTitleRefused(false);
                     setRenaming(true);
                   }}
                   className="btn-round h-9 w-9"
@@ -206,6 +226,7 @@ function TitleBlock({ book, save }: { book: Book; save: SaveBook }) {
                 </button>
               </div>
               <p className="text-sm text-muted">{book.author}</p>
+              {titleRefused && <TitleRefused id={titleErrorId} />}
             </>
           )}
           {!choosingCover && (

@@ -1267,6 +1267,115 @@ describe("BookPanel", () => {
       expect(patches(calls)).toEqual([{ title: "Ash and Ember" }]);
     });
 
+    it("renames with no Done button, keeping Change cover alone under the fields", async () => {
+      await open(book({ id: "b1", title: "Ash", author: "A. Writer" }));
+
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+
+      expect(screen.getByRole("textbox", { name: "Title" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Done" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Change cover" })).toBeInTheDocument();
+    });
+
+    it("stays in renaming while the focus moves from the title to the author", async () => {
+      const calls = await open(book({ id: "b1", title: "Ash", author: "A. Writer" }));
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const title = screen.getByRole("textbox", { name: "Title" });
+      const author = screen.getByRole("textbox", { name: "Author" });
+
+      fireEvent.focus(title);
+      fireEvent.blur(title, { relatedTarget: author });
+      fireEvent.focus(author);
+
+      await later(60);
+      expect(screen.getByRole("textbox", { name: "Author" })).toBeInTheDocument();
+      expect(patches(calls)).toEqual([]);
+    });
+
+    it("gives the focus back to the pencil after Enter or Escape", async () => {
+      await open(book({ id: "b1", title: "Ash", author: "A. Writer" }));
+
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      fireEvent.keyDown(screen.getByRole("textbox", { name: "Title" }), { key: "Escape" });
+      await waitFor(() => expect(screen.getByRole("button", { name: "Rename" })).toHaveFocus());
+
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const title = screen.getByRole("textbox", { name: "Title" });
+      fireEvent.focus(title);
+      fireEvent.change(title, { target: { value: "Ember" } });
+      fireEvent.keyDown(title, { key: "Enter" });
+      await screen.findByRole("heading", { name: "Ember" });
+      await waitFor(() => expect(screen.getByRole("button", { name: "Rename" })).toHaveFocus());
+    });
+
+    it("refuses an empty title on Enter: the old one comes back with a short error", async () => {
+      const calls = await open(book({ id: "b1", title: "Ash", author: "A. Writer" }));
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const title = screen.getByRole("textbox", { name: "Title" });
+
+      fireEvent.focus(title);
+      fireEvent.change(title, { target: { value: "  " } });
+      fireEvent.keyDown(title, { key: "Enter" });
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("The book needs a title.");
+      expect(title).toHaveValue("Ash");
+      expect(title).toHaveAttribute("aria-invalid", "true");
+      expect(title).toHaveAccessibleDescription("The book needs a title.");
+      expect(title).toHaveFocus();
+      await later(60);
+      expect(patches(calls)).toEqual([]);
+
+      fireEvent.change(title, { target: { value: "Ash and Ember" } });
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("drops the empty-title error when Escape cancels the rename", async () => {
+      await open(book({ id: "b1", title: "Ash", author: "A. Writer" }));
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const title = screen.getByRole("textbox", { name: "Title" });
+      fireEvent.focus(title);
+      fireEvent.change(title, { target: { value: "" } });
+      fireEvent.keyDown(title, { key: "Enter" });
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+
+      fireEvent.keyDown(title, { key: "Escape" });
+
+      expect(await screen.findByRole("heading", { name: "Ash" })).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("refuses an empty title on leaving the fields and says so under the heading", async () => {
+      const calls = await open(book({ id: "b1", title: "Ash", author: "A. Writer" }));
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const title = screen.getByRole("textbox", { name: "Title" });
+
+      fireEvent.focus(title);
+      fireEvent.change(title, { target: { value: "" } });
+      fireEvent.blur(title, { relatedTarget: document.body });
+
+      expect(await screen.findByRole("heading", { name: "Ash" })).toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent("The book needs a title.");
+      await later(60);
+      expect(patches(calls)).toEqual([]);
+
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("undoes a rename from the toast", async () => {
+      const calls = await open(book({ id: "b1", title: "Ash", author: "A. Writer" }));
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const title = screen.getByRole("textbox", { name: "Title" });
+      fireEvent.focus(title);
+      fireEvent.change(title, { target: { value: "Ember" } });
+      fireEvent.keyDown(title, { key: "Enter" });
+
+      fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+
+      await waitFor(() => expect(patches(calls)).toEqual([{ title: "Ember" }, { title: "Ash" }]));
+      expect(await screen.findByRole("heading", { name: "Ash" })).toBeInTheDocument();
+    });
+
     it("changes the status and shows the rows of the new status", async () => {
       const calls = await open(book({ id: "b1", title: "Ash", status: "want" }));
 

@@ -348,7 +348,9 @@ in steps, each on its own branch:
 34. ✅ **A cover saves as soon as it is chosen, 2026-12-04** — the author's decision over the
    handoff: the cover card loses Cancel · Save and the live preview; a thumbnail, a link that
    loads as an image or "Use a plain cover" saves at once with Undo, the card stays open to try
-   another and closes with Done or Escape, nothing else can be chosen while a cover saves —
+   another and closes with Done or Escape, nothing else can be chosen while a cover saves; the
+   title and author lose their Done button too and save on Enter or on leaving, an empty title
+   coming back with a short error —
    [designs/cover-picker.md](designs/cover-picker.md), [features/books.md](features/books.md)
 35. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
    wishlist or the library after "Add N books", like every other closing by an action (see the
