@@ -342,6 +342,8 @@ export function CoverPicker({
   }
 
   const checking = tab === "link" && check.state === "checking";
+  const reachable =
+    tab === "link" || (tab === "google" && found.state === "done" && found.covers.length > 0);
 
   return (
     <section
@@ -355,7 +357,7 @@ export function CoverPicker({
       <div
         role="tablist"
         aria-label={t("book.panel.cover.change")}
-        className="@container grid grid-cols-3 rounded-pill bg-page p-[3px]"
+        className="@container flex rounded-pill bg-page p-[3px]"
       >
         {TABS.map((name) => {
           const selected = name === tab;
@@ -373,7 +375,7 @@ export function CoverPicker({
               tabIndex={selected ? 0 : -1}
               onClick={() => select(name)}
               onKeyDown={onTabKey}
-              className={`min-h-[34px] min-w-0 whitespace-nowrap rounded-pill px-2 text-[13px] ${
+              className={`min-h-[34px] min-w-0 flex-auto whitespace-nowrap rounded-pill px-2 text-[13px] @max-[17rem]:px-1.5 @max-[17rem]:text-xs ${
                 selected
                   ? "bg-navy font-semibold text-page focus-visible:outline-offset-2"
                   : "font-medium text-ink hover:bg-beige active:bg-mist"
@@ -394,7 +396,7 @@ export function CoverPicker({
         role="tabpanel"
         id={`${baseId}-panel`}
         aria-labelledby={`${baseId}-tab-${tab}`}
-        tabIndex={0}
+        tabIndex={reachable ? undefined : 0}
         className="rounded-control"
       >
         {tab === "google" && (

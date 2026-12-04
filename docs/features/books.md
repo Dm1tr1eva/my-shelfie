@@ -222,7 +222,8 @@ client.
   - Top: the series and `#N` (a link to the series) or "Standalone book"; the cover with
     "Change cover", which opens a card under the header
     ([../designs/cover-picker.md](../designs/cover-picker.md)): tabs Google Books · From a link ·
-    No cover (a `tablist` with arrows, Home and End; short labels below a 22rem card), opened on
+    No cover (a `tablist` with arrows, Home and End; each tab as wide as its label, short labels
+    below a 22rem card and 12 px text below 17rem, so Ukrainian fits at 320 px), opened on
     the current cover's tab (none → No cover, a `books.google.*` host → Google Books, else From a
     link with the address filled in). Google Books: "N covers found" and 64 px thumbnails of the
     same title and author from the existing search, the chosen one ringed with a check, the

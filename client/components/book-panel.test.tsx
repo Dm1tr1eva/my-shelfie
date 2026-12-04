@@ -1844,6 +1844,8 @@ describe("BookPanel", () => {
         expect(headerCover()).toBe("https://example.com/old.jpg");
         finishAnimation(card);
         expect(card).not.toBeInTheDocument();
+        await later(20);
+        expect(screen.getByRole("button", { name: "Change cover" })).toHaveFocus();
         animations.mockRestore();
       });
 

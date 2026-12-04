@@ -89,6 +89,13 @@ function TitleBlock({ book, save }: { book: Book; save: SaveBook }) {
   const [coverPreview, setCoverPreview] = useState<CoverChoice>(null);
   const pencil = useRef<HTMLButtonElement>(null);
   const coverButton = useRef<HTMLButtonElement>(null);
+  const refocusCover = useRef(false);
+
+  useEffect(() => {
+    if (choosingCover || !refocusCover.current) return;
+    refocusCover.current = false;
+    coverButton.current?.focus();
+  }, [choosingCover]);
 
   const commitTitle = useCallback(
     (text: string) =>
@@ -224,8 +231,8 @@ function TitleBlock({ book, save }: { book: Book; save: SaveBook }) {
           onPreview={setCoverPreview}
           onSave={(coverUrl) => save({ coverUrl }, { optimistic: false })}
           onClosed={() => {
+            refocusCover.current = true;
             setChoosingCover(false);
-            window.setTimeout(() => coverButton.current?.focus());
           }}
         />
       )}
