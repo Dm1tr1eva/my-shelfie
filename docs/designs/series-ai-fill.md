@@ -1,73 +1,73 @@
-# Design: "Fill empty fields with AI" in series edit mode
+# Design: "Fill empty fields with AI" and expected numbers in series edit mode
 
 ## Problem
 
-Edit mode (`client/components/series-edit.tsx`) has no AI help, and expected numbers cannot
-be edited. The handoff (decision 49) wants suggestions accepted one by one. Series lookup
-lacks genres, tropes, annotation and age (`server/services/seriesLookup/answer.js:23-31`).
+Edit mode (`client/components/series-edit.tsx`) has no AI help and neither shows nor sends
+`expected`, so a wrong `ai` entry from the Add a book window cannot be corrected. The handoff
+(decision 49) wants AI suggestions accepted one by one, never over typed values.
 
 ## Out of scope
 
-"Write with AI" on a book; an "AI" label after saving; title and author (the lookup's
-input); editing expected numbers by hand, which is the next step and corrects AI mistakes.
+Genres, tropes and age (next step: new answer fields, parsed leniently so one bad field cannot
+void the Add window's answer); the annotation (its own "Write with AI"); an "AI" label after
+saving.
 
 ## Scale assumptions
 
-One reader, a few fills a week; dozens of cached series.
+One reader, a few fills a week, up to 50 expected entries a series.
 
 ## Approach
 
-**One lookup, wider answer.** The client calls the existing `POST /api/series/lookup` with
-`{ title, authors: [author], language }` (interface locale): cache, limit and errors stay. A
-second model call lost: the same pages answer both, and the add flow wants these fields too.
-The answer gains four series facts:
+**Expected numbers by hand.** A new "Expected" row lists entries by number: `#N`, optional
+year, source, ×. "+ number" adds a `manual` entry; changing a year makes it `manual`. A number
+with a book or an entry is refused. Done sends `expected` whole. AI never changes `manual` or
+`fantlab` entries.
 
-| Field | Source | "Empty" |
+**The lookup as it is.** The button sends `{ title, authors: [author] }` to
+`POST /api/series/lookup`: no schema change, cache version, price or `max_tokens` change. No
+`language`, as the Add window sends none, so cache keys match; titles follow the series
+title's language (`lookup-languages`), never the interface's `en`.
+
+| Field | Suggestion | When |
 |---|---|---|
-| Status | `status` (`ongoing`, `complete`) | `unknown` |
-| Books in the series | largest whole `number` in `books` | blank |
-| Genre | new `genres`: up to 3 from the default list (copied to the server) | none |
-| Tropes | new `tropes`: up to 8, in the edition's language | none |
-| Annotation | new `annotation`: the model's own words, ≤800 characters, never a copied blurb | blank |
-| Age | new `ageRating`: `12`, `16`, `18` or `null` | Not set |
-| Expected | books out in no language (`lookup-languages`), with `expectedYear` | no `manual` or `fantlab` entry |
+| Status | `ongoing` or `complete` | form says `unknown` |
+| Books in the series | largest whole number among the answer's and the series' books | above the form's value, or blank |
+| Expected `#N` | add, with year, if out in no language and no book has N | no entry for N |
+| | new year | `ai` entry with another year |
+| | remove | `ai` entry the answer lists as out, or N now has a book |
 
-"Empty" is read from the form at the click. Expected is the one field that replaces data: its
-`ai` entries, never typed ones.
+An `ai` entry the answer omits stays. With confidence `low`, expected gets no suggestion.
 
-**Shared cache (ADR 0001).** The new fields are public facts from the same bibliographic
-input, so they join `series_lookups`; the four conditions hold. The cache version goes one past
-`lookup-languages`. Nothing from the form is sent; accepted values become the user's only
-through Done's `PATCH`.
+**Race with the form.** Suggestions are computed when the answer arrives, against the form
+then; ✓ checks again and never overwrites a field filled meanwhile.
 
-**Review.** A suggested field shows an `AISuggestionRow` (burgundy bar, value, ✓ / ✕). ✓ puts
-the value into the control, still editable; ✕ leaves it empty. Header: "AI filled N fields",
-Accept all / Reject all, sources; footer: "AI can be wrong…". Nothing is saved before
-Done; a pending suggestion is dropped at Done; Cancel drops everything.
+**Review.** The header names the series found, "Found: <name> (<original>)", with sources: the
+cache matches a title and any shared author, so a hand-made "Academy" may meet another series.
+Then "AI filled N fields", Accept all / Reject all, and an `AISuggestionRow` (✓ / ✕) per
+suggestion; ✓ puts the value into the form. Footer: "AI can be wrong…". Nothing is saved
+before Done; pending suggestions are dropped.
 
-**States.** Disabled without title and author, or with nothing empty. Thinking: skeleton rows
-and Cancel, which aborts the request (the server still counts and caches). `unknown`,
-`standalone` or nothing new: "Not sure which series this is", Retry. `429`, `502`, `503`: the
-existing texts, Retry except on `429`. Low confidence adds "AI is not sure, check".
+**States.** Disabled without title and author. Thinking: skeleton rows and Cancel (aborts); the
+form stays editable; Done aborts and saves; the form's Cancel aborts and drops all. `unknown`
+or `standalone`: "Not sure which series this is", Retry. Nothing new: "Everything AI knows is
+already here". `429`, `502`, `503`: the existing texts, Retry except on `429`.
 
-**Expected numbers.** The fill refreshes `ai` entries but cannot correct a wrong answer: the
-cache returns it again for up to 30 days. A book out only in the original is not expected.
+**Shared cache (ADR 0001).** Unchanged: only title and author go out.
 
 ## Trade-offs accepted
 
-- A wrong cached answer stays until it expires or is deleted. No "Ask again" past the cache:
-  the model likely repeats itself, and bypassing lets a user rewrite the shared entry.
-- Every lookup pays for the new fields (~400 tokens, under $0.003); `max_tokens` 4000 → 5000,
-  checked with the eval script.
-- The annotation is model text up to 800 characters, shown as plain text.
-- A cancelled or failed fill counts toward the daily limit.
-- No genre outside the default list, no `readable` status.
+- A wrong cached answer stays up to 30 days. No "Ask again" past the cache: the model likely
+  repeats itself, and bypassing would let a user rewrite the shared entry. Hand editing fixes
+  the series.
+- A cancelled fill still counts toward the daily limit.
+- `readable` is never suggested; the count is only raised, never lowered.
 
 ## Cost
 
-Server: schema, prompt, model, DTO, genre list, tests; ~200 lines. Client: button, rows,
-`suggestionsFor(form, answer)` with tests, i18n; ~400 lines. No dependency.
+Client only: Expected row, button, suggestion rows, a pure `suggestionsFor(form, books,
+answer)` with unit tests, i18n ×3; ~500 lines. No server change or dependency. Starts after
+`lookup-languages` is merged.
 
 ## Open questions
 
-None; the author settled the last three on 2026-12-04.
+None; settled by the author on 2026-12-04.
