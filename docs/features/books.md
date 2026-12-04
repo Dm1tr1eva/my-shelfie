@@ -248,14 +248,17 @@ client.
     can be chosen: thumbnails and the plain button are `aria-disabled` and ignore clicks, the link
     field is read-only, tabs still switch. "Could not open an image at this link" saves nothing;
     text that is not an `http(s)` address asks for https; the message is the field's description.
-    The big cover shows the saved cover. The card stays open to try another; Done and Escape
+    The big cover shows the saved cover. Renaming the book with the card open searches again:
+    the old covers go and "Looking for covers…" shows until the new answer, and an answer that
+    comes late for the old title is dropped. The card stays open to try another; Done and Escape
     (while the focus is in the card or nowhere, no dialog is open over the panel and nothing else
     took the key) fade it out without undoing anything, a save already sent still lands, and the
     focus returns to "Change cover". A thumbnail shows its focus 6 px out, past the selection
     ring. The
     title and author with a pencil that turns them into fields, with no Done button (the
-    author's decision of 2026-12-04): Enter or leaving both fields saves, without the optimistic
-    write and with the Saved / Undo toast, and an unchanged field sends nothing; Tab from the
+    author's decision of 2026-12-04): Enter or leaving both fields saves both in one change,
+    without the optimistic write and with one Saved / Undo toast that restores both, and only a
+    changed field is sent; Tab from the
     title to the author stays in the fields; Escape puts the old values back. Enter and Escape
     give the focus back to the pencil. An empty title is not saved: the old one comes back with
     "The book needs a title." under the field, or under the heading when the fields were left,

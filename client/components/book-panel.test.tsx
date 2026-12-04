@@ -1362,6 +1362,58 @@ describe("BookPanel", () => {
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
+    it("undoes a rename of both title and author in one step, sending only what changed", async () => {
+      const calls = await open(book({ id: "b1", title: "Ash", author: "A. Writer" }));
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const title = screen.getByRole("textbox", { name: "Title" });
+      const author = screen.getByRole("textbox", { name: "Author" });
+      fireEvent.focus(title);
+      fireEvent.change(title, { target: { value: "Ember" } });
+      fireEvent.focus(author);
+      fireEvent.change(author, { target: { value: "B. Writer" } });
+      fireEvent.keyDown(author, { key: "Enter" });
+
+      expect(await screen.findByRole("heading", { name: "Ember" })).toBeInTheDocument();
+      expect(patches(calls)).toEqual([{ title: "Ember", author: "B. Writer" }]);
+      fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+
+      await waitFor(() =>
+        expect(patches(calls)).toEqual([
+          { title: "Ember", author: "B. Writer" },
+          { title: "Ash", author: "A. Writer" },
+        ]),
+      );
+      expect(await screen.findByRole("heading", { name: "Ash" })).toBeInTheDocument();
+      expect(screen.getByText("A. Writer")).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const again = screen.getByRole("textbox", { name: "Author" });
+      fireEvent.focus(again);
+      fireEvent.change(again, { target: { value: "C. Writer" } });
+      fireEvent.keyDown(again, { key: "Enter" });
+      await waitFor(() => expect(patches(calls)).toHaveLength(3));
+      expect(patches(calls)[2]).toEqual({ author: "C. Writer" });
+    });
+
+    it("drops the empty-title error once the rename is saved", async () => {
+      await open(book({ id: "b1", title: "Ash", author: "A. Writer" }));
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const title = screen.getByRole("textbox", { name: "Title" });
+      fireEvent.focus(title);
+      fireEvent.change(title, { target: { value: "" } });
+      fireEvent.keyDown(title, { key: "Enter" });
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+
+      const author = screen.getByRole("textbox", { name: "Author" });
+      fireEvent.focus(author);
+      fireEvent.change(author, { target: { value: "B. Writer" } });
+      fireEvent.keyDown(author, { key: "Enter" });
+
+      expect(await screen.findByText("B. Writer")).toBeInTheDocument();
+      expect(screen.queryByRole("textbox", { name: "Author" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
     it("undoes a rename from the toast", async () => {
       const calls = await open(book({ id: "b1", title: "Ash", author: "A. Writer" }));
       fireEvent.click(screen.getByRole("button", { name: "Rename" }));
@@ -1803,6 +1855,89 @@ describe("BookPanel", () => {
           await screen.findByText("Google Books has no covers for this book."),
         ).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Cover 1" })).not.toBeInTheDocument();
+      });
+
+      function serveRenamable(holdFirst: Promise<void>) {
+        let current = book({ id: "b1", title: "Ash", author: "A. Writer" });
+        return mockApi(({ method, path, body }) => {
+          if (method === "PATCH" && path === "/api/books/b1") {
+            current = { ...current, ...(body as Partial<Book>) };
+            return { body: current };
+          }
+          if (path === "/api/books/b1") return { body: current };
+          if (path === "/api/series") return { body: { series: [] } };
+          if (path === "/api/progress") return { body: { entries: [] } };
+          if (path.startsWith("/api/books?")) return booksResponse([current]);
+          if (path.includes("q=Ash")) {
+            return {
+              body: {
+                results: [
+                  { volumeId: "a", title: "Ash", authors: ["A. Writer"], coverUrl: GOOGLE_ONE },
+                ],
+              },
+              wait: holdFirst,
+            };
+          }
+          if (path.includes("q=Dust")) {
+            return {
+              body: {
+                results: [
+                  { volumeId: "d", title: "Dust", authors: ["A. Writer"], coverUrl: GOOGLE_TWO },
+                ],
+              },
+              wait: later(80),
+            };
+          }
+        });
+      }
+
+      async function renameTo(text: string) {
+        fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+        const title = screen.getByRole("textbox", { name: "Title" });
+        fireEvent.focus(title);
+        fireEvent.change(title, { target: { value: text } });
+        fireEvent.keyDown(title, { key: "Enter" });
+        await screen.findByRole("heading", { name: text });
+      }
+
+      it("searches again, without the old covers, when the book is renamed with the card open", async () => {
+        serveRenamable(Promise.resolve());
+        renderApp(<BookPanel id="b1" closeBy="back" />);
+        await screen.findByRole("heading", { name: "Ash" });
+        await changeCover();
+        fireEvent.click(screen.getByRole("tab", { name: "Google Books" }));
+        expect(await screen.findByText("1 cover found")).toBeInTheDocument();
+
+        await renameTo("Dust");
+
+        expect(screen.getByText("Looking for covers…")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Cover 1" })).not.toBeInTheDocument();
+        expect(await screen.findByText("1 cover found")).toBeInTheDocument();
+        expect(
+          screen.getByRole("button", { name: "Cover 1" }).querySelector("img"),
+        ).toHaveAttribute("src", GOOGLE_TWO);
+      });
+
+      it("ignores the old title's covers when they arrive after a rename", async () => {
+        let releaseFirst: () => void = () => {};
+        const first = new Promise<void>((resolve) => {
+          releaseFirst = resolve;
+        });
+        serveRenamable(first);
+        renderApp(<BookPanel id="b1" closeBy="back" />);
+        await screen.findByRole("heading", { name: "Ash" });
+        await changeCover();
+        fireEvent.click(screen.getByRole("tab", { name: "Google Books" }));
+
+        await renameTo("Dust");
+        expect(await screen.findByText("1 cover found")).toBeInTheDocument();
+        releaseFirst();
+        await later(50);
+
+        expect(screen.getAllByRole("button", { name: /^Cover \d+$/ })).toHaveLength(1);
+        expect(
+          screen.getByRole("button", { name: "Cover 1" }).querySelector("img"),
+        ).toHaveAttribute("src", GOOGLE_TWO);
       });
 
       it("searches for the book now open after moving to another one, whatever comes late", async () => {

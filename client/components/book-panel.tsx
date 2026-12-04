@@ -18,7 +18,14 @@ import { EditIcon, TrashIcon } from "@/components/icons";
 import { TagInput } from "@/components/tag-input";
 import { Toast } from "@/components/toast";
 import { ApiError } from "@/lib/api";
-import { useBook, useBookActions, useBooks, useCachedBooks, type Book } from "@/lib/books";
+import {
+  useBook,
+  useBookActions,
+  useBooks,
+  useCachedBooks,
+  type Book,
+  type BookChanges,
+} from "@/lib/books";
 import { tropeSuggestions } from "@/lib/genres";
 import { useT } from "@/lib/i18n";
 import { useCachedSeriesList, useSeriesList, type Series } from "@/lib/series";
@@ -132,9 +139,16 @@ function TitleBlock({ book, save }: { book: Book; save: SaveBook }) {
   }
 
   async function finishRenaming(refocus: boolean) {
-    if (refuseEmptyTitle() && refocus) return;
-    const done = await Promise.all([title.flush(), author.flush()]);
-    if (!done.every(Boolean)) return;
+    const refused = refuseEmptyTitle();
+    if (refused && refocus) return;
+    const nextTitle = title.value.trim();
+    const nextAuthor = author.value.trim();
+    const changes: BookChanges = {
+      ...(!refused && nextTitle !== book.title && { title: nextTitle }),
+      ...(nextAuthor !== "" && nextAuthor !== book.author && { author: nextAuthor }),
+    };
+    if (Object.keys(changes).length > 0 && !(await save(changes, { optimistic: false }))) return;
+    if (!refused) setTitleRefused(false);
     title.setEditing(false);
     author.setEditing(false);
     setRenaming(false);

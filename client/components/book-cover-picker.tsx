@@ -37,12 +37,10 @@ function tabOf(coverUrl?: string): Tab {
   return isGoogleCover(coverUrl) ? "google" : "link";
 }
 
-function useGoogleCovers(book: Book) {
+function useGoogleCovers(book: Book): Found {
   const { title, author } = book;
   const query = coverQuery(title, author);
-  const [found, setFound] = useState<Found>(
-    query.length >= SEARCH_MIN_LENGTH ? { state: "searching" } : { state: "done", covers: [] },
-  );
+  const [answer, setAnswer] = useState<{ query: string; found: Found } | null>(null);
 
   useEffect(() => {
     if (query.length < SEARCH_MIN_LENGTH) return;
@@ -51,10 +49,13 @@ function useGoogleCovers(book: Book) {
     apiFetch<{ results: BookSearchResult[] }>(`/api/books/search?q=${encodeURIComponent(query)}`)
       .then((body) => {
         if (!current) return;
-        setFound({ state: "done", covers: matchingCovers(body.results, title, author) });
+        setAnswer({
+          query,
+          found: { state: "done", covers: matchingCovers(body.results, title, author) },
+        });
       })
       .catch(() => {
-        if (current) setFound({ state: "failed" });
+        if (current) setAnswer({ query, found: { state: "failed" } });
       });
 
     return () => {
@@ -62,7 +63,8 @@ function useGoogleCovers(book: Book) {
     };
   }, [query, title, author]);
 
-  return found;
+  if (query.length < SEARCH_MIN_LENGTH) return { state: "done", covers: [] };
+  return answer?.query === query ? answer.found : { state: "searching" };
 }
 
 function GoogleCovers({
