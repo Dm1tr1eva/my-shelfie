@@ -300,6 +300,14 @@ in steps, each on its own branch:
    the Add a book window in slot mode (`/add?series=<id>`), so a book the lookup does not
    recognise goes straight into the series, at the first missing number or the whole number after the last —
    [features/series.md](features/series.md)
+0. 🟨 **Series lookup by language, 2026-12-04** — server done: each book of a lookup says
+   whether it is out in the original, in Russian and in Ukrainian (`published`), `released`
+   stays as "out anywhere", the prompt checks Russian and Ukrainian editions separately with
+   Ukrainian sources named, titles fall back from the edition's language to the other of the
+   two, and cached series from before are asked again. The Add a book labels ("Ukrainian only",
+   "Russian only", "original only") follow in the client step —
+   [designs/lookup-languages.md](designs/lookup-languages.md),
+   [features/series-lookup.md](features/series-lookup.md)
 26. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
    wishlist or the library after "Add N books", like every other closing by an action (see the
    trade-off in [features/interaction-states.md](features/interaction-states.md)); the rest to be

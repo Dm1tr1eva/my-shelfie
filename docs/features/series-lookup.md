@@ -1,15 +1,17 @@
 # Feature: series lookup
 
-**Last verified against code:** 2026-11-26
+**Last verified against code:** 2026-12-04
 
 ## What it does
 
 Tells the add-a-book flow whether a book belongs to a series: the series' name, the book's number,
-the other books with their numbers, which are not out yet and when they are expected, whether the
-series is finished, how sure the answer is and which web pages it came from. Google Books has no
+the other books with their numbers, whether each is out in the original, in Russian and in
+Ukrainian, when the ones out nowhere are expected, whether the series is finished, how sure the
+answer is and which web pages it came from. Google Books has no
 series data, so a model with web search answers, and the answer is cached for everyone. It only
 suggests: the client shows the result, the user confirms, and saving goes through the existing
-book and series endpoints. Design: [../designs/series-lookup.md](../designs/series-lookup.md).
+book and series endpoints. Design: [../designs/series-lookup.md](../designs/series-lookup.md);
+languages: [../designs/lookup-languages.md](../designs/lookup-languages.md).
 
 ## Invariants
 
@@ -22,6 +24,9 @@ book and series endpoints. Design: [../designs/series-lookup.md](../designs/seri
 - The cache holds no user id ([ADR 0001](../adr/0001-shared-reference-data.md)).
 - A fresh series entry is never overwritten: a later answer for the same series only replaces
   an entry whose `expiresAt` has passed.
+- A book's `expectedYear` is kept only when it is out nowhere; `answer.js` drops it otherwise.
+- Only series entries of the current answer version (`LOOKUP_ANSWER_VERSION`, 2) are read; an
+  entry of another version is replaced by the next lookup as if it had expired.
 - An answer is at most 60 books and 5 sources, and every name and title at most 150 characters, so the
   endpoint cannot relay long text from the model.
 - A user makes at most `SERIES_LOOKUP_DAILY_LIMIT` model calls a UTC day; cache hits are free,
@@ -75,8 +80,18 @@ removed), `googleVolumeId` (`[A-Za-z0-9_-]`, up to 40), `language` (a code such 
     "originalName": "Six of Crows",
     "status": "complete",
     "books": [
-      { "number": 1, "title": "Шестерка воронов", "released": true },
-      { "number": 2, "title": "Продажное королевство", "released": true }
+      {
+        "number": 1,
+        "title": "Шестерка воронов",
+        "released": true,
+        "published": { "original": true, "ru": true, "uk": true }
+      },
+      {
+        "number": 2,
+        "title": "Продажное королевство",
+        "released": true,
+        "published": { "original": true, "ru": true, "uk": true }
+      }
     ]
   },
   "number": 1,
@@ -87,7 +102,12 @@ removed), `googleVolumeId` (`[A-Za-z0-9_-]`, up to 40), `language` (a code such 
 
 `result` is `series`, `standalone` (`confidence` and `sources` only) or `unknown` (nothing else).
 `number` is absent when the input names the whole series or no source gives it; `originalName`
-and `expectedYear` are absent when unknown; an unreleased book has `released: false`. `status` is
+and `expectedYear` are absent when unknown. `published` says whether a book is out in its original
+language, in Russian (`ru`) and in Ukrainian (`uk`): a print or e-book edition, not a fan
+translation or an audiobook alone; a Russian or Ukrainian original sets `original` and its own
+language. `released` is `true` when any of the three is, and `expectedYear` is only given for a
+book out nowhere. Titles are in the input edition's language (from `language`, otherwise from
+the title) where that edition exists, otherwise in Russian or Ukrainian, otherwise original. `status` is
 `ongoing`, `complete` or `unknown` — the values `Series.status` already has; `expectedYear`
 becomes a `Series.expected` entry with `source: "ai"` when the client saves it. Error texts:
 `Daily series lookup limit reached`, `Series lookup is unavailable right now`, `Series lookup is
@@ -97,7 +117,8 @@ not configured`, and `Failed to look up the series` for anything unexpected.
 
 - `series_lookups`, one per series and edition language: `seriesKey` (normalised original
   name, normalised name in the edition's language and the sorted normalised authors of the input,
-  unique), `name`, `originalName`, `status`, `books`, `confidence`, `sources`, `titleKeys`
+  unique), `version` (2: books carry `published`; entries without it, from before 2026-12-04,
+  carry `released` and are never read), `name`, `originalName`, `status`, `books`, `confidence`, `sources`, `titleKeys`
   (normalised input title, series names and book titles, indexed), `titleNumbers` (normalised
   title → number, for the book titles and the input title), `authorKeys`, `expiresAt`. The
   edition name is in the key because a fresh entry is not overwritten: with one entry per
@@ -113,7 +134,8 @@ not configured`, and `Failed to look up the series` for anything unexpected.
 Normalising: Unicode NFKC, lower case, `ё` → `е`, typographic apostrophes → `'`, quotes removed,
 spaces collapsed. Every `expiresAt` has a TTL index, so MongoDB deletes expired entries, and
 reads also skip them. An answer with confidence `low` lives 7 days; a series that is
-`complete` with every book out, 180; anything else, standalones included, 30. Failures are not
+`complete` with every book out in the original, Russian and Ukrainian, 180; anything else,
+standalones included, 30. Failures are not
 cached; they still count toward the limit.
 
 **Lookup order:** the book key; then a fresh series whose `titleKeys` hold the input title and
@@ -140,6 +162,15 @@ at the existing entry and keeps the number from the answer.
 - **Author names in another script make separate cache entries** ("Сара Дж. Маас" and "Sarah
   J. Maas").
 - **Two parallel misses for one series both call the model**; the first write stays.
+- **The model can miss a Russian or Ukrainian edition**, most often of a book out in the last
+  weeks (the 2026-12-04 run below). The prompt spends a search on each language, but a missed
+  edition shows as "Russian only" or "original only"; it is a suggestion with its sources, like
+  everything else here.
+- **Entries from before the languages were added are asked again once** (about $0.03 a series)
+  and stay in the collection, unread, until their TTL.
+- **A series never translated into Russian or Ukrainian is never settled** and is asked again
+  every 30 days.
+- **An audiobook alone is not "out"**, and an announced translation's year is not kept.
 - **A fresh entry does not learn new books.** A book announced after the entry was written
   waits for the entry to expire (30 days for a series still coming out).
 - **Model and price are not checked at start.** A model id the API does not know answers `502`
@@ -158,9 +189,10 @@ input tokens plus $0.01 per search.
 ## Checking the prompt
 
 `server/scripts/series-lookup-eval.js` replays reference books through the real adapter and
-scores series, number, listed books and announced books as the November 2026 trial did. It runs
-only with `--run`, `--refs <file>` and `ANTHROPIC_API_KEY`, defaults to ten books, and prints
-the cost. The trial's reference list is not in the repository: it is the author's own reading
+scores series, number, listed books and announced books as the November 2026 trial did, and,
+where a reference names `editions` for a book, each of its `original`, `ru` and `uk` flags. It
+runs only with `--run`, `--refs <file>` and `ANTHROPIC_API_KEY`, defaults to ten books, and
+prints the cost and the title of every book a reference names in `editions`. The trial's reference list is not in the repository: it is the author's own reading
 list and the repository is public.
 
 Run on 2026-11-26 with this prompt, on the trial's eight failures and four control books (12
@@ -171,7 +203,39 @@ and the long series now lists 13 of 14 books instead of 11. Still wrong: «Ак�
 number, and the announced next books of Двор ледяных сердец and Королевская кровь are missed.
 No lookup used more than three of its five searches.
 
+Run on 2026-12-04 for the languages, on six books with the facts checked by hand on the web
+first: A Court of Thorns and Roses #6 is out in English (27 Oct 2026) and in Ukrainian (Vivat,
+«Двір розколотої гармонії»), in Russian only as fan translations; Married to Magic is out in
+Russian #1–4 (Эксмо) and in Ukrainian #1 only (Vivat, 2025); Королевская кровь is a Russian
+original with no Ukrainian edition; Six of Crows and Empyrean #1–3 are out in both. The same
+reference file before (the `released` flag) and after (`published`, the prompt without the
+sentence on recent books):
+
+| Field | Before | After |
+|---|---|---|
+| series | 6/6 | 6/6 |
+| number | 5/5 | 5/5 |
+| books listed | 6/6 | 6/6 |
+| announced | 2/2 | 2/2 |
+| edition flags | not asked | 43/45 |
+| searches a lookup | 2–4 | 3–5 |
+| cost | $0.19 | $0.29 (11–27 s a lookup) |
+
+Before, ACOTAR #6 came out as released this time (a month after the author's lookup, with more
+sources), so the flag was not wrong here, only silent on languages. After, Married to Magic is
+right in all twelve flags, and the Ukrainian lookup titles #2–4 in Russian, the edition that
+exists; Королевская кровь is `ru` without `uk`. Missed in both ACOTAR lookups: the Ukrainian #6,
+so it would show as "original only"; both used all five searches. Two more lookups of ACOTAR
+alone ($0.24) tried a sentence on searching a recent book's editions by its own title: with it
+(kept), the Ukrainian lookup found «Двір розколотої гармонії» with `uk`, the Russian one did
+not; a stricter wording ("one search per language", dropped) did worse, the Ukrainian lookup
+calling #6 not out at all. On a book a few weeks old, Haiku's answer varies from run to run. In
+all, $0.84.
+
 ## Recovery
+
+Entries of an older answer version are never read; to drop them at once:
+`db.series_lookups.deleteMany({ version: { $ne: 2 } })`.
 
 Delete a wrong answer so the next lookup asks the model again (mongosh, on the production
 database):
