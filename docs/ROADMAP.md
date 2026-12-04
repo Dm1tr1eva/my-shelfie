@@ -352,7 +352,11 @@ in steps, each on its own branch:
    title and author lose their Done button too and save on Enter or on leaving, an empty title
    coming back with a short error —
    [designs/cover-picker.md](designs/cover-picker.md), [features/books.md](features/books.md)
-35. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
+35. ✅ **Sharper Google Books covers, 2026-12-04** — every cover larger than the search list's
+   comes from Google at up to 400×600 instead of 128 px wide; a library scan that may show
+   another page keeps the small cover. Nothing is copied: covers stay Google's own URLs —
+   [designs/cover-quality.md](designs/cover-quality.md), [features/books.md](features/books.md)
+36. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
    wishlist or the library after "Add N books", like every other closing by an action (see the
    trade-off in [features/interaction-states.md](features/interaction-states.md)); the rest to be
    planned

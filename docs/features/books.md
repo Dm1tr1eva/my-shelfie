@@ -332,6 +332,16 @@ client.
   the library tiles and rows, the series page, the wishlist rows and the book panel; not on
   search results. The format is a three-option select in the book panel —
   [../designs/book-format.md](../designs/book-format.md).
+- A Google Books cover (`books.google.*/books/content`) is asked for in a larger size: every
+  `BookCover` size but `sm` drops `edge` and adds `fife=w400-h600`, which Google fills up to
+  the box. The image stays hidden over the drawn placeholder until it loads and then fades in
+  with the default duration token. When both sides come back under the box (under 400 wide
+  and 600 high), it is a library scan that may show a contents or title page, so the plain
+  128-px `zoom=1` cover replaces it; an error falls back the same way, and an image that
+  finished before hydration is settled on mount. A cover that kept the large size carries
+  `data-large-cover`, for the lightbox to offer. An `sm` cover only drops `edge`, and a pasted
+  link keeps its address. Nothing is copied or stored: the cover stays a link to Google —
+  [../designs/cover-quality.md](../designs/cover-quality.md).
 - `/series/[id]` — `components/series-page.tsx`, the v3 series page described in
   [series.md](series.md). `/next`, the old Next to buy, redirects permanently to `/wishlist`
   since the v3 Wishlist step
