@@ -65,7 +65,7 @@ it does not get silently dropped.
 
 | Method and path | Answers |
 |---|---|
-| `POST /` | `201` with the created book. `400` on a schema violation (missing `title`/`author`, bad `status`/`rating`, an unrecognized field — `review` included). |
+| `POST /` | `201` with the created book. `400` on a schema violation (missing `title`/`author`, bad `status`/`rating`, a `coverUrl` that is not an `http(s)` address, an unrecognized field — `review` included). |
 | `GET /` | `200` with `{ books, total, page, limit }`, scoped to the caller. `?status=` filters; `?page=`/`?limit=` paginate (default `page=1`, `limit=20`). Also `?ownership=`, `?seriesId=`, `?genre=`, `?trope=`, `?q=` — see [series.md](series.md). |
 | `GET /search?q=&startIndex=` | `200` with `{ results, nextStartIndex? }`, up to ten Google Books matches for the text, starting at `startIndex` (0 to 40, default 0); `nextStartIndex` is present only when another page may follow. `400` unless `q` is 3–200 characters and `startIndex` is the only other parameter. `502` when Google fails. See "Book search" below. Registered before `/:id`, or `search` would be read as an id. |
 | `GET /:id` | `200` with the book. `404` if it does not exist, belongs to another user, or `:id` is not a valid ObjectId. |
@@ -90,6 +90,14 @@ is their own book), `title`, `author`, `status`, `format`, `desire`, `ageRating`
 `coverUrl`/`googleVolumeId`/`description`/`rating`/`pages`/`durationMinutes`/`recommend`/`startedAt`/`finishedAt`
 are set. An unset optional field is omitted from the object, not sent as `null`. No `_id`, no
 `__v`, no `review`.
+
+**The cover address.** `coverUrl` is an `https` or `http` address accepted by `z.httpUrl()` —
+the same rule as `links[].url` — of at most `COVER_URL_MAX` (2,000) characters, or `""`.
+`javascript:`, `data:` and any other scheme answer `400`, on `POST` and `PATCH` alike. `""` and
+`null` (on `PATCH`) both clear it. Google Books covers arrive as `https` (the search rewrites
+`http`); `http` stays allowed for an address typed by hand. `z.httpUrl()` also refuses a host
+that is `localhost`, an IP address, or not in Latin letters (`пример.рф`), which the client's
+`isHttpUrl` accepts. Design: [../designs/cover-url-validation.md](../designs/cover-url-validation.md).
 
 **The v3 fields and their limits.** `pages` and `durationMinutes`: whole numbers from 1 to
 10,000, allowed on any format (the client shows duration for an audiobook and pages otherwise).
@@ -409,6 +417,12 @@ both the filter every query uses and the sort `GET /` applies.
   the whole list back; other fields still save, since `findOneAndUpdate` validates only the
   paths it changes. The command under Recovery converts stored links; no read-time mapping is
   kept for books it missed.
+- **A cover stored before the server checked it (2026-12-04) is kept as it is.** Only the client
+  checked covers until then, with `isHttpUrl`, so a stored one is `http(s)`, but it may sit on a
+  host `z.httpUrl()` refuses. It still renders, and other fields still save, since only the
+  fields in a `PATCH` body are validated; only saving that same address again answers `400`,
+  which the panel shows as "Could not save" while keeping the old cover. The real database was
+  not counted; the read-only query is in the design.
 - **No rate limiting, no idempotency key on `POST /`.** A double-submit creates two books. No
   concrete user action produces this today (one browser tab, no retry logic on the frontend
   yet), so it is not built — see `CLAUDE.md` principle 2.

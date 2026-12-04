@@ -350,6 +350,79 @@ describe("books API", () => {
     assert.equal(created.googleVolumeId, "WH86DwAAQBAJ");
     assert.equal(fetched.body.googleVolumeId, "WH86DwAAQBAJ");
   });
+
+  describe("cover address", () => {
+    const COVER =
+      "https://books.google.com/books/content?id=WH86DwAAQBAJ&printsec=frontcover&img=1";
+    const UNSAFE_COVERS = ["javascript:alert(1)", "data:image/png;base64,iVBORw0KGgo="];
+    const LONG_COVER = `https://example.com/${"a".repeat(2000)}.jpg`;
+
+    it("refuses a cover that is not a web address when a book is added", async () => {
+      const alice = await signIn("alice@example.com");
+
+      for (const coverUrl of [...UNSAFE_COVERS, LONG_COVER]) {
+        const response = await api("/api/books", {
+          method: "POST",
+          cookie: alice,
+          body: { title: "Дюна", author: "Фрэнк Герберт", coverUrl },
+        });
+        assert.equal(response.status, 400, coverUrl.slice(0, 40));
+      }
+
+      const list = await api("/api/books", { cookie: alice });
+      assert.equal(list.body.books.length, 0);
+    });
+
+    it("refuses a cover that is not a web address when a book changes, and keeps the old one", async () => {
+      const alice = await signIn("alice@example.com");
+      const book = await addBook(alice, { coverUrl: COVER });
+
+      for (const coverUrl of [...UNSAFE_COVERS, LONG_COVER]) {
+        const response = await api(`/api/books/${book.id}`, {
+          method: "PATCH",
+          cookie: alice,
+          body: { coverUrl },
+        });
+        assert.equal(response.status, 400, coverUrl.slice(0, 40));
+      }
+
+      const reread = await api(`/api/books/${book.id}`, { cookie: alice });
+      assert.equal(reread.body.coverUrl, COVER);
+    });
+
+    it("keeps an https or http cover address", async () => {
+      const alice = await signIn("alice@example.com");
+      const book = await addBook(alice, { coverUrl: COVER });
+
+      const response = await api(`/api/books/${book.id}`, {
+        method: "PATCH",
+        cookie: alice,
+        body: { coverUrl: "http://example.com/covers/dune.jpg" },
+      });
+
+      assert.equal(book.coverUrl, COVER);
+      assert.equal(response.status, 200);
+      assert.equal(response.body.coverUrl, "http://example.com/covers/dune.jpg");
+    });
+
+    it("clears the cover when PATCH sends null or an empty text", async () => {
+      const alice = await signIn("alice@example.com");
+
+      for (const coverUrl of [null, ""]) {
+        const book = await addBook(alice, { coverUrl: COVER });
+
+        const response = await api(`/api/books/${book.id}`, {
+          method: "PATCH",
+          cookie: alice,
+          body: { coverUrl },
+        });
+
+        assert.equal(response.status, 200, JSON.stringify(coverUrl));
+        const reread = await api(`/api/books/${book.id}`, { cookie: alice });
+        assert.equal(reread.body.coverUrl, undefined, JSON.stringify(coverUrl));
+      }
+    });
+  });
 });
 
 describe("book search API", () => {

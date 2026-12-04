@@ -291,7 +291,12 @@ in steps, each on its own branch:
    cover; the big cover shows the choice live, Save writes it and fades the card out after
    success with Undo, Cancel and Escape bring the old cover back —
    [designs/cover-picker.md](designs/cover-picker.md), [features/books.md](features/books.md)
-24. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
+24. ✅ **The cover address checked on the server, 2026-12-04** — `coverUrl` is `""` or an
+   `http(s)` address under `z.httpUrl()`, the links' rule, of at most 2,000 characters;
+   `javascript:`, `data:` and longer addresses answer `400`, `""` and `null` still clear it.
+   Stored covers are not cleaned and do not block other edits —
+   [designs/cover-url-validation.md](designs/cover-url-validation.md), [features/books.md](features/books.md)
+25. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
    wishlist or the library after "Add N books", like every other closing by an action (see the
    trade-off in [features/interaction-states.md](features/interaction-states.md)); the rest to be
    planned

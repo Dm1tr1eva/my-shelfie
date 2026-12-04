@@ -11,6 +11,7 @@ const {
   MOOD_NAME_MAX,
   MOODS_MAX,
   BOOK_LENGTH_MAX,
+  COVER_URL_MAX,
 } = require("../constants/library");
 const { genreList, genreName } = require("./genre");
 const { uniqueTextList } = require("./textList");
@@ -18,6 +19,8 @@ const { objectId } = require("./objectId");
 const { SEARCH_MAX_START_INDEX } = require("../constants/search");
 
 const wholeCount = z.number().int().min(1).max(BOOK_LENGTH_MAX);
+
+const coverUrl = z.union([z.literal(""), z.httpUrl().max(COVER_URL_MAX)]);
 
 const moodList = uniqueTextList(
   z.string().trim().min(1).max(MOOD_NAME_MAX),
@@ -50,7 +53,7 @@ const baseBookSchema = z
   .object({
     title: z.string().min(1),
     author: z.string().min(1),
-    coverUrl: z.string().optional(),
+    coverUrl: coverUrl.optional(),
     googleVolumeId: z.string().min(1).optional(),
     description: z.string().optional(),
     ownership: z.enum(OWNERSHIP).optional(),
