@@ -6,7 +6,7 @@ import Link from "next/link";
 import { PasswordField, TextField } from "@/components/auth-fields";
 import { useAuth, ApiError } from "@/lib/auth-context";
 import { useT } from "@/lib/i18n";
-import { browser, safeReturnPath, withNext } from "@/lib/return-to";
+import { browser, safeReturnUrl, withNext } from "@/lib/return-to";
 
 export function LoginForm() {
   const next = useSearchParams().get("next");
@@ -29,7 +29,7 @@ export function LoginForm() {
     setPending(true);
     try {
       await login(email.trim(), password);
-      browser.open(safeReturnPath(next, window.location.origin));
+      browser.open(safeReturnUrl(next, window.location.origin));
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 401

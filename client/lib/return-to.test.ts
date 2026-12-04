@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { safeReturnPath, withNext } from "./return-to";
+import { safeReturnUrl, withNext } from "./return-to";
 
 const ORIGIN = "https://my-shelfie.example";
 
@@ -10,7 +10,7 @@ describe("the page to return to after signing in", () => {
     ["/series/s1", "/series/s1"],
     ["/%2F%2Fevil.com", "/%2F%2Fevil.com"],
   ])("keeps the page of this site %s", (raw, expected) => {
-    expect(safeReturnPath(raw, ORIGIN)).toBe(expected);
+    expect(safeReturnUrl(raw, ORIGIN)).toBe(`${ORIGIN}${expected}`);
   });
 
   it.each([
@@ -28,11 +28,40 @@ describe("the page to return to after signing in", () => {
     ["the sign-up page", "/register?next=/books/b1"],
     ["the API", "/api/auth/me"],
   ])("opens Home instead of %s", (_name, raw) => {
-    expect(safeReturnPath(raw, ORIGIN)).toBe("/dashboard");
+    expect(safeReturnUrl(raw, ORIGIN)).toBe(`${ORIGIN}/dashboard`);
   });
 
+  const landsOn = (raw: string) => new URL(safeReturnUrl(raw, ORIGIN), `${ORIGIN}/login?next=x`);
+
+  it.each([
+    "/..//evil.com",
+    "/.//evil.com",
+    "/a/..//evil.com",
+    "/x/../..//evil.com",
+    "/%2e%2e//evil.com",
+    "/./\\evil.com",
+    "/..\\/evil.com",
+    "/.\\/evil.com",
+  ])("opens Home for %s, which dot segments turn into another site", (raw) => {
+    expect(landsOn(raw).href).toBe(`${ORIGIN}/dashboard`);
+  });
+
+  it.each(["/%2e/%2fevil.com", "/..%2F/evil.com", "/;/evil.com"])(
+    "stays on this site for %s",
+    (raw) => {
+      expect(landsOn(raw).origin).toBe(ORIGIN);
+    },
+  );
+
+  it.each(["//[", "//a b", "/\\[", "/\\a b"])(
+    "opens Home for %s, which cannot be read as an address",
+    (raw) => {
+      expect(landsOn(raw).href).toBe(`${ORIGIN}/dashboard`);
+    },
+  );
+
   it("drops a hash fragment", () => {
-    expect(safeReturnPath("/books/b1#notes", ORIGIN)).toBe("/books/b1");
+    expect(safeReturnUrl("/books/b1#notes", ORIGIN)).toBe(`${ORIGIN}/books/b1`);
   });
 
   it("carries the page in one encoded parameter, or none", () => {

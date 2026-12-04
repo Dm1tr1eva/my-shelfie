@@ -88,14 +88,18 @@ Design: [sign-in-again.md](../designs/sign-in-again.md).
 - A page behind sign-in sends a signed-out reader to `/login?next=<path and query, encoded>`
   (`lib/use-require-auth.ts`). Sign-in and sign-up read the first `next`; every link between the
   two forms keeps it, the one offered for a taken email included.
-- **The return address** (`lib/return-to.ts`, `safeReturnPath`): it must start with `/`, and
-  `new URL(next, location.origin)` must keep our origin; only that parsed URL's path and query
-  are used, the hash is dropped. `/login`, `/register` (any case, with a trailing slash) and
-  `/api/*` are not targets. Anything else opens `/dashboard`. The parser turns `//evil.com`,
-  `/\evil.com` and a tab or newline into a foreign host, which is why there are no prefix rules
-  (OWASP Unvalidated Redirects cheat sheet). After signing in the browser loads the target
-  afresh (`location.assign`): a soft navigation would let the root `@panel` slot open a book
-  over the sign-in form.
+- **The return address** (`lib/return-to.ts`, `safeReturnUrl`): it must start with `/`, and
+  `new URL(next, location.origin)` must parse and keep our origin (OWASP Unvalidated Redirects
+  cheat sheet). The parser resolves dot segments, so `/..//evil.com`, `/.//evil.com`,
+  `/%2e%2e//evil.com` and `/./\evil.com` come out as a path starting with `//`, which a browser
+  reads as another host: a parsed path starting with `//` is refused. `/login`, `/register` (any
+  case, with a trailing slash) and `/api/*` are not targets either. Anything refused, and a
+  `next` that does not parse (`//[`), opens `/dashboard`; a parse error is not thrown, because
+  after sign-up the account already exists and a retry would meet `409`. The result is always
+  absolute, our origin plus the parsed path and query (the hash is dropped), so the browser can
+  never read it as a scheme-relative address. After signing in the browser loads it afresh
+  (`location.assign`): a soft navigation would let the root `@panel` slot open a book over the
+  sign-in form.
 - **"Please sign in again"** (`auth.login.again`) shows above the sign-in form only when `/me`
   answered `null` and `localStorage` holds `my-shelfie:signed-in` = `1`
   (`lib/signed-in-flag.ts`). The flag is set whenever `/me`, sign-in or sign-up yields a user
@@ -151,6 +155,9 @@ use. Development takes the same route, so a cookie bug shows locally. Whether th
   there; the flag cannot know who used the browser.
 - **Text typed in a save that failed after the session ran out is lost on reload.**
 - **No length cap on `next`**: nothing builds a long one; a hand-made one fails harmlessly.
+- **Reader B signing in on reader A's expired form** opens A's address: A's book answers 404
+  to B, and A's library search (`?q=`) shows in B's search field. Nothing new leaks: the address
+  is already in the browser's history.
 - **Client auth tests mock `fetch`**, they do not hit a live server the way the backend's
   Atlas integration tests do. The live cross-origin cookie round trip was checked by hand in
   a real browser for this PR (register → reload persists the session → logout → direct

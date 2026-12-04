@@ -5,6 +5,7 @@ import { browser } from "@/lib/return-to";
 import { RegisterForm } from "./register-form";
 
 const opened = vi.spyOn(browser, "open").mockImplementation(() => {});
+const here = (path: string) => `${window.location.origin}${path}`;
 
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
@@ -122,7 +123,7 @@ describe("RegisterForm", () => {
     fillValid();
     submit();
 
-    await waitFor(() => expect(opened).toHaveBeenCalledWith("/dashboard"));
+    await waitFor(() => expect(opened).toHaveBeenCalledWith(here("/dashboard")));
     expect(calls[0]).toEqual({
       method: "POST",
       path: "/api/auth/register",
@@ -184,7 +185,22 @@ describe("RegisterForm", () => {
     fillValid();
     submit();
 
-    await waitFor(() => expect(opened).toHaveBeenCalledWith("/series/s1"));
+    await waitFor(() => expect(opened).toHaveBeenCalledWith(here("/series/s1")));
+  });
+
+  it("opens Home once the account exists, even when the page to return to cannot be read", async () => {
+    window.history.replaceState(null, "", "/register?next=%2F%2Fa%20b");
+    await open(({ path }) => {
+      if (path === "/api/auth/register") return { status: 201, body: ALICE };
+      if (path === "/api/auth/login") return { body: ALICE };
+    });
+
+    fillValid();
+    submit();
+
+    await waitFor(() => expect(opened).toHaveBeenCalled());
+    expect(new URL(opened.mock.calls[0][0], window.location.href).pathname).toBe("/dashboard");
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("keeps the page to return to in the link offered for a taken email", async () => {

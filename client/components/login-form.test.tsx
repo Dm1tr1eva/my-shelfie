@@ -6,6 +6,7 @@ import { AccountMenu } from "./account-menu";
 import { LoginForm } from "./login-form";
 
 const opened = vi.spyOn(browser, "open").mockImplementation(() => {});
+const here = (path: string) => `${window.location.origin}${path}`;
 
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
@@ -94,7 +95,7 @@ describe("LoginForm", () => {
     fill("Password", "secret123");
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
-    await waitFor(() => expect(opened).toHaveBeenCalledWith("/dashboard"));
+    await waitFor(() => expect(opened).toHaveBeenCalledWith(here("/dashboard")));
     expect(calls).toContainEqual({
       method: "POST",
       path: "/api/auth/login",
@@ -110,7 +111,7 @@ describe("LoginForm", () => {
 
     signIn();
 
-    await waitFor(() => expect(opened).toHaveBeenCalledWith("/books/b1?from=wishlist"));
+    await waitFor(() => expect(opened).toHaveBeenCalledWith(here("/books/b1?from=wishlist")));
   });
 
   it("opens Home instead of another site named as the page to return to", async () => {
@@ -121,7 +122,20 @@ describe("LoginForm", () => {
 
     signIn();
 
-    await waitFor(() => expect(opened).toHaveBeenCalledWith("/dashboard"));
+    await waitFor(() => expect(opened).toHaveBeenCalledWith(here("/dashboard")));
+  });
+
+  it("opens Home after signing in when the page to return to cannot be read", async () => {
+    window.history.replaceState(null, "", "/login?next=%2F%2F%5B");
+    mockApi(({ path }) => (path === "/api/auth/login" ? { body: ALICE } : undefined), false);
+    renderApp(<LoginForm />);
+    await screen.findByLabelText("Email");
+
+    signIn();
+
+    await waitFor(() => expect(opened).toHaveBeenCalled());
+    expect(new URL(opened.mock.calls[0][0], window.location.href).pathname).toBe("/dashboard");
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("keeps the page to return to on the way to creating an account", async () => {
@@ -159,6 +173,22 @@ describe("LoginForm", () => {
       "fetch",
       vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))),
     );
+    renderApp(<LoginForm />);
+    await settle();
+
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("says nothing on the next visit when the check failed on the first one", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))),
+    );
+    const first = renderApp(<LoginForm />);
+    await settle();
+    first.unmount();
+
+    mockApi(() => undefined, false);
     renderApp(<LoginForm />);
     await settle();
 

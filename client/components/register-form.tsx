@@ -7,7 +7,7 @@ import { PasswordField, TextField } from "@/components/auth-fields";
 import { useAuth, ApiError } from "@/lib/auth-context";
 import { useT, type Translate } from "@/lib/i18n";
 import { translateServerError } from "@/lib/i18n/server-errors";
-import { browser, safeReturnPath, withNext } from "@/lib/return-to";
+import { browser, safeReturnUrl, withNext } from "@/lib/return-to";
 
 type Field = "name" | "email" | "password" | "confirm";
 type Errors = Partial<Record<Field, React.ReactNode>>;
@@ -75,7 +75,7 @@ export function RegisterForm() {
     setPending(true);
     try {
       await register(values.email.trim(), values.password, values.name.trim());
-      browser.open(safeReturnPath(next, window.location.origin));
+      browser.open(safeReturnUrl(next, window.location.origin));
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         setErrors({

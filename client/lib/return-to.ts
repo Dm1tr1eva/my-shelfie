@@ -1,13 +1,22 @@
 export const AFTER_SIGN_IN = "/dashboard";
 
-const NOT_A_TARGET = /^\/(login|register)\/?$|^\/api(\/|$)/i;
+const NOT_A_TARGET = /^\/\/|^\/(login|register)\/?$|^\/api(\/|$)/i;
 
-export function safeReturnPath(raw: string | null | undefined, origin: string): string {
-  if (!raw?.startsWith("/")) return AFTER_SIGN_IN;
+function parse(raw: string, origin: string) {
+  try {
+    return new URL(raw, origin);
+  } catch {
+    return null;
+  }
+}
 
-  const url = new URL(raw, origin);
-  if (url.origin !== origin || NOT_A_TARGET.test(url.pathname)) return AFTER_SIGN_IN;
-  return `${url.pathname}${url.search}`;
+export function safeReturnUrl(raw: string | null | undefined, origin: string): string {
+  const home = `${origin}${AFTER_SIGN_IN}`;
+  if (!raw?.startsWith("/")) return home;
+
+  const url = parse(raw, origin);
+  if (!url || url.origin !== origin || NOT_A_TARGET.test(url.pathname)) return home;
+  return `${url.origin}${url.pathname}${url.search}`;
 }
 
 export function withNext(page: "/login" | "/register", next: string | null) {
@@ -15,7 +24,7 @@ export function withNext(page: "/login" | "/register", next: string | null) {
 }
 
 export const browser = {
-  open(path: string) {
-    window.location.assign(path);
+  open(url: string) {
+    window.location.assign(url);
   },
 };

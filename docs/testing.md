@@ -72,6 +72,12 @@ recorded here instead. How to run the suites is in [README.md](README.md).
 
 ## Client (`client/**/*.test.tsx`, Vitest + Testing Library, `fetch` mocked)
 
+- **Leaving for another page goes through `browser.open`** (`client/lib/return-to.ts`). jsdom's
+  `window.location` cannot be replaced or spied on (`location.assign` is non-configurable), so
+  the sign-in and sign-up tests spy on `browser.open` instead and assert the address it got.
+  The seam's own one-line body, `window.location.assign(url)`, is not covered by any test; the
+  live check after touching sign-in covers it.
+
 - **A message key named `other` turns its group into a plural.** `Localized<T>` treats any
   object with an `other` key as plural forms, so `add.place.other` ("Another series") made the
   Russian and Ukrainian `place` groups fail to type-check as if `few` and `many` were missing.
