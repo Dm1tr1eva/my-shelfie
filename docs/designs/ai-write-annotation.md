@@ -36,9 +36,9 @@ source, the answer is "unknown". Facts come from pages, not memory.
 **Text.** In the interface's language (`locale`), unless the field holds text in another
 language: then in that one, so a paragraph never mixes languages. One paragraph, own words (never a quoted blurb), premise only, no spoilers, no
 praise. Empty field: 2–4 sentences. Non-empty: 1–3 new sentences continuing it, repeating nothing.
-The server strips `\p{Cc}`/`\p{Cf}`; over 1,000 characters is "unknown". Plain text.
+The server turns `\p{Cc}` into spaces, drops `\p{Cf}`; over 1,000 characters is "unknown". Plain text.
 
-**Applying.** ✓ never touches the user's text: the suggestion, editable before ✓ (handoff), is
+**Applying.** ✓ never touches the user's text: the suggestion, editable before ✓, is
 appended as a new paragraph to whatever the field holds then, and the field's usual save runs;
 the panel leaves once it finished: a failed save keeps the text in the field with Retry, so ✓
 cannot append it twice. ✕ or Hide drops it.
@@ -59,7 +59,7 @@ Anthropic through our server and are not kept.
 
 ## Trade-offs accepted
 
-- Every click is a paid call, bounded by the limit and the Console spend cap.
+- Every click is a paid call, bounded by the limit and spend cap.
 - A cancelled draft still counts.
 - Text typed during thinking may push the field past 5,000; the save fails, nothing is lost.
 - `foundAs` cannot be verified, as in the lookup.

@@ -10,7 +10,7 @@ the area you are about to change.
 | [ROADMAP.md](ROADMAP.md) | The plan: stages, status, decisions taken and alternatives rejected. This is the `plan.md` that `CLAUDE.md` refers to. |
 | [designs/](designs/) | Design docs, written before non-trivial work, at most 600 words |
 | [features/](features/) | One doc per feature. The shape is defined by [features/TEMPLATE.md](features/TEMPLATE.md) |
-| [adr/](adr/) | One decision per file: [0001, shared reference data](adr/0001-shared-reference-data.md) |
+| [adr/](adr/) | One decision per file: [0001, shared reference data](adr/0001-shared-reference-data.md); [0002, annotation drafts reuse lookup helpers](adr/0002-annotation-drafts-use-lookup-helpers.md) |
 | [design/](design/) | The design handoff: tokens, components, product decisions and HTML mockups at 375, 768 and 1440 |
 | [testing.md](testing.md) | Pitfalls hit while testing, recorded here because the code has no comments |
 | [copy-guide.md](copy-guide.md) | How interface texts are written: voice, rules and the EN · RU · UK glossary |

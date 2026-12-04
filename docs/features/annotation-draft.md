@@ -27,7 +27,7 @@ and saves the field, ✕ drops it. Nothing reaches the user's shelf before ✓. 
   become spaces, invisible format characters are dropped, whitespace is collapsed, at most 1,000
   characters.
 - A user makes at most `ANNOTATION_DRAFT_DAILY_LIMIT` calls a UTC day, counted separately from
-  series lookups. A server without `ANTHROPIC_API_KEY` answers `503` before anything is counted.
+  series lookups; an invalid value stops the server at boot. A server without `ANTHROPIC_API_KEY` answers `503` before anything is counted.
 - The API key is sent only to `https://api.anthropic.com`, as for series lookup.
 
 ## Shape
@@ -48,7 +48,8 @@ taken from the pages it read.
 The client is `client/components/annotation-ai.tsx`: idle, thinking (skeleton, Cancel aborts the
 request), failed (Try again, except over the daily limit), unsure (Try again, Hide) and review.
 The button is off while a request runs and when the field holds more than 4,000 characters, with
-a hint saying why. The panel appears and leaves with the motion tokens; after ✓ it leaves once the
+a hint saying why, and stays off from ✓ until the panel has gone, so a second request cannot
+reopen it. The panel appears and leaves with the motion tokens; after ✓ it leaves once the
 save has finished, whether it succeeded or not (see Trade-offs).
 
 ## Endpoints
@@ -82,8 +83,14 @@ is counted); `503` "Annotation drafts are not configured" (no key; not counted).
   error toast and Retry, exactly as typed text does. Keeping the panel open would offer ✓ again
   and append the same text twice.
 - **Duplication with series lookup, to merge after step 32**: about 15 lines of the suggestion
-  panel repeat `series-ai-fill.tsx`, and about 25 lines of URL matching repeat the series
-  lookup's `answer.js`. Step 32 is changing both files now; merging them first would collide.
+  panel repeat `series-ai-fill.tsx`; about 35 lines of `annotationDraft/answer.js` (URL
+  matching, reading the JSON object) repeat the series lookup's `answer.js`; about 30 lines of
+  the adapter (the client, the search tool, the error wrapping) and the usage day and expiry in
+  the service repeat their series lookup twins. Step 32 is changing those files now; merging
+  first would collide. The plan is in [ADR 0002](../adr/0002-annotation-drafts-use-lookup-helpers.md).
+- **A title or author over 200 characters gets no draft**: the endpoint answers `400`, while a
+  book's own title and author have no such limit. Titles from Google Books stay far below it,
+  and a hand-typed one that long is not a real case yet.
 - **A failed or timed-out call is counted.** The model was paid for; not counting it would let a
   failing provider be called without a limit.
 - **The text is not checked against the pages.** The prompt asks for facts from the pages read
@@ -94,10 +101,11 @@ is counted); `503` "Annotation drafts are not configured" (no key; not counted).
 
 ## Observability
 
-Each call logs one line, `annotation_draft.model_call`, with the model, the result (`draft` or
+Each call the provider answers logs one line, `annotation_draft.model_call`, with the model, the result (`draft` or
 `unknown:<reason>`: `invalid_answer`, `not_found`, `no_source`, `search_error`, `paused`,
 `refusal`, `max_tokens`), requests, searches and tokens — never the title, the text, the user or
-the key.
+the key. A call the provider fails (`502`) logs `Annotation draft provider failed` with the
+error's name, status and message instead; it is counted against the limit all the same.
 
 Live measurement, 2026-12-04, Claude Haiku 5.5: nine calls from a script and two from the panel,
 about $0.26 in all.
@@ -124,4 +132,4 @@ working. Removing `ANTHROPIC_API_KEY` stops both.
 
 ## ADRs
 
-None.
+- [0002: annotation drafts reuse the series lookup's Anthropic helpers and usage counter](../adr/0002-annotation-drafts-use-lookup-helpers.md)
