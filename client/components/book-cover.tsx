@@ -28,6 +28,7 @@ const FORMAT_ICONS: Record<Format, typeof BookIcon> = {
 };
 
 const LARGE_COVER_BOX = { width: 400, height: 600 };
+const GOOGLE_COVER_PATHS = ["/books/content", "/books/publisher/content"];
 
 function googleCoverOf(url: string) {
   let parsed: URL;
@@ -36,7 +37,7 @@ function googleCoverOf(url: string) {
   } catch {
     return null;
   }
-  if (!/^books\.google\./.test(parsed.hostname) || parsed.pathname !== "/books/content") {
+  if (!/^books\.google\./.test(parsed.hostname) || !GOOGLE_COVER_PATHS.includes(parsed.pathname)) {
     return null;
   }
   parsed.searchParams.delete("edge");

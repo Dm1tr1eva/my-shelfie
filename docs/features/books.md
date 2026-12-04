@@ -332,9 +332,9 @@ client.
   the library tiles and rows, the series page, the wishlist rows and the book panel; not on
   search results. The format is a three-option select in the book panel —
   [../designs/book-format.md](../designs/book-format.md).
-- A Google Books cover (`books.google.*/books/content`) is asked for in a larger size: every
-  `BookCover` size but `sm` drops `edge` and adds `fife=w400-h600`, which Google fills up to
-  the box. The image stays hidden over the drawn placeholder until it loads and then fades in
+- A Google Books cover (`books.google.*`, path `/books/content` or `/books/publisher/content`)
+  is asked for in a larger size: every `BookCover` size but `sm` drops `edge` and adds
+  `fife=w400-h600`, which Google fills up to the box. The image stays hidden over the drawn placeholder until it loads and then fades in
   with the default duration token. When both sides come back under the box (under 400 wide
   and 600 high), it is a library scan that may show a contents or title page, so the plain
   128-px `zoom=1` cover replaces it; an error falls back the same way, and an image that

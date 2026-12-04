@@ -40,6 +40,21 @@ describe("BookCover from Google Books", () => {
     );
   });
 
+  it("asks for a larger cover from the publisher path of Google's books site, without the page curl", () => {
+    const { container } = render(
+      <BookCover
+        title="Dune"
+        size="md"
+        url="https://books.google.com/books/publisher/content?id=vol1&zoom=1&edge=curl"
+      />,
+    );
+
+    expect(container.querySelector("img")).toHaveAttribute(
+      "src",
+      "https://books.google.com/books/publisher/content?id=vol1&zoom=1&fife=w400-h600",
+    );
+  });
+
   it("keeps the smallest cover as Google gives it", () => {
     const { container } = render(<BookCover title="Dune" size="sm" url={GOOGLE_COVER} />);
 

@@ -1724,13 +1724,17 @@ describe("BookPanel", () => {
       const GOOGLE_ONE = "https://books.google.com/books/content?id=one";
       const GOOGLE_TWO = "https://books.google.com/books/content?id=two";
 
+      function plainSrc(image: Element | null | undefined) {
+        return image?.getAttribute("src")?.replace("&fife=w400-h600", "") ?? null;
+      }
+
       function headerCover() {
         const heading = screen.getByRole("dialog").querySelector("h2");
         if (!heading) throw new Error("no title");
         const before = [...screen.getByRole("dialog").querySelectorAll("img")].filter(
           (image) => image.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING,
         );
-        return before[0]?.getAttribute("src")?.replace("&fife=w400-h600", "") ?? null;
+        return plainSrc(before[0]);
       }
 
       function linkStatus() {
@@ -1913,9 +1917,9 @@ describe("BookPanel", () => {
         expect(screen.getByText("Looking for covers…")).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Cover 1" })).not.toBeInTheDocument();
         expect(await screen.findByText("1 cover found")).toBeInTheDocument();
-        expect(
-          screen.getByRole("button", { name: "Cover 1" }).querySelector("img"),
-        ).toHaveAttribute("src", GOOGLE_TWO);
+        expect(plainSrc(screen.getByRole("button", { name: "Cover 1" }).querySelector("img"))).toBe(
+          GOOGLE_TWO,
+        );
       });
 
       it("ignores the old title's covers when they arrive after a rename", async () => {
@@ -1935,9 +1939,9 @@ describe("BookPanel", () => {
         await later(50);
 
         expect(screen.getAllByRole("button", { name: /^Cover \d+$/ })).toHaveLength(1);
-        expect(
-          screen.getByRole("button", { name: "Cover 1" }).querySelector("img"),
-        ).toHaveAttribute("src", GOOGLE_TWO);
+        expect(plainSrc(screen.getByRole("button", { name: "Cover 1" }).querySelector("img"))).toBe(
+          GOOGLE_TWO,
+        );
       });
 
       it("searches for the book now open after moving to another one, whatever comes late", async () => {
@@ -1997,9 +2001,9 @@ describe("BookPanel", () => {
         releaseFirst();
         await later(50);
         expect(screen.getAllByRole("button", { name: /^Cover \d+$/ })).toHaveLength(1);
-        expect(
-          screen.getByRole("button", { name: "Cover 1" }).querySelector("img"),
-        ).toHaveAttribute("src", GOOGLE_TWO);
+        expect(plainSrc(screen.getByRole("button", { name: "Cover 1" }).querySelector("img"))).toBe(
+          GOOGLE_TWO,
+        );
       });
 
       it("saves a Google cover on click and keeps the card open for another, searching once", async () => {
