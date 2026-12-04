@@ -1,6 +1,6 @@
 # Feature: auth
 
-**Last verified against code:** 2026-12-03
+**Last verified against code:** 2026-12-04
 
 ## What it does
 
@@ -62,7 +62,7 @@ lists never show as cached data,
 the single source of session state, checks `/me` once on mount). `app/login`,
 `app/register` are thin pages around Client Components (`login-form.tsx`,
 `register-form.tsx`, with show/hide password in `auth-fields.tsx`) — no Server Actions. Both
-send you to Home, `/dashboard`, afterwards, as does the logo while signed in ([home-stats.md](home-stats.md)). The create-account page
+send you afterwards to the page you were sent from, or to Home, `/dashboard`; the logo while signed in goes to Home ([home-stats.md](home-stats.md)). See "Signing in again" below. The create-account page
 validates per field with the same rule as the server and falls back to a banner for an error it
 cannot place. Design: [public-pages.md](../designs/public-pages.md). While `/me` is
 unanswered, `AppFrame` shows `AuthLoading` (a spinner, then after five seconds a note that the
@@ -80,6 +80,31 @@ client-side only: `AuthProvider` redirects on `status === "anonymous"`. This is 
 every API response regardless of what the page shows. With the Stage 10 rewrites (below) the
 cookie ends up on the Next.js origin, but Express still issues and checks it, so the
 client-side model stays.
+
+## Signing in again
+
+Design: [sign-in-again.md](../designs/sign-in-again.md).
+
+- A page behind sign-in sends a signed-out reader to `/login?next=<path and query, encoded>`
+  (`lib/use-require-auth.ts`). Sign-in and sign-up read the first `next`; every link between the
+  two forms keeps it, the one offered for a taken email included.
+- **The return address** (`lib/return-to.ts`, `safeReturnPath`): it must start with `/`, and
+  `new URL(next, location.origin)` must keep our origin; only that parsed URL's path and query
+  are used, the hash is dropped. `/login`, `/register` (any case, with a trailing slash) and
+  `/api/*` are not targets. Anything else opens `/dashboard`. The parser turns `//evil.com`,
+  `/\evil.com` and a tab or newline into a foreign host, which is why there are no prefix rules
+  (OWASP Unvalidated Redirects cheat sheet). After signing in the browser loads the target
+  afresh (`location.assign`): a soft navigation would let the root `@panel` slot open a book
+  over the sign-in form.
+- **"Please sign in again"** (`auth.login.again`) shows above the sign-in form only when `/me`
+  answered `null` and `localStorage` holds `my-shelfie:signed-in` = `1`
+  (`lib/signed-in-flag.ts`). The flag is set whenever `/me`, sign-in or sign-up yields a user
+  and removed after a successful "Log out". It holds no secret and nothing personal. A first
+  visit, a visit after "Log out", and a `/me` that failed (Render waking up) show the plain
+  form. The line lives in a `role="status"` container that is always mounted.
+- **A `401` in the middle of a page** is not intercepted: a failed save already says "Please
+  sign in again" and keeps the typed text in its field; a reload leads to the sign-in page and
+  back.
 
 ## Cross-origin cookies
 
@@ -119,6 +144,10 @@ use. Development takes the same route, so a cookie bug shows locally. Whether th
   real failure the user caused and is told about on the page; bending the status code to
   hide it would make the API lie. Only `/me`, where "nobody signed in" is the normal state,
   was changed.
+- **Another person on the same browser** sees "Please sign in again" until someone logs out
+  there; the flag cannot know who used the browser.
+- **Text typed in a save that failed after the session ran out is lost on reload.**
+- **No length cap on `next`**: nothing builds a long one; a hand-made one fails harmlessly.
 - **Client auth tests mock `fetch`**, they do not hit a live server the way the backend's
   Atlas integration tests do. The live cross-origin cookie round trip was checked by hand in
   a real browser for this PR (register → reload persists the session → logout → direct
