@@ -91,10 +91,12 @@ const SIX: LookupResult = {
   ],
 };
 
+type LookupReply = { status?: number; body?: unknown; wait?: Promise<unknown>; late?: boolean };
+
 type World = {
   books: Book[];
   series: Series[];
-  lookup: { status?: number; body?: unknown; wait?: Promise<unknown>; late?: boolean };
+  lookup: LookupReply | ((body: unknown) => LookupReply);
   failBookAt?: number;
   failDeletes?: boolean;
   failDeleteOf?: string;
@@ -118,7 +120,8 @@ function serve() {
       return world.wishlist ?? { status: 500, body: { error: "Failed to build the list" } };
     }
     if (method === "GET" && path === "/api/series") return { body: { series: world.series } };
-    if (method === "POST" && path === "/api/series/lookup") return world.lookup;
+    if (method === "POST" && path === "/api/series/lookup")
+      return typeof world.lookup === "function" ? world.lookup(body) : world.lookup;
     if (method === "POST" && path === "/api/series") {
       const created = series({ ...(body as Partial<Series>), id: "new-series" });
       if (world.keepCreatedSeries) world.series = [...world.series, created];
@@ -1563,7 +1566,7 @@ describe("the series name in front of a picked title", () => {
         },
       },
     };
-    world.lookup = {
+    world.lookup = (body) => ({
       body: {
         ...SIX,
         series: {
@@ -1575,9 +1578,11 @@ describe("the series name in front of a picked title", () => {
             { number: 3, title: "Тёмная империя. Книга третья", released: true },
           ],
         },
-        number: 2,
+        ...((body as { subtitle?: string }).subtitle === "Книга вторая"
+          ? { number: 2 }
+          : { number: undefined }),
       },
-    };
+    });
     show();
     const box = await screen.findByRole("searchbox", { name: "Search Google Books" });
     fireEvent.change(box, { target: { value: "найти" } });
@@ -1602,6 +1607,13 @@ describe("the series name in front of a picked title", () => {
       "Тёмная империя. Книга первая",
       "Тёмная империя. Книга третья",
     ]);
+    expect(sent("POST", "/api/series/lookup")[0].body).toEqual({
+      title: "Тёмная империя",
+      subtitle: "Книга вторая",
+      authors: ["Елена Звёздная"],
+      googleVolumeId: "vol-dark-2",
+    });
+    expect(sent("POST", "/api/books")[0].body).toMatchObject({ seriesNumber: 2 });
     expect(sent("POST", "/api/books")[0].body).not.toHaveProperty("subtitle");
   });
 

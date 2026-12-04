@@ -25,28 +25,26 @@ known, `seriesTitles(books, seriesTitle)` (`client/lib/series-title.ts`) settles
 the save at once, for step 2 and the slot. A title typed by hand is the reader's own and stays
 as typed (`typedTitle`); `subtitle` and `typedTitle` are never sent.
 
-**Subtitle.** A title equal to the series name (after `normalizeName`) with a subtitle becomes
-"{title}. {subtitle}" before the cut.
+**Subtitle.** The series lookup is sent the subtitle too, so «Тёмная империя» / «Книга вторая»
+gets its number. A title equal to the series name (after `normalizeName`) with a subtitle
+becomes "{title}. {subtitle}" before the cut.
 
 **When the prefix goes.** Only when all hold:
 
 1. The title starts with the series name, after `normalizeName` (case, `ё`/`е`, apostrophes,
    quotes, spaces), followed by a **separator**: `. `, `: `, `, `, ` — `, ` – ` or ` - `, as
-   publishers and Google join them («Ведьмак: Последнее желание»; the en dash seen live in
-   "Throne of Glass – Kriegerin im Schatten"). Spaces are part of it: «Harry Potter and the
+   publishers and Google join them (the en dash seen live). Spaces are part of it: «Harry Potter and the
    Chamber of Secrets» and «Spider-Man: Homecoming» in «Spider» stay whole.
 2. An optional **number marker** after it goes too: «Книга», «Книжка», «Book», «Том»,
    «Частина», «Часть», «Part» or «Volume», then a number — Arabic, Roman (Latin, or the Cyrillic
    «І», «Х», «И» catalogues type), or an ordinal up to ten («вторая», «третій», «п’ята»,
-   «second», «Two») — then a separator or the end. A bare space is not enough: «Том 3 из 5»
+   «second», «Two»; «друг-» only in Ukrainian forms, not «другая») — then a separator or the end. A bare space is not enough: «Том 3 из 5»
    keeps its marker.
 3. What is left has a letter. «Ірій. Книга 1» and «Тёмная империя. Книга вторая» stay whole.
 
-**Guard.** A cut title equal to the series name, or to another title of the same save (typed
-ones included), is not cut: two books never end up with one title because of the rule.
-
-**Seeing it.** The shorter title first appears on the series page; "Rename" in the book panel
-edits it.
+**Guard.** A cut title equal to the series name, or to another final title of the same save
+(typed ones included), goes back to its whole title, repeated until nothing changes: the rule
+never gives two books one title.
 
 ## Trade-offs accepted
 
@@ -57,7 +55,9 @@ edits it.
 - **A marker with no punctuation after its number** («Книжка 3 Пісня дібров») stays.
 - **"Series, Title" with a comma** also loses its prefix; we found no title where it should not.
 - **The guard sees only the save**, not books already in the series, and cannot tell apart books
-  the lookup itself names alike.
+  whose whole titles are alike already.
+- **«Книга друга»** is cut as the Ukrainian "book two", though in Russian it reads "a friend's
+  book".
 
 ## Cost
 

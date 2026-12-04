@@ -59,6 +59,16 @@ describe("stripSeriesPrefix", () => {
     expect(stripSeriesPrefix("Series. Book of Names", "Series")).toBe("Book of Names");
   });
 
+  it("reads «друг-» as an ordinal only in its Ukrainian forms", () => {
+    expect(stripSeriesPrefix("S. Книга друга: Ім'я", "S")).toBe("Ім'я");
+    expect(stripSeriesPrefix("S. Том другий. Ім'я", "S")).toBe("Ім'я");
+    expect(stripSeriesPrefix("S. Видання друге. Ім'я", "S")).toBe("Видання друге. Ім'я");
+    expect(stripSeriesPrefix("S. Частина друге. Ім'я", "S")).toBe("Ім'я");
+    expect(stripSeriesPrefix("S. Книга другая: Имя", "S")).toBe("Книга другая: Имя");
+    expect(stripSeriesPrefix("S. Том другой. Имя", "S")).toBe("Том другой. Имя");
+    expect(stripSeriesPrefix("S. Часть другое. Имя", "S")).toBe("Часть другое. Имя");
+  });
+
   it("keeps a number after a word that is not a marker", () => {
     expect(stripSeriesPrefix("Series. Аполлон 13. Имя", "Series")).toBe("Аполлон 13. Имя");
   });
@@ -134,6 +144,21 @@ describe("seriesTitles", () => {
     expect(
       seriesTitles([{ title: "Ведьмак: Сборник" }, { title: "Ведьмак. Сборник" }], "Ведьмак"),
     ).toEqual(["Ведьмак: Сборник", "Ведьмак. Сборник"]);
+  });
+
+  it("restores the title joined with its subtitle, not the bare one", () => {
+    expect(seriesTitles([{ title: "S", subtitle: "Z" }, { title: "Z" }], "S")).toEqual([
+      "S. Z",
+      "Z",
+    ]);
+  });
+
+  it("checks a restored title against the final titles until none repeats", () => {
+    expect(seriesTitles([{ title: "S. Z" }, { title: "S. S. Z" }, { title: "Z" }], "S")).toEqual([
+      "S. Z",
+      "S. S. Z",
+      "Z",
+    ]);
   });
 
   it("keeps the whole title when the cut one would be the series name", () => {

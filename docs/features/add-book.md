@@ -86,8 +86,10 @@ Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md); unreleased boo
   `normalizeName` and be followed by `. `, `: `, `, `, ` — `, ` – ` or ` - `; then a marker
   («Книга», «Книжка», «Book», «Том», «Частина», «Часть», «Part», «Volume» with an Arabic or a
   Roman number, Latin or Cyrillic «І», «Х», «И», or an ordinal up to ten in the three
-  languages, followed by a separator or the end) goes too; what is left must have a letter.
-  A cut title equal to the series name or to another title of the save stays whole.
+  languages, «друг-» only in its Ukrainian forms, followed by a separator or the end) goes
+  too; what is left must have a letter. A cut title equal to the series name or to another
+  final title of the save goes back to its whole title, until none repeats. The series lookup
+  is sent the result's `subtitle` too.
 - `components/add/slot-list.tsx` — the missing numbers of a series and "Wait for release".
 - The window follows [interaction-states.md](interaction-states.md): the shared `.btn-*`,
   `.btn-round` and `.field` and the base styles give the transitions, pressed opacity and

@@ -47,7 +47,12 @@ export type LookupResult =
     }
   | { result: "unknown" };
 
-export type LookupQuery = { title: string; authors: string[]; googleVolumeId?: string };
+export type LookupQuery = {
+  title: string;
+  subtitle?: string;
+  authors: string[];
+  googleVolumeId?: string;
+};
 
 export function lookUpSeries(query: LookupQuery, signal?: AbortSignal) {
   return apiFetch<LookupResult>("/api/series/lookup", {

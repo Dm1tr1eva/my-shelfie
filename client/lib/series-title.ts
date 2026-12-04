@@ -17,7 +17,7 @@ const MARKER_WORDS = new Set([
 ]);
 const NUMERAL = /^(?:\d+|[IVXLCDMІХИ]+)$/iu;
 const ORDINAL =
-  /^(?:(?:перв|втор|трет|четверт|пят|п'ят|шест|шост|седьм|сьом|восьм|девят|дев'ят|десят|перш|друг)(?:ая|ый|ой|ое|ья|ий|ье|а|е|я|ій|є)|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|one|two|three|four|five|six|seven|eight|nine|ten)$/u;
+  /^(?:(?:перв|втор|трет|четверт|пят|п'ят|шест|шост|седьм|сьом|восьм|девят|дев'ят|десят|перш)(?:ая|ый|ой|ое|ья|ий|ье|а|е|я|ій|є)|друг(?:а|е|ий)|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|one|two|three|four|five|six|seven|eight|nine|ten)$/u;
 
 function isNumber(word: string) {
   return NUMERAL.test(word) || ORDINAL.test(normalizeName(word));
@@ -46,13 +46,21 @@ function wholeTitle({ title, subtitle }: SeriesBookTitle, series: string) {
 export function seriesTitles(books: SeriesBookTitle[], seriesTitle: string) {
   const series = normalizeName(seriesTitle);
   const whole = books.map((book) => wholeTitle(book, series));
-  const cut = books.map((book, index) =>
+  const titles = books.map((book, index) =>
     book.typedTitle ? whole[index] : stripSeriesPrefix(whole[index], seriesTitle),
   );
-  const keys = cut.map(normalizeName);
-  return cut.map((title, index) =>
-    keys[index] === series || keys.some((key, other) => other !== index && key === keys[index])
-      ? whole[index]
-      : title,
-  );
+  let changed = true;
+  while (changed) {
+    changed = false;
+    const keys = titles.map(normalizeName);
+    titles.forEach((title, index) => {
+      const repeats =
+        keys[index] === series || keys.some((key, other) => other !== index && key === keys[index]);
+      if (repeats && title !== whole[index]) {
+        titles[index] = whole[index];
+        changed = true;
+      }
+    });
+  }
+  return titles;
 }

@@ -202,7 +202,12 @@ export function PlaceStep({
     controller.current = request;
 
     lookUpSeries(
-      { title: pick.title, authors: pick.authors, googleVolumeId: pick.googleVolumeId },
+      {
+        title: pick.title,
+        subtitle: pick.subtitle,
+        authors: pick.authors,
+        googleVolumeId: pick.googleVolumeId,
+      },
       request.signal,
     )
       .then((result) => {
@@ -216,7 +221,7 @@ export function PlaceStep({
       });
 
     return () => request.abort();
-  }, [canLookUp, pick.title, pick.authors, pick.googleVolumeId]);
+  }, [canLookUp, pick.title, pick.subtitle, pick.authors, pick.googleVolumeId]);
 
   function cancelLookup() {
     controller.current?.abort();
