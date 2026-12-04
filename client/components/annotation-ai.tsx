@@ -123,6 +123,7 @@ function DraftPanel({
   onRetry,
   onEdit,
   onAccept,
+  onFinishing,
   onClosed,
 }: {
   draft: Exclude<DraftState, { state: "idle" }>;
@@ -130,6 +131,7 @@ function DraftPanel({
   onRetry: () => void;
   onEdit: (text: string) => void;
   onAccept: () => Promise<unknown>;
+  onFinishing: () => void;
   onClosed: () => void;
 }) {
   const t = useT();
@@ -139,6 +141,7 @@ function DraftPanel({
   function close(action?: () => void) {
     if (leaving) return;
     action?.();
+    onFinishing();
     leaveThen();
   }
 
@@ -215,6 +218,7 @@ function DraftPanel({
           review={draft}
           onEdit={onEdit}
           onAccept={async () => {
+            onFinishing();
             await onAccept();
             close();
           }}
@@ -240,6 +244,7 @@ export function AnnotationAI({
   const locale = useLocale();
   const hintId = useId();
   const [draft, setDraft] = useState<DraftState>({ state: "idle" });
+  const [finishing, setFinishing] = useState(false);
   const asked = useRef<AbortController | null>(null);
   const translate = useRef(t);
   const tooLong = annotation.trim().length > DRAFT_INPUT_MAX;
@@ -296,7 +301,7 @@ export function AnnotationAI({
     <>
       <button
         type="button"
-        disabled={draft.state === "thinking" || tooLong}
+        disabled={draft.state === "thinking" || finishing || tooLong}
         aria-describedby={tooLong ? hintId : undefined}
         onClick={ask}
         className="inline-flex min-h-11 items-center gap-2 self-start rounded-pill border border-navy bg-navy px-4 text-sm font-semibold text-beige hover:opacity-90 active:opacity-80 disabled:opacity-50 disabled:hover:opacity-50 md:min-h-10"
@@ -322,7 +327,11 @@ export function AnnotationAI({
               ? onAccept(withDraft(annotation, draft.text))
               : Promise.resolve()
           }
-          onClosed={() => setDraft({ state: "idle" })}
+          onFinishing={() => setFinishing(true)}
+          onClosed={() => {
+            setFinishing(false);
+            setDraft({ state: "idle" });
+          }}
         />
       )}
     </>

@@ -35,7 +35,6 @@ export const errors = {
     lookupUnavailable: "Series search is unavailable right now",
     lookupNotConfigured: "Series search is not available right now",
     failedLookup: "Failed to look up the series",
-    annotationLimit: "You have used today's AI annotations. Try again tomorrow",
     annotationUnavailable: "Writing with AI is unavailable right now",
     annotationNotConfigured: "Writing with AI is not available right now",
     failedAnnotation: "Failed to write the annotation",

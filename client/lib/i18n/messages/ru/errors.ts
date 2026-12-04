@@ -39,7 +39,6 @@ export const errors: Localized<typeof en> = {
     lookupUnavailable: "Поиск серий сейчас не работает. Попробуйте чуть позже",
     lookupNotConfigured: "Поиск серий сейчас недоступен",
     failedLookup: "Не получилось найти серию",
-    annotationLimit: "ИИ-аннотации на сегодня закончились. Попробуйте завтра",
     annotationUnavailable: "Дописать с ИИ сейчас не получится. Попробуйте чуть позже",
     annotationNotConfigured: "Дописать с ИИ сейчас нельзя",
     failedAnnotation: "Не получилось написать аннотацию",

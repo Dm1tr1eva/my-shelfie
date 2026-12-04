@@ -1054,6 +1054,29 @@ describe("BookPanel", () => {
       );
     });
 
+    it("cannot be asked again while the accepted text is saving", async () => {
+      let saved: () => void = () => {};
+      const saving = new Promise((resolve) => (saved = () => resolve(null)));
+      const calls = await open(book({ id: "b1", title: "Ash" }), {
+        onDraft: () => ({ body: DRAFT }),
+        onPatch: () => ({
+          body: book({ id: "b1", title: "Ash", annotation: SUGGESTION }),
+          wait: saving,
+        }),
+      });
+      fireEvent.click(writeButton());
+      fireEvent.click(await screen.findByRole("button", { name: "Add to the annotation" }));
+
+      expect(writeButton()).toBeDisabled();
+      fireEvent.click(writeButton());
+      await act(async () => saved());
+      await waitFor(() =>
+        expect(screen.queryByRole("textbox", { name: "Suggested text" })).toBeNull(),
+      );
+      expect(writeButton()).toBeEnabled();
+      expect(drafts(calls)).toHaveLength(1);
+    });
+
     it("drops the suggestion with ✕ and saves nothing", async () => {
       const calls = await open(book({ id: "b1", title: "Ash", annotation: "Mine." }), {
         onDraft: () => ({ body: DRAFT }),

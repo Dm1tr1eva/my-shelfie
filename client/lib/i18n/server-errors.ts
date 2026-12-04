@@ -37,7 +37,6 @@ const SERVER_MESSAGES: Record<string, MessageKey> = {
   "Series lookup is unavailable right now": "errors.server.lookupUnavailable",
   "Series lookup is not configured": "errors.server.lookupNotConfigured",
   "Failed to look up the series": "errors.server.failedLookup",
-  "Daily annotation draft limit reached": "errors.server.annotationLimit",
   "Annotation drafts are unavailable right now": "errors.server.annotationUnavailable",
   "Annotation drafts are not configured": "errors.server.annotationNotConfigured",
   "Failed to write the annotation": "errors.server.failedAnnotation",
