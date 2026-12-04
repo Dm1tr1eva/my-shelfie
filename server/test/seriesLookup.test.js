@@ -263,8 +263,8 @@ describe("POST /api/series/lookup", () => {
     modelAnswers({
       ...ANNOUNCED,
       books: [
-        { ...ANNOUNCED.books[0], published: { original: true, ru: false, uk: true } },
-        { ...ANNOUNCED.books[1], published: { original: true, ru: false, uk: false } },
+        { ...ANNOUNCED.books[0], published: { original: true, ru: true, uk: false } },
+        { ...ANNOUNCED.books[1], published: { original: false, ru: true, uk: false } },
         ANNOUNCED.books[2],
       ],
     });
@@ -282,13 +282,13 @@ describe("POST /api/series/lookup", () => {
         {
           number: 1,
           released: true,
-          published: { original: true, ru: false, uk: true },
+          published: { original: true, ru: true, uk: false },
           expectedYear: undefined,
         },
         {
           number: 2,
           released: true,
-          published: { original: true, ru: false, uk: false },
+          published: { original: false, ru: true, uk: false },
           expectedYear: undefined,
         },
         { number: 3, released: false, published: NOWHERE, expectedYear: 2027 },
