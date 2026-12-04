@@ -45,7 +45,7 @@ Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md).
   768px, 600px from 768, 680px from 1280), slot mode, saving, Undo.
 - `components/add/use-book-search.ts` and `search-step.tsx` — search as you type (400 ms, three
   characters), "Show more", Have / Want per row (the pair is a group named by the book's title,
-  so a screen reader tells the rows apart), a book already on the shelf, "+ manually".
+  so the buttons are not just "Have / Want"), a book already on the shelf, "+ manually".
 - `components/add/place-step.tsx` — the lookup (cancellable), the series card, the other books,
   "Where to add?".
 - `components/add/slot-list.tsx` — the missing numbers of a series and "Wait for release".

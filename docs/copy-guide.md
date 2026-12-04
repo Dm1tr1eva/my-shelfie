@@ -87,7 +87,7 @@ bureaucratic ("данный", "выполнить запрос", "пользов
 | shelf | полка | полиця | one series' row; warm phrases on Home |
 | Wishlist | Вишлист | Вішліст | |
 | In wishlist | В вишлисте | У вішлісті | |
-| book | книга | книжка | UK says «книжка» everywhere |
+| book | книга | книжка | UK says «книжка» everywhere, except the proper name «Google Книги» |
 | Add a book | Добавить книгу | Додати книжку | |
 | Title, author or series | Название, автор или серия | Назва, автор або серія | |
 | Search the wishlist | Поиск по вишлисту | Пошук у вішлісті | |

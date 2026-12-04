@@ -199,6 +199,9 @@ describe("the Add a book window", () => {
       name: "Other books of the series · mark what you have",
     });
     const second = within(others).getByText("Продажное королевство").closest("li")!;
+    expect(
+      within(second).getByRole("group", { name: "Продажное королевство" }),
+    ).toBeInTheDocument();
     expect(within(second).getByRole("button", { name: "Have" })).toBeInTheDocument();
     const third = within(others).getByText("Третья книга").closest("li")!;
     expect(within(third).getByText("not out yet")).toBeInTheDocument();
