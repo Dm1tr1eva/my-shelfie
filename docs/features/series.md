@@ -102,7 +102,9 @@ or wanted, is missing, and each run of them is one dashed gap tile, which shows 
   - Age, Genres, Tropes, only when the answer's confidence is not `low` and the field is empty
     (Not set, no genre, no trope): the answer's `age` as `12+`, `16+` or `18+`; its genres,
     translated; its tropes as chips. A trope the reader already has on a book or a series
-    (compared ignoring case and `ё`) is offered in the reader's spelling, so the trope filter
+    (compared ignoring case and `ё`, as the books and series are when the answer arrives, since
+    on a series page opened directly they may still be loading when it is asked) is offered in
+    the reader's spelling, so the trope filter
     does not get it twice. The row is accepted whole; one trope is removed in the Tropes field
     after ✓. Design: [series-ai-tags.md](../designs/series-ai-tags.md).
 

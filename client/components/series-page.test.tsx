@@ -62,8 +62,12 @@ function serve(
     onPatch,
     onDelete,
     onLookup,
+    otherSeries = [],
+    listsWait,
   }: {
     books?: typeof BOOKS;
+    otherSeries?: Series[];
+    listsWait?: Promise<unknown>;
     onPatch?: (call: Call) => Reply | undefined;
     onDelete?: () => Reply;
     onLookup?: (call: Call) => Reply;
@@ -87,8 +91,10 @@ function serve(
     if (method === "POST" && path === "/api/series/lookup") return onLookup?.(call);
     if (path === "/api/series/saga") return { body: { series: current, books } };
     if (path === "/api/series/gone") return { status: 404, body: { error: "Series not found" } };
-    if (path === "/api/series") return { body: { series: [current] } };
-    if (path.startsWith("/api/books?")) return booksResponse(books);
+    if (path === "/api/series") {
+      return { body: { series: [current, ...otherSeries] }, wait: listsWait };
+    }
+    if (path.startsWith("/api/books?")) return { ...booksResponse(books), wait: listsWait };
     if (path === "/api/progress") {
       return { body: { entries: [{ id: "p", bookId: "one", date: "2026-11-01", percent: 40 }] } };
     }
@@ -1023,9 +1029,24 @@ describe("SeriesPage", () => {
         ...BOOKS,
         book({ id: "other", title: "Other", tropes: ["Found Family"] }),
       ];
+      const READER_SERIES = [series({ id: "other-saga", title: "Other Saga", tropes: ["heist"] })];
+      const READER_SPELLING = ["Found Family", "heist"];
 
-      it("suggests them for empty fields, tropes as chips in the reader's spelling", async () => {
-        await open(BARE, { books: READER_BOOKS, onLookup: () => ({ body: ANSWER }) });
+      function tropeChips(form: HTMLElement) {
+        const row = within(form)
+          .getByRole("button", { name: /^Accept: Tropes/ })
+          .closest("li") as HTMLElement;
+        return within(row)
+          .getAllByRole("listitem")
+          .map((chip) => chip.textContent);
+      }
+
+      it("suggests them for empty fields, tropes as chips in the spelling of the reader's books and series", async () => {
+        await open(BARE, {
+          books: READER_BOOKS,
+          otherSeries: READER_SERIES,
+          onLookup: () => ({ body: ANSWER }),
+        });
         const form = await editing();
 
         fireEvent.click(fillButton(form));
@@ -1038,16 +1059,30 @@ describe("SeriesPage", () => {
         ).toEqual([
           "Accept: Age, 18+",
           "Accept: Genres, Fantasy, Young adult",
-          "Accept: Tropes, Found Family, Heist",
+          "Accept: Tropes, Found Family, heist",
         ]);
-        const row = within(form)
-          .getByRole("button", { name: /^Accept: Tropes/ })
-          .closest("li") as HTMLElement;
-        expect(
-          within(row)
-            .getAllByRole("listitem")
-            .map((chip) => chip.textContent),
-        ).toEqual(["Found Family", "Heist"]);
+        expect(tropeChips(form)).toEqual(READER_SPELLING);
+      });
+
+      it("matches the reader's tropes as they are when the answer arrives, not when it was asked", async () => {
+        let loadLists: () => void = () => {};
+        const listsWait = new Promise((resolve) => (loadLists = () => resolve(null)));
+        let answer: () => void = () => {};
+        const wait = new Promise((resolve) => (answer = () => resolve(null)));
+        await open(BARE, {
+          books: READER_BOOKS,
+          otherSeries: READER_SERIES,
+          listsWait,
+          onLookup: () => ({ body: ANSWER, wait }),
+        });
+        const form = await editing();
+        fireEvent.click(fillButton(form));
+
+        await act(async () => loadLists());
+        await act(async () => answer());
+        await within(form).findByText(/AI filled/);
+
+        expect(tropeChips(form)).toEqual(READER_SPELLING);
       });
 
       it("puts accepted ones into the form and saves them with Done", async () => {

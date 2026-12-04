@@ -142,6 +142,7 @@ function SeriesForm({
   const asked = useRef<AbortController | null>(null);
   const latest = useRef<FillForm>({ status, total, expected, age, genres, tropes });
   const translate = useRef(t);
+  const knownTropes = useRef<string[]>([]);
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -152,6 +153,10 @@ function SeriesForm({
   useEffect(() => {
     latest.current = { status, total, expected, age, genres, tropes };
     translate.current = t;
+    knownTropes.current = [
+      ...books.flatMap((item) => item.tropes),
+      ...seriesList.flatMap((item) => item.tropes),
+    ];
   });
 
   useEffect(() => () => asked.current?.abort(), []);
@@ -165,10 +170,6 @@ function SeriesForm({
   );
 
   const suggestions = tropeSuggestions(books);
-  const knownTropes = [
-    ...suggestions.map((item) => item.name),
-    ...seriesList.flatMap((item) => item.tropes),
-  ];
 
   function stopAsking() {
     asked.current?.abort();
@@ -197,7 +198,7 @@ function SeriesForm({
           seriesBooks,
           result.series,
           result.confidence,
-          knownTropes,
+          knownTropes.current,
         );
         setFill(
           pending.length === 0 ? { state: "nothing", found } : { state: "review", found, pending },
