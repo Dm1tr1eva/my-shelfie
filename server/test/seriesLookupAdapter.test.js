@@ -294,6 +294,18 @@ describe("the Anthropic series lookup adapter", () => {
     assert.ok(system.includes('"genres": [string], "tropes": [string], "age": number|null'));
     assert.ok(system.includes('"Fantasy", "Romantasy", "Romance", "Science fiction"'));
     assert.ok(system.includes('"Non-fiction", "Poetry".'));
+    assert.ok(
+      system.includes("- tropes lists up to 8 tropes of the series that the pages you read name"),
+    );
+    assert.ok(
+      system.includes(
+        "each a short phrase of at most 60 characters in the input edition's language",
+      ),
+    );
+    assert.ok(system.includes("Never guess tropes from the title."));
+    assert.ok(system.includes("- age is the publisher's age mark on the series' books"));
+    assert.ok(system.includes("0, 6, 12, 16 or 18; null when no page gives one."));
+    assert.ok(system.includes("age are null and books, genres and tropes are []."));
   });
 
   it("reads a standalone answer", async () => {

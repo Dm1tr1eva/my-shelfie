@@ -318,7 +318,11 @@ same as without the fields): series, number and books listed 9/9. Genres were ri
 "Romantasy, Fantasy, Romance"; Dune "Science fiction"). Age: 18+ for Six of Crows (AST's pages
 show 18+ on several editions), Empyrean, ACOTAR and Blood and Ash; 16+ for The Witcher; none for
 Dune and the two Ukrainian editions; 18+ for The Hunger Games could not be confirmed on AST's
-pages. Tropes came only for Empyrean and Blood and Ash, in Russian.
+pages. Tropes came only for Empyrean and Blood and Ash, in Russian. Edition flags were not scored: the
+reference file named no `editions`. Checked by hand against the facts of the languages run above,
+on the books both runs share, `published` held up under the longer prompt: Six of Crows #1–2
+6/6; Empyrean #1–3 8/9 (#3 without `uk`); A Court of Thorns and Roses #6 2/3 (`ru` set, though
+only fan translations exist), 16/18 in all, against 43/45 on that run's six books.
 
 ## Recovery
 
