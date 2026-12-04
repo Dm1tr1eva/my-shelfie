@@ -5,7 +5,7 @@ import { useParams, usePathname, useRouter } from "next/navigation";
 import { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { AutoTextarea } from "@/components/auto-textarea";
 import { BookCover } from "@/components/book-cover";
-import { CoverPicker } from "@/components/book-cover-picker";
+import { CoverPicker, type CoverChoice } from "@/components/book-cover-picker";
 import { BookImpressions } from "@/components/book-impressions";
 import { BookLinks } from "@/components/book-links";
 import { BookProperties } from "@/components/book-properties";
@@ -86,6 +86,7 @@ function TitleBlock({ book, save }: { book: Book; save: SaveBook }) {
   const authorId = useId();
   const [renaming, setRenaming] = useState(false);
   const [choosingCover, setChoosingCover] = useState(false);
+  const [coverPreview, setCoverPreview] = useState<CoverChoice>(null);
   const pencil = useRef<HTMLButtonElement>(null);
   const coverButton = useRef<HTMLButtonElement>(null);
 
@@ -136,7 +137,11 @@ function TitleBlock({ book, save }: { book: Book; save: SaveBook }) {
     <div className="flex flex-col gap-4 border-b border-mist pb-5">
       <div className="flex gap-4">
         <div className="w-[72px] shrink-0 md:w-24">
-          <BookCover url={book.coverUrl} title={book.title} format={book.format} />
+          <BookCover
+            url={choosingCover ? (coverPreview ?? undefined) : book.coverUrl}
+            title={book.title}
+            format={book.format}
+          />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2 md:pt-4">
           {renaming ? (
@@ -216,8 +221,9 @@ function TitleBlock({ book, save }: { book: Book; save: SaveBook }) {
       {choosingCover && (
         <CoverPicker
           book={book}
-          onSave={(changes) => void save(changes)}
-          onDone={() => {
+          onPreview={setCoverPreview}
+          onSave={(coverUrl) => save({ coverUrl }, { optimistic: false })}
+          onClosed={() => {
             setChoosingCover(false);
             window.setTimeout(() => coverButton.current?.focus());
           }}
