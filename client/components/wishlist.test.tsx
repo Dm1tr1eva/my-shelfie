@@ -20,6 +20,7 @@ vi.mock("next/navigation", async () => {
     useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
     useSearchParams: () =>
       new URLSearchParams(useSyncExternalStore(subscribe, () => window.location.search)),
+    usePathname: () => useSyncExternalStore(subscribe, () => window.location.pathname),
   };
 });
 
@@ -201,6 +202,24 @@ describe("Wishlist", () => {
     expect(tab("Standalone books")).toHaveAttribute("aria-selected", "true");
     expect(within(screen.getByRole("tabpanel")).queryByRole("img", { name: /Own/ })).toBeNull();
     expect(window.location.search).toBe("?section=standalone");
+  });
+
+  it("keeps the chosen tab under a book panel, whose address names no section, and after it closes", async () => {
+    serve();
+    renderApp(<Wishlist />);
+    await screen.findByRole("tablist");
+    fireEvent.click(tab("Standalone books"));
+
+    act(() => window.history.pushState(null, "", "/books/loose"));
+
+    expect(tab("Standalone books")).toHaveAttribute("aria-selected", "true");
+    expect(rowTitles()).toEqual(["Loose Leaf"]);
+
+    act(() => window.history.back());
+
+    await waitFor(() => expect(window.location.pathname).toBe("/wishlist"));
+    expect(tab("Standalone books")).toHaveAttribute("aria-selected", "true");
+    expect(rowTitles()).toEqual(["Loose Leaf"]);
   });
 
   it("opens the first section with rows when the address names none or an unknown one", async () => {

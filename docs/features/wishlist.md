@@ -102,7 +102,11 @@ Code: `services/wishlist.js` (a pure function over the book and series DTOs),
   `?section=continue|new|standalone`; choosing a tab pushes a history entry, so Back and Forward
   move between tabs and the link can be shared; the pushed address carries the search and
   filters on screen with it. Without a valid `section` the first tab with rows in the whole
-  wishlist opens (search and filters do not move it), Continue when all are empty. An empty tab says what lands there; an empty
+  wishlist opens (search and filters do not move it), Continue when all are empty. The tab is
+  read only while the address is the wishlist's own: a book panel over the page
+  (`@panel/(.)books/[id]`) has an address without `section`, and the page under it keeps the
+  tab it had (`useOwnSection`). Search and filters are read from the address once, on mount, so
+  the panel does not move them either. An empty tab says what lands there; an empty
   wishlist is one empty state with "Add a book" and no tabs. Loading shows a skeleton, a failed
   load an error with "Try again".
 - A row: a 64px cover (a book's carries its format mark), title, author, `SeriesSegments` for a

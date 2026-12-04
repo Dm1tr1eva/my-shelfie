@@ -1,6 +1,6 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
@@ -114,6 +114,15 @@ function SectionTabs({
   );
 }
 
+function useOwnSection() {
+  const pathname = usePathname();
+  const section = useSearchParams().get("section");
+  const [own] = useState(pathname);
+  const [kept, setKept] = useState(section);
+  if (pathname === own && section !== kept) setKept(section);
+  return kept;
+}
+
 export function Wishlist() {
   const t = useT();
   const domain = useDomain();
@@ -125,7 +134,7 @@ export function Wishlist() {
   const [announcement, setAnnouncement] = useState("");
   const filterButton = useRef<HTMLButtonElement>(null);
   const baseId = useId();
-  const searchParams = useSearchParams();
+  const section = useOwnSection();
 
   if (status !== "authenticated" || !user) {
     return null;
@@ -140,7 +149,7 @@ export function Wishlist() {
   const groups = narrowGroups(wishlist.groups, query, filters);
   const shownCount = rowsOf(groups).length;
   const current =
-    groupKeyOfSection(searchParams.get("section")) ??
+    groupKeyOfSection(section) ??
     wishlist.groups.find((group) => group.items.length > 0)?.key ??
     WISHLIST_GROUP_KEYS[0];
   const shown = groups.find((group) => group.key === current);
