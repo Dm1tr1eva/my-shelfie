@@ -406,7 +406,7 @@ export function PlaceStep({
                   ) : (
                     <HaveWant
                       value={extras.get(book.number) ?? null}
-                      label={t("add.place.whose", { title: book.title })}
+                      label={book.title}
                       onChange={(value) =>
                         setExtras((current) => {
                           const next = new Map(current);

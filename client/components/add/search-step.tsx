@@ -68,7 +68,7 @@ function ResultRow({
           <HaveWant
             value={null}
             disabled={busy}
-            label={t("add.place.whose", { title: result.title })}
+            label={result.title}
             onChange={(ownership) => ownership && onPick(pickFromResult(result, ownership))}
           />
         )}

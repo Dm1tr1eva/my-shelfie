@@ -53,7 +53,6 @@ export const add = {
     alreadyYours: "Already in your library",
     yes: "Yes, this series",
     another: "Another series",
-    whose: "Have or want “{title}”?",
     standalone: "Standalone book",
     othersHeading: "Other books of the series · mark what you have",
     notOut: "not out yet",

@@ -99,7 +99,6 @@ export function PickRow({
   pick: Pick;
   onOwnership: (o: Ownership) => void;
 }) {
-  const t = useT();
   const meta = [pick.authors.join(", "), pick.year].filter(Boolean).join(" · ");
 
   return (
@@ -115,7 +114,7 @@ export function PickRow({
         <HaveWant
           value={pick.ownership}
           onChange={(value) => onOwnership(value ?? pick.ownership)}
-          label={t("add.place.whose", { title: pick.title })}
+          label={pick.title}
         />
       </div>
     </div>

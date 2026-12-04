@@ -61,7 +61,6 @@ export const add: Localized<typeof en> = {
     alreadyYours: "Уже в библиотеке",
     yes: "Да, в эту серию",
     another: "Другая серия",
-    whose: "«{title}»: есть или хочу?",
     standalone: "Отдельная книга",
     othersHeading: "Остальные книги серии · отметьте, что есть",
     notOut: "ещё не вышла",

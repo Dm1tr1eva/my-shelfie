@@ -150,6 +150,11 @@ describe("the Add a book window", () => {
     expect(within(results).getAllByRole("listitem")).toHaveLength(2);
     expect(within(results).getAllByRole("button", { name: "Have" })).toHaveLength(2);
     expect(within(results).getAllByRole("button", { name: "Want" })).toHaveLength(2);
+    expect(
+      within(results)
+        .getAllByRole("group")
+        .map((group) => group.getAttribute("aria-label")),
+    ).toEqual(["Шестерка воронов", "Другая книга"]);
     expect(within(results).getByRole("img", { name: "Powered by Google" })).toBeInTheDocument();
     expect(
       within(results).getByRole("link", { name: "“Шестерка воронов” on Google Books" }),
@@ -573,7 +578,7 @@ describe("the Add a book window", () => {
     await searchAndPick();
     await screen.findByText("This is #1 in the series");
 
-    const row = screen.getAllByRole("group", { name: "Have or want “Шестерка воронов”?" })[0];
+    const row = screen.getAllByRole("group", { name: "Шестерка воронов" })[0];
     fireEvent.click(within(row).getByRole("button", { name: "Want" }));
     fireEvent.click(within(row).getByRole("button", { name: "Have" }));
     await act(async () => {});
