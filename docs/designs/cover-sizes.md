@@ -47,7 +47,8 @@ has `aria-label` "Open the cover larger" and the four interaction states.
 - Motion through `useExit`: scrim `animate-fade-in`/`fade-out`, image
   `animate-pop-in`/`pop-out`. Reduced motion is the base rule's.
 - Focus moves to ✕, and Tab stays there; closing returns it to the cover button.
-- Closes on ✕, Esc and a scrim click. Esc is caught in the capture phase with
+- Closes on ✕, Esc and a click anywhere, the image included, since on a phone
+  the scrim is a thin strip. Esc is caught in the capture phase with
   `preventDefault` and `stopPropagation`, as in `confirm-dialog.tsx`, so the drawer sees
   `defaultPrevented` and the panel stays.
 - It closes with its own `leave`, never `useOverlayClose`, which inside the drawer is the
@@ -71,4 +72,4 @@ One component and its test, layout classes on eight callers, about 150 lines;
 
 ## Open questions
 
-- Should a click on the image close the lightbox too?
+None.
