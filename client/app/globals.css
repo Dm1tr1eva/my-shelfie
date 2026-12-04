@@ -147,10 +147,6 @@
   }
 }
 
-html {
-  scroll-padding-top: calc(var(--spacing-header) + 1rem);
-}
-
 @media (max-width: 47.99rem) {
   html {
     scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom));
@@ -189,6 +185,10 @@ html {
     font-family: var(--font-serif);
     overflow-wrap: anywhere;
     hyphens: auto;
+  }
+
+  :where(main, footer) :where(a[href], button, input, select, textarea, summary, [tabindex], [id]) {
+    scroll-margin-top: calc(var(--spacing-header) + 1rem);
   }
 
   :focus-visible {

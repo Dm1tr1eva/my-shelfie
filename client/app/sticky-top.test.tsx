@@ -17,11 +17,6 @@ vi.mock("next/navigation", () => ({
 const css = readFileSync(path.resolve(import.meta.dirname, "globals.css"), "utf8");
 const HEADER = "var(--spacing-header)";
 
-function rule(selector: string, inside = css) {
-  const match = new RegExp(`(?:^|\\n)\\s*${selector}\\s*\\{([^}]*)\\}`).exec(inside);
-  return match?.[1] ?? "";
-}
-
 function classesUpTo(element: HTMLElement, stop: HTMLElement) {
   const found: string[] = [];
   for (let node: HTMLElement | null = element; node && node !== stop.parentElement;) {
@@ -56,7 +51,19 @@ describe("the sticky header", () => {
   });
 
   it("keeps whatever the page scrolls to, by focus or by an anchor, below the header", () => {
-    expect(rule("html")).toContain(`scroll-padding-top: calc(${HEADER} + 1rem)`);
+    const targets = /:where\(main, footer\)\s*:where\(([^)]*\[[^\]]*\][^)]*)\)\s*\{([^}]*)\}/.exec(
+      css,
+    );
+    const selectors = (targets?.[1] ?? "").split(",").map((part) => part.trim());
+
+    expect(selectors).toEqual(
+      expect.arrayContaining(["a[href]", "button", "input", "summary", "[tabindex]", "[id]"]),
+    );
+    expect(targets?.[2]).toContain(`scroll-margin-top: calc(${HEADER} + 1rem)`);
+  });
+
+  it("leaves scroll-padding-top off the page, so opening an overlay does not scroll the page under it to the top", () => {
+    expect(css).not.toMatch(/scroll-padding-top/);
   });
 
   it("keeps the privacy page's contents below the header while they stick", () => {
@@ -68,7 +75,7 @@ describe("the sticky header", () => {
 });
 
 describe("a window whose height changes", () => {
-  it("stands at a fixed top under the header and grows down instead of being centred", () => {
+  it("stands at a fixed top under the header instead of being centred", () => {
     render(
       <Drawer centered label="Add a book" header={<h2>Add a book</h2>} onClose={() => {}}>
         <input aria-label="Search" />
@@ -85,5 +92,20 @@ describe("a window whose height changes", () => {
     expect(
       layout.some((name) => name.startsWith("md:pt-") && name.includes("--spacing-header")),
     ).toBe(true);
+  });
+
+  it("takes the height of its content up to a cap from 768px and scrolls inside past it", () => {
+    render(
+      <Drawer centered label="Add a book" header={<h2>Add a book</h2>} onClose={() => {}}>
+        <input aria-label="Search" />
+      </Drawer>,
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Add a book" });
+    const heights = [...dialog.classList].filter((name) => /^md:(min-|max-)?h-/.test(name));
+    const body = screen.getByRole("textbox", { name: "Search" }).parentElement as HTMLElement;
+
+    expect(heights).toEqual(["md:h-auto", "md:max-h-[calc(100dvh-7rem)]"]);
+    expect(body).toHaveClass("min-h-0", "flex-1", "overflow-y-auto");
   });
 });
