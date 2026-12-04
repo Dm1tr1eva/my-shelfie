@@ -38,21 +38,34 @@ function sharesAuthor(authors: string[], author: string) {
   });
 }
 
+function sameBook(title: string, author: string) {
+  const wanted = normalizeName(title);
+  const titleAlone =
+    isCyrillic(title) !== isCyrillic(author) && wordsOf(title).length >= TITLE_ALONE_MIN_WORDS;
+
+  return (result: BookSearchResult) => {
+    const found = normalizeName(result.title);
+    const byAuthor = sameTitle(found, wanted) && sharesAuthor(result.authors, author);
+    const byTitle = titleAlone && found === wanted;
+    return byAuthor || byTitle;
+  };
+}
+
 export function matchCover(
   results: BookSearchResult[],
   title: string,
   author: string,
 ): FoundCover | null {
-  const wanted = normalizeName(title);
-  const titleAlone =
-    isCyrillic(title) !== isCyrillic(author) && wordsOf(title).length >= TITLE_ALONE_MIN_WORDS;
+  const matches = sameBook(title, author);
+  const result = results.find((item) => item.coverUrl && matches(item));
+  return result?.coverUrl ? { coverUrl: result.coverUrl, volumeId: result.volumeId } : null;
+}
 
-  for (const result of results) {
-    if (!result.coverUrl) continue;
-    const found = normalizeName(result.title);
-    const byAuthor = sameTitle(found, wanted) && sharesAuthor(result.authors, author);
-    const byTitle = titleAlone && found === wanted;
-    if (byAuthor || byTitle) return { coverUrl: result.coverUrl, volumeId: result.volumeId };
-  }
-  return null;
+export function matchingCovers(results: BookSearchResult[], title: string, author: string) {
+  const matches = sameBook(title, author);
+  return [
+    ...new Set(
+      results.flatMap((result) => (result.coverUrl && matches(result) ? [result.coverUrl] : [])),
+    ),
+  ];
 }

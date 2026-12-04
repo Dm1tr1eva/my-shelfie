@@ -8,9 +8,9 @@ import { SEARCH_MIN_LENGTH, type BookSearchResult } from "@/lib/book-search";
 import type { Book } from "@/lib/books";
 import { useT } from "@/lib/i18n";
 import { isHttpUrl } from "@/lib/links";
+import { coverQuery, matchingCovers } from "@/lib/series-covers";
 import { useExit } from "@/lib/use-exit";
 
-const QUERY_MAX = 200;
 const TABS = ["google", "link", "none"] as const;
 
 type Tab = (typeof TABS)[number];
@@ -23,10 +23,6 @@ type Check =
   | { state: "failed"; url: string };
 
 export type CoverChoice = string | null;
-
-function queryOf(book: Book) {
-  return `${book.title} ${book.author}`.trim().slice(0, QUERY_MAX);
-}
 
 function isGoogleCover(url: string) {
   try {
@@ -42,7 +38,8 @@ function tabOf(coverUrl?: string): Tab {
 }
 
 function useGoogleCovers(book: Book) {
-  const query = queryOf(book);
+  const { title, author } = book;
+  const query = coverQuery(title, author);
   const [found, setFound] = useState<Found>(
     query.length >= SEARCH_MIN_LENGTH ? { state: "searching" } : { state: "done", covers: [] },
   );
@@ -54,10 +51,7 @@ function useGoogleCovers(book: Book) {
     apiFetch<{ results: BookSearchResult[] }>(`/api/books/search?q=${encodeURIComponent(query)}`)
       .then((body) => {
         if (!current) return;
-        const covers = [
-          ...new Set(body.results.flatMap((result) => (result.coverUrl ? [result.coverUrl] : []))),
-        ];
-        setFound({ state: "done", covers });
+        setFound({ state: "done", covers: matchingCovers(body.results, title, author) });
       })
       .catch(() => {
         if (current) setFound({ state: "failed" });
@@ -66,7 +60,7 @@ function useGoogleCovers(book: Book) {
     return () => {
       current = false;
     };
-  }, [query]);
+  }, [query, title, author]);
 
   return found;
 }

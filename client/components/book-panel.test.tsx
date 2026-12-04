@@ -38,7 +38,7 @@ type Options = {
   percent?: number;
   onPatch?: (call: Call) => Reply | undefined;
   onDelete?: (call: Call) => Reply | undefined;
-  covers?: string[] | "down";
+  covers?: (string | { coverUrl: string; title: string; authors: string[] })[] | "down";
 };
 
 function serve(initial: Book, { percent, onPatch, onDelete, covers = [] }: Options = {}) {
@@ -75,11 +75,11 @@ function serve(initial: Book, { percent, onPatch, onDelete, covers = [] }: Optio
       if (covers === "down") return { status: 502, body: { error: "Book search is unavailable" } };
       return {
         body: {
-          results: covers.map((coverUrl, index) => ({
+          results: covers.map((cover, index) => ({
             volumeId: `v${index}`,
-            title: "Ash",
-            authors: [],
-            coverUrl,
+            ...(typeof cover === "string"
+              ? { title: initial.title, authors: [initial.author], coverUrl: cover }
+              : cover),
           })),
         },
       };
@@ -1564,7 +1564,8 @@ describe("BookPanel", () => {
       const GOOGLE_TWO = "https://books.google.com/books/content?id=two";
 
       function headerCover() {
-        const heading = screen.getByRole("heading", { name: "Ash" });
+        const heading = screen.getByRole("dialog").querySelector("h2");
+        if (!heading) throw new Error("no title");
         const before = [...screen.getByRole("dialog").querySelectorAll("img")].filter(
           (image) => image.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING,
         );
@@ -1650,6 +1651,110 @@ describe("BookPanel", () => {
         fireEvent.keyDown(screen.getByRole("tab", { name: "Google Books" }), { key: "End" });
         expect(none).toHaveAttribute("aria-selected", "true");
         expect(screen.getByRole("tab", { name: "From a link" })).toHaveAttribute("tabindex", "-1");
+      });
+
+      it("shows only covers of this book, not of the author's other books", async () => {
+        await open(book({ id: "b1", title: "Тёмные руны", author: "Марина Суржевская" }), {
+          covers: [
+            {
+              coverUrl: GOOGLE_ONE,
+              title: "Лекс Раут. Чернокнижник",
+              authors: ["Марина Суржевская"],
+            },
+            {
+              coverUrl: GOOGLE_TWO,
+              title: "Темные руны",
+              authors: ["Марина Суржевская"],
+            },
+          ],
+        });
+        await changeCover();
+        fireEvent.click(screen.getByRole("tab", { name: "Google Books" }));
+
+        expect(await screen.findByText("1 cover found")).toBeInTheDocument();
+        expect(screen.getAllByRole("button", { name: /^Cover \d+$/ })).toHaveLength(1);
+        fireEvent.click(screen.getByRole("button", { name: "Cover 1" }));
+        expect(headerCover()).toBe(GOOGLE_TWO);
+      });
+
+      it("says Google Books has no covers when every result is another book", async () => {
+        await open(book({ id: "b1", title: "Тёмные руны", author: "Марина Суржевская" }), {
+          covers: [
+            {
+              coverUrl: GOOGLE_ONE,
+              title: "Лекс Раут. Наследник огненной крови",
+              authors: ["Марина Суржевская"],
+            },
+          ],
+        });
+        await changeCover();
+        fireEvent.click(screen.getByRole("tab", { name: "Google Books" }));
+
+        expect(
+          await screen.findByText("Google Books has no covers for this book."),
+        ).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Cover 1" })).not.toBeInTheDocument();
+      });
+
+      it("searches for the book now open after moving to another one, whatever comes late", async () => {
+        let releaseFirst: () => void = () => {};
+        const first = new Promise<void>((resolve) => {
+          releaseFirst = resolve;
+        });
+        const books = {
+          b1: book({ id: "b1", title: "Ash", author: "A. Writer" }),
+          b2: book({ id: "b2", title: "Dust", author: "A. Writer" }),
+        };
+        mockApi(({ path }) => {
+          if (path === "/api/books/b1") return { body: books.b1 };
+          if (path === "/api/books/b2") return { body: books.b2 };
+          if (path === "/api/series") return { body: { series: [] } };
+          if (path === "/api/progress") return { body: { entries: [] } };
+          if (path.startsWith("/api/books?")) return booksResponse([books.b1, books.b2]);
+          if (path.includes("q=Ash")) {
+            return {
+              body: {
+                results: [
+                  { volumeId: "a", title: "Ash", authors: ["A. Writer"], coverUrl: GOOGLE_ONE },
+                ],
+              },
+              wait: first,
+            };
+          }
+          if (path.includes("q=Dust")) {
+            return {
+              body: {
+                results: [
+                  { volumeId: "d", title: "Dust", authors: ["A. Writer"], coverUrl: GOOGLE_TWO },
+                ],
+              },
+            };
+          }
+        });
+        const tree = (id: string) => (
+          <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+            <AuthProvider>
+              <BookPanel id={id} closeBy="back" />
+            </AuthProvider>
+          </SWRConfig>
+        );
+        const view = render(tree("b1"));
+        await screen.findByRole("heading", { name: "Ash" });
+        await changeCover();
+        fireEvent.click(screen.getByRole("tab", { name: "Google Books" }));
+
+        location.pathname = "/books/b2";
+        view.rerender(tree("b2"));
+        await screen.findByRole("heading", { name: "Dust" });
+        await changeCover();
+        fireEvent.click(screen.getByRole("tab", { name: "Google Books" }));
+        expect(await screen.findByText("1 cover found")).toBeInTheDocument();
+
+        releaseFirst();
+        await later(50);
+        expect(screen.getAllByRole("button", { name: /^Cover \d+$/ })).toHaveLength(1);
+        fireEvent.click(screen.getByRole("button", { name: "Cover 1" }));
+        expect(headerCover()).toBe(GOOGLE_TWO);
       });
 
       it("shows a chosen Google cover in the header and saves it, searching once", async () => {

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { BookSearchResult } from "./book-search";
-import { coverQuery, matchCover } from "./series-covers";
+import { coverQuery, matchCover, matchingCovers } from "./series-covers";
 
 function result(data: Partial<BookSearchResult>): BookSearchResult {
   return {
@@ -152,6 +152,24 @@ describe("matchCover", () => {
         "Sarah J. Maas",
       ),
     ).toBeNull();
+  });
+});
+
+describe("matchingCovers", () => {
+  it("keeps every cover of the same book once, in Google's order, and drops other books", () => {
+    expect(
+      matchingCovers(
+        [
+          result({ coverUrl: "https://books.google.com/b", title: "Тёмные руны: роман" }),
+          result({ coverUrl: undefined, title: "Тёмные руны" }),
+          result({ coverUrl: "https://books.google.com/other", title: "Лекс Раут. Чернокнижник" }),
+          result({ coverUrl: "https://books.google.com/a", title: "Темные руны" }),
+          result({ coverUrl: "https://books.google.com/b", title: "Тёмные руны" }),
+        ],
+        "Тёмные руны",
+        "Сара Маас",
+      ),
+    ).toEqual(["https://books.google.com/b", "https://books.google.com/a"]);
   });
 });
 

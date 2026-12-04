@@ -234,8 +234,11 @@ client.
     below a 22rem card and 12 px text below 17rem, so Ukrainian fits at 320 px), opened on
     the current cover's tab (none → No cover, a `books.google.*` host → Google Books, else From a
     link with the address filled in). Google Books: "N covers found" and 64 px thumbnails of the
-    same title and author from the existing search, the chosen one ringed with a check, the
-    current one among them, and the "Powered by Google" mark. From a link: no button; pasting,
+    book from the existing search of its title and author, kept only when the result is the same
+    book by the rule the Add a book window uses for series covers (`matchingCovers` beside
+    `matchCover` in `lib/series-covers.ts`, see [add-book.md](add-book.md)): Google answers some
+    titles with the author's other books only, and those are not shown; the chosen one ringed
+    with a check, the current one among them, and the "Powered by Google" mark. From a link: no button; pasting,
     leaving the field or Enter loads the address as an image, "Image loaded" with a 48 px preview,
     or "Could not open an image at this link" and the previous cover stays; text that is not an
     `http(s)` address asks for https; the message is the field's description. No cover: the plain cover and one line. The big cover
@@ -372,6 +375,9 @@ both the filter every query uses and the sort `GET /` applies.
 - **A cover chosen but not saved is dropped when the panel closes.** The cover card has its own
   Save; the panel's `beforeClose` saves the other fields, not the card's choice. Escape with the
   focus on another field of the panel closes the panel, as with rename.
+- **A cover is offered only for a result Google names as the same book.** An edition listed
+  under another title, in another script with a short title, or with the author written surname
+  first without initials shows no cover; a link still works.
 - **A link that loads as an image is a cover.** Nothing checks its size or type, and a host that
   later blocks hotlinking shows a broken image, as any stored link would.
 
