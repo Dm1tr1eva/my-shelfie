@@ -21,10 +21,10 @@ One reader, a few drafts a week.
 **Endpoint.** `POST /api/annotations/draft`, signed in, strict body: `title` (1–200), `authors`
 (1–5 × 1–200), `locale` (`en`, `ru`, `uk`), optional `annotation` (1–4000, the field's text). It reads and writes no
 book or series. Answer: `{ result: "draft", text, foundAs, sources }` or `{ result: "unknown" }`.
-Nothing is cached (ADR 0001 does not apply).
+Nothing is cached.
 
 **Module.** `services/annotationDraft/` (prompt, answer, adapter); from `seriesLookup/` it only
-imports the adapter's search helpers, newly exported, and copies the URL matching of `answer.js`,
+imports the adapter's search helpers and copies the URL matching of `answer.js`,
 which step 32 edits. Same model (`SERIES_LOOKUP_MODEL`, Claude
 Haiku), effort `medium`, `web_search` with at most 3 searches, `max_tokens` 3000, no retry; a
 `pause_turn` is "unknown".
@@ -36,12 +36,12 @@ source, the answer is "unknown". Facts come from pages, not memory.
 **Text.** In the interface's language (`locale`), unless the field holds text in another
 language: then in that one, so a paragraph never mixes languages. One paragraph, own words (never a quoted blurb), premise only, no spoilers, no
 praise. Empty field: 2–4 sentences. Non-empty: 1–3 new sentences continuing it, repeating nothing.
-The server replaces `\p{Cc}`/`\p{Cf}` with spaces; over 1,000 characters is "unknown". Shown as
-plain text.
+The server strips `\p{Cc}`/`\p{Cf}`; over 1,000 characters is "unknown". Plain text.
 
 **Applying.** ✓ never touches the user's text: the suggestion, editable before ✓ (handoff), is
 appended as a new paragraph to whatever the field holds then, and the field's usual save runs;
-the panel leaves after it succeeded. ✕ or Hide drops it.
+the panel leaves once it finished: a failed save keeps the text in the field with Retry, so ✓
+cannot append it twice. ✕ or Hide drops it.
 
 **States** (`annotation-ai.tsx`, under the field): idle navy pill, disabled above 4,000
 characters; thinking: skeleton + Cancel (aborts), the field stays editable; unknown: "Not sure
@@ -61,8 +61,7 @@ Anthropic through our server and are not kept.
 
 - Every click is a paid call, bounded by the limit and the Console spend cap.
 - A cancelled draft still counts.
-- Text typed during thinking may push the field past 5,000 on ✓; the save fails with the
-  existing error and nothing is lost.
+- Text typed during thinking may push the field past 5,000; the save fails, nothing is lost.
 - `foundAs` cannot be verified, as in the lookup.
 - The thinking and unknown blocks repeat ~15 lines of `series-ai-fill.tsx`, and the URL matching
   ~25 lines of the lookup's `answer.js`, staying out of step 32's diff; merged after it.

@@ -344,9 +344,12 @@ in steps, each on its own branch:
    carries preset genres, tropes and the publisher's age mark, each parsed on its own so a bad
    field cannot void the answer; "Fill empty fields with AI" suggests them for empty fields only —
    [designs/series-ai-tags.md](designs/series-ai-tags.md), [features/series.md](features/series.md)
-33. ⬜ **"Write with AI" for an annotation** — the model's text is generated on request, never
-   stored in the shared cache, and becomes the user's own only on ✓ and Done; follows step 32
-   ([designs/series-ai-fill.md](designs/series-ai-fill.md), Out of scope)
+33. ✅ **"Write with AI" for a book's annotation, 2026-12-05** — in the book panel, the model
+   writes a short annotation or continues the one there, in the interface's language (or the
+   annotation's own), with the book it found and its sources; the text is editable, appended on
+   ✓ and never stored on the server; its own daily limit, `ANNOTATION_DRAFT_DAILY_LIMIT` —
+   [designs/ai-write-annotation.md](designs/ai-write-annotation.md),
+   [features/annotation-draft.md](features/annotation-draft.md)
 34. ✅ **A cover saves as soon as it is chosen, 2026-12-04** — the author's decision over the
    handoff: the cover card loses Cancel · Save and the live preview; a thumbnail, a link that
    loads as an image or "Use a plain cover" saves at once with Undo, the card stays open to try
@@ -370,7 +373,10 @@ in steps, each on its own branch:
    (which the series lookup now gets too), and no cut leaves two books of a save with one title; a typed title and books already on
    the shelf are not touched —
    [designs/add-strip-series-prefix.md](designs/add-strip-series-prefix.md), [features/add-book.md](features/add-book.md)
-38. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
+38. ⬜ The following steps: AI writes a series' annotation through "Fill empty fields with AI" in
+   series edit mode, with the same endpoint as step 33, merging the code step 33 repeats from
+   the series lookup ([features/annotation-draft.md](features/annotation-draft.md), Trade-offs accepted);
+   the Add a book window slides away before it goes to the series, the
    wishlist or the library after "Add N books", like every other closing by an action (see the
    trade-off in [features/interaction-states.md](features/interaction-states.md)); the rest to be
    planned

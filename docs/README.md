@@ -63,13 +63,16 @@ since 2026-10-08: frontend `https://my-shelfie-ecru.vercel.app`, backend
 | Host | Render, Web Service, free tier | Vercel |
 | Root directory | `server` | `client` |
 | Build / start | `npm install` / `npm start` | Vercel's Next.js defaults |
-| Environment | `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL` (the Vercel URL), `GOOGLE_BOOKS_API_KEY`, `ANTHROPIC_API_KEY`, `NODE_ENV=production`; optional `SERIES_LOOKUP_PROVIDER`, `SERIES_LOOKUP_MODEL`, `SERIES_LOOKUP_DAILY_LIMIT`; `PORT` is set by Render | `API_ORIGIN` (the Render URL, no trailing slash) |
+| Environment | `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL` (the Vercel URL), `GOOGLE_BOOKS_API_KEY`, `ANTHROPIC_API_KEY`, `NODE_ENV=production`; optional `SERIES_LOOKUP_PROVIDER`, `SERIES_LOOKUP_MODEL`, `SERIES_LOOKUP_DAILY_LIMIT`, `ANNOTATION_DRAFT_DAILY_LIMIT`; `PORT` is set by Render | `API_ORIGIN` (the Render URL, no trailing slash) |
 
 **Series lookup costs money.** Add `ANTHROPIC_API_KEY` on Render (without it the server
 starts and `POST /api/series/lookup` answers `503`), and in the Claude Console set a monthly
 spend limit on the key's workspace: registration is open, and the per-user daily limit
 (`SERIES_LOOKUP_DAILY_LIMIT`, default 30) does not stop many accounts. About $0.03 a model call;
-details in [features/series-lookup.md](features/series-lookup.md).
+details in [features/series-lookup.md](features/series-lookup.md). "Write with AI" for an
+annotation uses the same key and model with its own per-user limit
+(`ANNOTATION_DRAFT_DAILY_LIMIT`, default 30; `0` turns only it off), about $0.023 a draft —
+[features/annotation-draft.md](features/annotation-draft.md).
 
 Create the Render service first, then Vercel. Set `API_ORIGIN` before the Vercel build: the
 rewrite destination is baked in at build time, so changing it later needs a redeploy. Atlas

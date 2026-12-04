@@ -284,7 +284,8 @@ client.
     `GenreMultiSelect` and `TagInput` (saved at once, trope suggestions from the library); a
     series book shows the series' genres and tropes read-only, edited on the series.
   - Annotation: an auto-growing field holding the book's own annotation, for a series book too
-    (the series' description stays on the series page).
+    (the series' description stays on the series page). "Write with AI" under it suggests a
+    text to append: [annotation-draft.md](annotation-draft.md).
   - Links: one row per link (kind, domain, every language code, an open button, a remove
     button); "+ link" opens a form with Type, Link and a language picker (search, several
     languages, removable codes). A link needs an `http(s)` address and at least one language;
