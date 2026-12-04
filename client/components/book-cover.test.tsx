@@ -27,11 +27,7 @@ describe("BookCover from Google Books", () => {
 
   it("asks for a larger cover from Google's books site in another country too", () => {
     const { container } = render(
-      <BookCover
-        title="Dune"
-        size="md"
-        url="https://books.google.com.ua/books/content?id=vol1&zoom=1"
-      />,
+      <BookCover title="Dune" url="https://books.google.com.ua/books/content?id=vol1&zoom=1" />,
     );
 
     expect(container.querySelector("img")).toHaveAttribute(
@@ -44,7 +40,6 @@ describe("BookCover from Google Books", () => {
     const { container } = render(
       <BookCover
         title="Dune"
-        size="md"
         url="https://books.google.com/books/publisher/content?id=vol1&zoom=1&edge=curl"
       />,
     );
@@ -56,7 +51,7 @@ describe("BookCover from Google Books", () => {
   });
 
   it("keeps the smallest cover as Google gives it", () => {
-    const { container } = render(<BookCover title="Dune" size="sm" url={GOOGLE_COVER} />);
+    const { container } = render(<BookCover title="Dune" small url={GOOGLE_COVER} />);
 
     expect(container.querySelector("img")).toHaveAttribute("src", SMALL_COVER);
   });
@@ -116,6 +111,52 @@ describe("BookCover from Google Books", () => {
     expect(image).toHaveAttribute("src", SMALL_COVER);
     loadAt(image, 128, 202);
     expect(image).toHaveClass("opacity-100");
+  });
+
+  it("offers a larger cover that passed to be enlarged, with an even larger one for that", () => {
+    const onLargeCover = vi.fn();
+    const { container } = render(
+      <BookCover title="Dune" url={GOOGLE_COVER} onLargeCover={onLargeCover} />,
+    );
+
+    expect(onLargeCover).not.toHaveBeenCalledWith(expect.objectContaining({ src: LARGE_COVER }));
+    loadAt(container.querySelector("img")!, 400, 614);
+
+    expect(onLargeCover).toHaveBeenLastCalledWith({
+      src: LARGE_COVER,
+      enlarged: `${SMALL_COVER}&fife=w800-h1200`,
+    });
+  });
+
+  it("offers nothing to enlarge when the larger cover comes back as a small scan", () => {
+    const onLargeCover = vi.fn();
+    const { container } = render(
+      <BookCover title="Dune" url={GOOGLE_COVER} onLargeCover={onLargeCover} />,
+    );
+    const image = container.querySelector("img")!;
+
+    loadAt(image, 300, 473);
+    loadAt(image, 128, 202);
+
+    expect(onLargeCover).not.toHaveBeenCalledWith(expect.objectContaining({ src: LARGE_COVER }));
+  });
+
+  it("takes the offer back when the book's cover changes", () => {
+    const onLargeCover = vi.fn();
+    const { container, rerender } = render(
+      <BookCover title="Dune" url={GOOGLE_COVER} onLargeCover={onLargeCover} />,
+    );
+    loadAt(container.querySelector("img")!, 400, 614);
+
+    rerender(
+      <BookCover
+        title="Dune"
+        url="https://covers.example.com/dune.jpg"
+        onLargeCover={onLargeCover}
+      />,
+    );
+
+    expect(onLargeCover).toHaveBeenLastCalledWith(null);
   });
 
   it("shows a cover that had already loaded before the page came alive", () => {

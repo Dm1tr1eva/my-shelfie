@@ -2,9 +2,9 @@
 
 ## Problem
 
-Outside the library shelves covers are 40–96 px wide (`BookCover` sizes `sm` 40, `md` 64,
-`client/components/book-cover.tsx:8`), too small to recognise a book, and the panel cannot show
-its cover large. The author chose both options of the 2026-12-04 mock-up.
+Outside the library shelves covers are 40–96 px wide (`BookCover` `SIZES`,
+`client/components/book-cover.tsx:8`), too small to recognise a book, and the panel cannot
+enlarge its cover. The author chose both options of the 2026-12-04 mock-up.
 
 ## Out of scope
 
@@ -31,24 +31,26 @@ Tens of rows a screen, one lightbox at a time.
 | Cover picker             | 64, link 48 | 80        | `client/components/book-cover-picker.tsx:120`, `:219`, `:429`   |
 | Home "very much"         | 40          | 56        | `client/components/dashboard/lists.tsx:101`                     |
 
-Widths live on the caller's grid column or wrapper with `size="fill"`, as the panel and series
-rows already do. Keys left unused go.
+Widths live on the caller's grid column or wrapper, which `BookCover` fills; `SIZES` goes. Row
+covers of 40–64 px take `small`: Google's 128 px image and no placeholder title.
 
-**Lightbox.** The panel cover becomes a button only when `BookCover` reports that its large
-image passed and the cover picker is closed; a fallen-back cover stays a plain image. The button
-has `aria-label` "Open the cover larger" and the four interaction states.
+**Lightbox.** The panel cover becomes a button only when `BookCover` reports through
+`onLargeCover` that its large image passed and the cover picker is closed; a fallen-back cover
+stays a plain image. The button has `aria-label` "Open the cover larger" and the four
+interaction states.
 
 `CoverLightbox` portals to `body` at `z-[55]`, between the drawer (`z-50`) and the toast
 (`z-[60]`):
 
-- `role="dialog"`, `aria-modal`, `aria-label` = the title; scrim `bg-scrim`; the image
-  `min(70vh, (100vw − 32px) × 1.5)` high, `alt` = the title; a round ✕ labelled "Close".
-- The `fife=w800-h1200` image lies over the loaded `w400` one; an error on the larger one keeps the smaller.
+- `role="dialog"`, `aria-modal`, `aria-label` = the title; scrim `bg-scrim-strong` (85 %, new
+  token: 50 % left the panel showing); the image `min(70dvh, (100vw − 32px) × 1.5)` high,
+  `alt` = the title; a round ✕ labelled "Close".
+- The `fife=w800-h1200` image lies over the loaded `w400` one; an error keeps the smaller.
 - Motion through `useExit`: scrim `animate-fade-in`/`fade-out`, image
   `animate-pop-in`/`pop-out`. Reduced motion is the base rule's.
 - Focus moves to ✕, and Tab stays there; closing returns it to the cover button.
-- Closes on ✕, Esc and a click anywhere, the image included, since on a phone
-  the scrim is a thin strip. Esc is caught in the capture phase with
+- Closes on ✕, Esc and a click anywhere, the image included: on a phone the scrim is a thin
+  strip. Esc is caught in the capture phase with
   `preventDefault` and `stopPropagation`, as in `confirm-dialog.tsx`, so the drawer sees
   `defaultPrevented` and the panel stays.
 - It closes with its own `leave`, never `useOverlayClose`, which inside the drawer is the
@@ -57,12 +59,12 @@ has `aria-label` "Open the cover larger" and the four interaction states.
 ## Trade-offs accepted
 
 - **Format badge at 80 px on 375.** A series cover carries `#N` left and the badge right; at
-  80 they crowd. The badge's container rule moves from `@max-[80px]` to `@max-[88px]` and hides
-  it; the format is in the row's meta line. No other badged cover is 80–87 px.
+  80 they crowd. The series row hides the badge below `md`
+  (`max-md:[&_[role=img]]:hidden`); the format is in the meta line. A container rule at 88 px
+  would also hide it on Home "reading now" (84 px).
 - **Series rows on 375** keep their 169 px text column by trading the 16 px gap for 12: titles
   wrap to two lines as today, and "Прочитано · Электронная" takes two lines as today. At 84 or
   88 px titles reach three lines.
-- Placeholders of 48–56 px print the title at the 9 px floor.
 - A 300 px library scan and a pasted link get no lightbox.
 
 ## Cost

@@ -18,6 +18,7 @@
   --color-input-strong: #ffffff;
   --color-scrim: rgb(46 24 25 / 0.45);
   --color-scrim-light: rgb(46 24 25 / 0.28);
+  --color-scrim-strong: rgb(46 24 25 / 0.85);
   --color-cover-placeholder: var(--color-mist);
 
   --font-serif: var(--font-playfair), Georgia, serif;

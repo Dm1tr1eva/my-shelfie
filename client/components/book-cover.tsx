@@ -5,13 +5,6 @@ import { BookIcon, HeadphonesIcon, TabletIcon } from "@/components/icons";
 import type { Format } from "@/lib/catalogue-constants";
 import { useDomain } from "@/lib/i18n/domain";
 
-const SIZES = {
-  sm: "w-10",
-  md: "w-16",
-  lg: "w-24",
-  fill: "w-full",
-};
-
 const PAIRS = [
   "bg-burgundy text-page",
   "bg-ink text-page",
@@ -27,7 +20,10 @@ const FORMAT_ICONS: Record<Format, typeof BookIcon> = {
   audio: HeadphonesIcon,
 };
 
+export type LargeCover = { src: string; enlarged: string };
+
 const LARGE_COVER_BOX = { width: 400, height: 600 };
+const ENLARGED_COVER_BOX = { width: 800, height: 1200 };
 const GOOGLE_COVER_PATHS = ["/books/content", "/books/publisher/content"];
 
 function googleCoverOf(url: string) {
@@ -44,15 +40,21 @@ function googleCoverOf(url: string) {
   return parsed;
 }
 
-function coverSources(url: string, size: keyof typeof SIZES) {
+function coverSources(url: string, rowSized: boolean) {
   const google = googleCoverOf(url);
   if (!google) return { small: url, large: null };
 
   const small = google.href;
-  if (size === "sm") return { small, large: null };
+  if (rowSized) return { small, large: null };
 
   google.searchParams.set("fife", `w${LARGE_COVER_BOX.width}-h${LARGE_COVER_BOX.height}`);
   return { small, large: google.href };
+}
+
+function enlargedOf(large: string) {
+  const enlarged = new URL(large);
+  enlarged.searchParams.set("fife", `w${ENLARGED_COVER_BOX.width}-h${ENLARGED_COVER_BOX.height}`);
+  return enlarged.href;
 }
 
 function isSmallerThanLargeBox(image: HTMLImageElement) {
@@ -70,27 +72,30 @@ function pairFor(title: string) {
 export function BookCover({
   url,
   title,
-  size = "fill",
+  small: rowSized = false,
   number,
   format,
   reveal = false,
+  onLargeCover,
 }: {
   url?: string;
   title: string;
-  size?: keyof typeof SIZES;
+  small?: boolean;
   number?: number;
   format?: Format;
   reveal?: boolean;
+  onLargeCover?: (cover: LargeCover | null) => void;
 }) {
-  const box = `${SIZES[size]} aspect-[2/3] shrink-0`;
   const domain = useDomain();
   const Icon = format ? FORMAT_ICONS[format] : undefined;
   const badgeLabel = format ? domain.formatBook(format) : undefined;
-  const { small, large } = url ? coverSources(url, size) : { small: undefined, large: null };
+  const { small, large } = url ? coverSources(url, rowSized) : { small: undefined, large: null };
   const [failedLarge, setFailedLarge] = useState<string | null>(null);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   const src = large && failedLarge !== large ? large : small;
+  const shownLarge = large !== null && loadedSrc === large ? large : null;
+  const reportLarge = useRef(onLargeCover);
   const waitsForLoad = reveal || large !== null;
 
   const fail = useCallback(() => {
@@ -115,6 +120,16 @@ export function BookCover({
     else fail();
   }, [waitsForLoad, settle, fail]);
 
+  useEffect(() => {
+    reportLarge.current = onLargeCover;
+  }, [onLargeCover]);
+
+  useEffect(() => {
+    reportLarge.current?.(
+      shownLarge ? { src: shownLarge, enlarged: enlargedOf(shownLarge) } : null,
+    );
+  }, [shownLarge]);
+
   const image = src && (
     // eslint-disable-next-line @next/next/no-img-element -- next/image would keep a copy of the cover in Vercel's optimizer, which Google's terms do not allow
     <img
@@ -124,7 +139,7 @@ export function BookCover({
       width={128}
       height={192}
       loading="lazy"
-      data-large-cover={large !== null && loadedSrc === large ? "" : undefined}
+      data-large-cover={shownLarge ? "" : undefined}
       onLoad={waitsForLoad ? (event) => settle(event.currentTarget) : undefined}
       onError={fail}
       className={`h-full w-full rounded-cover object-cover shadow-cover ${
@@ -140,20 +155,20 @@ export function BookCover({
       className={`relative flex h-full w-full flex-col justify-end overflow-hidden rounded-cover p-[11%] font-serif italic leading-[1.1] shadow-cover ${pairFor(title)}`}
     >
       <span className="absolute inset-y-0 left-0 w-1 bg-page/15" />
-      {size !== "sm" && (
+      {!rowSized && (
         <span className="line-clamp-6 break-words [font-size:max(9px,11cqw)]">{title}</span>
       )}
     </div>
   );
 
   return (
-    <div className={`relative @container ${box}`}>
+    <div className="relative @container aspect-[2/3] w-full shrink-0">
       {image && !waitsForLoad ? image : placeholder}
       {waitsForLoad && image}
 
       {number !== undefined && (
         <span
-          className={`num absolute inline-flex items-center justify-center rounded-full bg-card leading-none text-ink ${size === "sm" ? "left-1 top-1 h-5 min-w-6 px-1.5 text-[10px]" : "left-1.5 top-1.5 h-[22px] min-w-[26px] px-[7px] text-[11px]"}`}
+          className={`num absolute inline-flex items-center justify-center rounded-full bg-card leading-none text-ink ${rowSized ? "left-1 top-1 h-5 min-w-6 px-1.5 text-[10px]" : "left-1.5 top-1.5 h-[22px] min-w-[26px] px-[7px] text-[11px]"}`}
         >
           #{number}
         </span>
@@ -164,9 +179,9 @@ export function BookCover({
           role="img"
           aria-label={badgeLabel}
           title={badgeLabel}
-          className={`absolute right-1 top-1 flex items-center justify-center rounded-full bg-card text-ink shadow ${size === "sm" ? "h-5 w-5" : "h-7 w-7"} ${size === "fill" ? "@max-[80px]:hidden" : ""}`}
+          className={`absolute right-1 top-1 flex items-center justify-center rounded-full bg-card text-ink shadow ${rowSized ? "h-5 w-5" : "h-7 w-7 @max-[80px]:hidden"}`}
         >
-          <Icon size={size === "sm" ? 12 : 16} />
+          <Icon size={rowSized ? 12 : 16} />
         </span>
       )}
     </div>

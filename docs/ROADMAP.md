@@ -378,7 +378,12 @@ in steps, each on its own branch:
    books; a standalone Have keeps the library. No wishlist read before leaving, and the window
    slides away first, then goes, with the Undo toast on the new page —
    [features/add-book.md](features/add-book.md)
-39. ⬜ The following steps: AI writes a series' annotation through "Fill empty fields with AI" in
+39. ✅ **Larger covers and a cover lightbox, 2026-12-05** — covers outside the library shelves
+   grow (panel 144 / 104, series rows 104 / 80, wishlist 88 / 72, the Add window and the cover
+   card too); a cover whose large image passed opens larger from the book panel, closing on ×,
+   Escape or a click anywhere —
+   [designs/cover-sizes.md](designs/cover-sizes.md), [features/books.md](features/books.md)
+40. ⬜ The following steps: AI writes a series' annotation through "Fill empty fields with AI" in
    series edit mode, with the same endpoint as step 33, merging the code step 33 repeats from
    the series lookup ([features/annotation-draft.md](features/annotation-draft.md), Trade-offs accepted);
    the rest to be planned

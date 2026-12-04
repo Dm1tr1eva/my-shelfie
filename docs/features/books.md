@@ -1,6 +1,6 @@
 # Feature: books
 
-**Last verified against code:** 2026-12-04
+**Last verified against code:** 2026-12-05
 
 ## What it does
 
@@ -228,13 +228,14 @@ client.
   dialog with the cached title and series, a skeleton and no fields, replaced by the panel when
   the route answers; the panel then mounts with `appear={false}`, so it does not slide in a
   second time — [../designs/perceived-speed.md](../designs/perceived-speed.md).
-  - Top: the series and `#N` (a link to the series) or "Standalone book"; the cover with
+  - Top: the series and `#N` (a link to the series) or "Standalone book"; the cover, 144 px wide
+    (104 below 768), which opens larger when its large image passed (below), with
     "Change cover", which opens a card under the header
     ([../designs/cover-picker.md](../designs/cover-picker.md)): tabs Google Books · From a link ·
     No cover (a `tablist` with arrows, Home and End; each tab as wide as its label, short labels
     below a 22rem card and 12 px text below 17rem, so Ukrainian fits at 320 px), opened on
     the current cover's tab (none → No cover, a `books.google.*` host → Google Books, else From a
-    link with the address filled in). Google Books: "N covers found" and 64 px thumbnails of the
+    link with the address filled in). Google Books: "N covers found" and 80 px thumbnails of the
     book from the existing search of its title and author (`coverChoices` in
     `lib/series-covers.ts`). A result is this book when its title, compared without punctuation,
     quotes or `ё`, is the book's or the book's followed by edition text after `:`, `(`, `,` or a
@@ -338,21 +339,39 @@ client.
   paper, an e-reader for an e-book and headphones for an audiobook (the `format` prop of
   `BookCover`; the headphones are drawn in `book-cover.tsx` until the icon set is reworked). The
   mark is a `role="img"` labelled "Paper book", "E-book" or "Audiobook", so the format is also in
-  words. A full-width cover narrower than 80 px (the phone library) leaves the mark out, as the
-  v3 375 mockup does, so it cannot cover the `#N` pill. It shows in
+  words. A cover narrower than 80 px (the phone library) leaves the mark out, as the
+  v3 375 mockup does, so it cannot cover the `#N` pill; the series rows leave it out below 768
+  too, where their 80 px cover carries `#N` and the format is in the meta line. It shows in
   the library tiles and rows, the series page, the wishlist rows and the book panel; not on
   search results. The format is a three-option select in the book panel —
   [../designs/book-format.md](../designs/book-format.md).
 - A Google Books cover (`books.google.*`, path `/books/content` or `/books/publisher/content`)
-  is asked for in a larger size: every `BookCover` size but `sm` drops `edge` and adds
+  is asked for in a larger size: every `BookCover` but a `small` one drops `edge` and adds
   `fife=w400-h600`, which Google fills up to the box. The image stays hidden over the drawn placeholder until it loads and then fades in
   with the default duration token. When both sides come back under the box (under 400 wide
   and 600 high), it is a library scan that may show a contents or title page, so the plain
   128-px `zoom=1` cover replaces it; an error falls back the same way, and an image that
   finished before hydration is settled on mount. A cover that kept the large size carries
-  `data-large-cover`, for the lightbox to offer. An `sm` cover only drops `edge`, and a pasted
+  `data-large-cover` and is reported through `onLargeCover` with its `fife=w800-h1200` address.
+  A `small` cover (a row cover of 40–64 px: search results, the series books and slots of the Add
+  window, Home "very much" and the month popover, where 128 px is already 2×) only drops `edge`,
+  draws its placeholder without the title and uses the small `#N` and mark; a pasted
   link keeps its address. Nothing is copied or stored: the cover stays a link to Google —
   [../designs/cover-quality.md](../designs/cover-quality.md).
+- **Cover sizes.** `BookCover` always fills its parent; the caller sets the width, on its grid
+  column or a wrapper (CSS px at 1440 / 375): book panel 144 / 104, series rows and gap rows
+  104 / 80 (gap 12 below 768), wishlist rows 88 / 72, Add window search results 64 / 56, picked
+  book 88 / 72, series books and slots 56 / 48, the cover card 80, Home "very much" 56. The
+  library shelves and the other Home lists keep theirs —
+  [../designs/cover-sizes.md](../designs/cover-sizes.md).
+- **Cover lightbox** (`components/cover-lightbox.tsx`). In the book panel a cover reported by
+  `onLargeCover` gets a button over it, "Open the cover larger" (`cursor-zoom-in`, a darker
+  hover and press), hidden while the cover card is open; a cover that fell back to 128 px or a
+  pasted link is a plain image. The lightbox is a `dialog` named after the book, portalled at
+  `z-[55]` over the panel on `bg-scrim-strong`: the loaded `w400` image at once, the `w800-h1200`
+  one fading in over it (an error keeps the first), `min(70dvh, (100vw − 2rem) × 1.5)` high.
+  The focus goes to Close and Tab keeps it there; ×, Escape and a click anywhere (the image
+  included) close it with a fade and a pop, and the focus returns to the cover.
 - `/series/[id]` — `components/series-page.tsx`, the v3 series page described in
   [series.md](series.md). `/next`, the old Next to buy, redirects permanently to `/wishlist`
   since the v3 Wishlist step

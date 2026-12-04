@@ -98,7 +98,9 @@ function VeryMuchRow({ item }: { item: VeryMuchItem }) {
   return (
     <li className="border-t border-mist first:border-t-0">
       <Link href={href} className="flex items-center gap-3 py-3 hover:bg-row-hover">
-        <BookCover url={item.coverUrl} title={item.title} size="sm" />
+        <div className="w-14 shrink-0">
+          <BookCover url={item.coverUrl} title={item.title} small />
+        </div>
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="font-semibold">{item.title}</span>
           {item.type === "book" ? (

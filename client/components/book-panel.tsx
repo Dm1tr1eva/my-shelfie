@@ -5,12 +5,13 @@ import { useParams, usePathname, useRouter } from "next/navigation";
 import { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { AnnotationAI } from "@/components/annotation-ai";
 import { AutoTextarea } from "@/components/auto-textarea";
-import { BookCover } from "@/components/book-cover";
+import { BookCover, type LargeCover } from "@/components/book-cover";
 import { CoverPicker } from "@/components/book-cover-picker";
 import { BookImpressions } from "@/components/book-impressions";
 import { BookLinks } from "@/components/book-links";
 import { BookProperties } from "@/components/book-properties";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { CoverLightbox } from "@/components/cover-lightbox";
 import { Drawer } from "@/components/drawer";
 import { ErrorState } from "@/components/error-state";
 import { GenreChip, TropeChip } from "@/components/chips";
@@ -105,6 +106,8 @@ function TitleBlock({ book, save }: { book: Book; save: SaveBook }) {
   const [renaming, setRenaming] = useState(false);
   const [titleRefused, setTitleRefused] = useState(false);
   const [choosingCover, setChoosingCover] = useState(false);
+  const [largeCover, setLargeCover] = useState<LargeCover | null>(null);
+  const [enlarged, setEnlarged] = useState(false);
   const pencil = useRef<HTMLButtonElement>(null);
   const coverButton = useRef<HTMLButtonElement>(null);
   const refocusCover = useRef(false);
@@ -177,8 +180,28 @@ function TitleBlock({ book, save }: { book: Book; save: SaveBook }) {
   return (
     <div className="flex flex-col gap-4 border-b border-mist pb-5">
       <div className="flex gap-4">
-        <div className="w-[72px] shrink-0 md:w-24">
-          <BookCover url={book.coverUrl} title={book.title} format={book.format} />
+        <div className="relative w-[104px] shrink-0 md:w-36">
+          <BookCover
+            url={book.coverUrl}
+            title={book.title}
+            format={book.format}
+            onLargeCover={setLargeCover}
+          />
+          {largeCover && !choosingCover && (
+            <button
+              type="button"
+              aria-label={t("book.panel.cover.enlarge")}
+              onClick={() => setEnlarged(true)}
+              className="absolute inset-0 cursor-zoom-in rounded-cover transition-colors hover:bg-ink/10 active:bg-ink/20"
+            />
+          )}
+          {enlarged && largeCover && (
+            <CoverLightbox
+              cover={largeCover}
+              title={book.title}
+              onClose={() => setEnlarged(false)}
+            />
+          )}
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2 md:pt-4">
           {renaming ? (

@@ -50,10 +50,10 @@ export function SlotList({ series, books }: { series: Series; books: Book[] }) {
           return (
             <li
               key={number}
-              className="grid grid-cols-[2rem_2.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-b border-mist px-3 py-3 last:border-b-0 sm:grid-cols-[2rem_2.5rem_minmax(0,1fr)_auto] sm:px-4"
+              className="grid grid-cols-[2rem_48px_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-b border-mist px-3 py-3 last:border-b-0 sm:grid-cols-[2rem_56px_minmax(0,1fr)_auto] sm:px-4"
             >
               <span className="num text-sm text-ink-soft">#{number}</span>
-              <BookCover title={t("add.slot.unknownTitle")} size="sm" />
+              <BookCover title={t("add.slot.unknownTitle")} small />
               <div className="min-w-0">
                 <p className="font-semibold leading-snug">{t("add.slot.unknownTitle")}</p>
                 <p className="text-sm text-muted">

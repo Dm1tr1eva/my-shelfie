@@ -108,9 +108,9 @@ export function PickRow({
   const meta = [pick.authors.join(", "), pick.year].filter(Boolean).join(" · ");
 
   return (
-    <div className="grid grid-cols-[4rem_minmax(0,1fr)] items-center gap-x-4 gap-y-2 sm:grid-cols-[4rem_minmax(0,1fr)_auto]">
+    <div className="grid grid-cols-[72px_minmax(0,1fr)] items-center gap-x-4 gap-y-2 sm:grid-cols-[88px_minmax(0,1fr)_auto]">
       <div className="row-span-2 sm:row-span-1">
-        <BookCover url={pick.coverUrl} title={pick.title} size="md" />
+        <BookCover url={pick.coverUrl} title={pick.title} />
       </div>
       <div className="min-w-0">
         <p className="font-semibold leading-snug">{pick.title}</p>

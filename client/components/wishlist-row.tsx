@@ -24,12 +24,11 @@ export function WishlistRow({
   const name = [row.title, row.author].filter(Boolean).join(", ");
 
   return (
-    <li className="relative grid grid-cols-[64px_minmax(0,1fr)_36px] grid-rows-[auto_auto] items-center gap-x-3.5 border-t border-page px-3.5 py-3 first:border-t-0 hover:bg-row-hover md:grid-cols-[64px_minmax(0,1fr)_auto_44px] md:grid-rows-1 md:gap-x-4 md:px-[18px] md:py-3.5 lg:grid-cols-[64px_minmax(0,1fr)_140px_44px] lg:gap-x-5 lg:px-5">
+    <li className="relative grid grid-cols-[72px_minmax(0,1fr)_36px] grid-rows-[auto_auto] items-center gap-x-3.5 border-t border-page px-3.5 py-3 first:border-t-0 hover:bg-row-hover md:grid-cols-[88px_minmax(0,1fr)_auto_44px] md:grid-rows-1 md:gap-x-4 md:px-[18px] md:py-3.5 lg:grid-cols-[88px_minmax(0,1fr)_140px_44px] lg:gap-x-5 lg:px-5">
       <div className="row-span-2 md:row-span-1">
         <BookCover
           url={row.coverUrl}
           title={row.title}
-          size="md"
           format={row.type === "book" ? row.format : undefined}
         />
       </div>

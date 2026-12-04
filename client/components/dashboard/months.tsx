@@ -50,7 +50,9 @@ function MonthCard({
       <ul className="flex flex-col gap-2">
         {books.map((book) => (
           <li key={book.id} className="flex items-center gap-2">
-            <BookCover url={book.coverUrl} title={book.title} size="sm" />
+            <div className="w-10 shrink-0">
+              <BookCover url={book.coverUrl} title={book.title} small />
+            </div>
             <div className="min-w-0">
               <Link
                 href={`/books/${book.id}`}

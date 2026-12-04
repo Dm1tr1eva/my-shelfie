@@ -729,6 +729,55 @@ describe("BookPanel", () => {
     });
   });
 
+  describe("enlarging the cover", () => {
+    const GOOGLE_COVER = "https://books.google.com/books/content?id=vol1&zoom=1&edge=curl";
+
+    function loadCoverAt(width: number, height: number) {
+      const image = screen.getByRole("dialog", { name: "Ash" }).querySelector("img")!;
+      Object.defineProperty(image, "naturalWidth", { value: width, configurable: true });
+      Object.defineProperty(image, "naturalHeight", { value: height, configurable: true });
+      fireEvent.load(image);
+    }
+
+    it("offers the cover larger once its large image has loaded, and Escape closes only the enlarged cover", async () => {
+      await open(book({ id: "b1", title: "Ash", coverUrl: GOOGLE_COVER }));
+      expect(screen.queryByRole("button", { name: "Open the cover larger" })).toBeNull();
+
+      loadCoverAt(400, 600);
+      const enlarge = screen.getByRole("button", { name: "Open the cover larger" });
+      enlarge.focus();
+      fireEvent.click(enlarge);
+
+      expect(screen.getAllByRole("dialog", { name: "Ash" })).toHaveLength(2);
+      fireEvent.keyDown(screen.getAllByRole("button", { name: "Close" }).at(-1)!, {
+        key: "Escape",
+      });
+
+      await act(() => later(50));
+      expect(screen.getAllByRole("dialog", { name: "Ash" })).toHaveLength(1);
+      expect(enlarge).toHaveFocus();
+      expect(router.back).not.toHaveBeenCalled();
+    });
+
+    it("does not offer a cover that fell back to Google's small image", async () => {
+      await open(book({ id: "b1", title: "Ash", coverUrl: GOOGLE_COVER }));
+
+      loadCoverAt(300, 462);
+      loadCoverAt(128, 197);
+
+      expect(screen.queryByRole("button", { name: "Open the cover larger" })).toBeNull();
+    });
+
+    it("does not offer the cover while the cover card is open", async () => {
+      await open(book({ id: "b1", title: "Ash", coverUrl: GOOGLE_COVER }));
+      loadCoverAt(400, 600);
+
+      fireEvent.click(screen.getByRole("button", { name: "Change cover" }));
+
+      expect(screen.queryByRole("button", { name: "Open the cover larger" })).toBeNull();
+    });
+  });
+
   describe("states and closing", () => {
     it("says the book is not there when the API answers 404", async () => {
       location.pathname = "/books/gone";

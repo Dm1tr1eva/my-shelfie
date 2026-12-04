@@ -57,6 +57,7 @@ export const book: Localized<typeof en> = {
     titleRequired: "Потрібна назва книжки.",
     cover: {
       change: "Змінити обкладинку",
+      enlarge: "Відкрити обкладинку більшою",
       tabs: { google: "Google Книги", link: "За посиланням", none: "Без обкладинки" },
       tabsShort: { google: "Google", link: "Посилання", none: "Без обкладинки" },
       searching: "Шукаємо обкладинки…",

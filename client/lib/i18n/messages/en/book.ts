@@ -41,6 +41,7 @@ export const book = {
     titleRequired: "The book needs a title.",
     cover: {
       change: "Change cover",
+      enlarge: "Open the cover larger",
       tabs: { google: "Google Books", link: "From a link", none: "No cover" },
       tabsShort: { google: "Google", link: "Link", none: "No cover" },
       searching: "Looking for covers…",

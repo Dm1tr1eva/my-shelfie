@@ -1,6 +1,6 @@
 # Feature: interaction states and motion
 
-**Last verified against code:** 2026-12-04
+**Last verified against code:** 2026-12-05
 
 ## What it does
 
@@ -82,8 +82,9 @@ twice calls `onDone` once); with no animation (jsdom, no CSS) it calls `onDone` 
 `onDone` returns `true` the parent is removing the element on its own time (a navigation) and it
 stays in its last frame; otherwise it returns to its open state, so a parent that keeps it never
 leaves an invisible layer over the page. `Drawer` (×, Escape, scrim), `ConfirmDialog` (Cancel,
-Escape, scrim), the popover card (Escape, a click outside) and `Toast` (its timer, ×) close
-through it. `Drawer` also takes `beforeClose`, asked before the animation starts: the book panel
+Escape, scrim), `CoverLightbox` (×, Escape, a click anywhere), the popover card (Escape, a click
+outside) and `Toast` (its timer, ×) close through it. `CoverLightbox` sits inside the book
+panel but closes with its own `leave`, never `useOverlayClose`, which there is the panel's. `Drawer` also takes `beforeClose`, asked before the animation starts: the book panel
 passes its "save what is unsaved" there, so a failed save keeps the panel open with its error
 instead of sliding it away first, and its `onClose` navigates and returns `true`. An owner whose
 action lives outside the `Drawer` closes it through `ref`, which hands it `leaveThen(next)`: the
@@ -98,7 +99,7 @@ once and then slides the panel away, the series form's Done and Cancel, the goal
 and Cancel, Where are you now's Save and Cancel. A confirmation runs its action itself:
 `ConfirmDialog` awaits `onConfirm`, which says whether it succeeded, with both buttons, Escape and
 the scrim unavailable and the focus on the dialog meanwhile, so a slow delete cannot be cancelled
-into a deleted item the reader still looks at. While it is open it takes Escape on `document` in
+into a deleted item the reader still looks at. While it is open it (and `CoverLightbox`) takes Escape on `document` in
 the capture phase, so the panel or sheet under it never hears Escape, wherever the focus is. On success it slides away and calls `onConfirmed`; on failure it slides
 away as if cancelled and the parent shows the error. Deleting a book slides the dialog and the
 panel away together, and the panel's `onClose` goes back once; deleting a series slides the

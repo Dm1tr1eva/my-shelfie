@@ -109,7 +109,7 @@ Code: `services/wishlist.js` (a pure function over the book and series DTOs),
   the panel does not move them either. An empty tab says what lands there; an empty
   wishlist is one empty state with "Add a book" and no tabs. Loading shows a skeleton, a failed
   load an error with "Try again".
-- A row: a 64px cover (a book's carries its format mark), title, author, `SeriesSegments` for a
+- A row: a cover 88 px wide, 72 below 768 (a book's carries its format mark from 80 px), title, author, `SeriesSegments` for a
   series, the desire pill and a round arrow. The arrow is the one link, to `/series/[id]` or
   `/books/[id]`, named "title, author" and stretched over the row; the pill sits above it.
   Below 768px the pill goes under the segments.

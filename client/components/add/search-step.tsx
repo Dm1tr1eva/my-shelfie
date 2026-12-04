@@ -28,7 +28,9 @@ function ResultRow({
   return (
     <li className="flex flex-col gap-3 border-b border-mist px-3 py-3 last:border-b-0 sm:flex-row sm:items-center sm:px-4">
       <div className="flex min-w-0 flex-1 items-center gap-3">
-        <BookCover url={result.coverUrl} title={result.title} size="sm" />
+        <div className="w-14 shrink-0 sm:w-16">
+          <BookCover url={result.coverUrl} title={result.title} small />
+        </div>
         <div className="min-w-0">
           <p className="font-semibold leading-snug">{result.title}</p>
           {meta && <p className="text-sm text-muted">{meta}</p>}

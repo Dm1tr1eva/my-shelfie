@@ -14,7 +14,7 @@ import type { Series } from "@/lib/series";
 import type { GapSlot, SeriesSlot } from "@/lib/shelves";
 
 const ROW =
-  "grid grid-cols-[72px_minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-4 md:grid-cols-[54px_76px_minmax(0,1fr)_auto] md:px-6 lg:grid-cols-[62px_76px_minmax(0,1fr)_auto]";
+  "grid grid-cols-[80px_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-4 md:grid-cols-[54px_104px_minmax(0,1fr)_auto] md:gap-x-4 md:px-6 lg:grid-cols-[62px_104px_minmax(0,1fr)_auto]";
 
 function rangeText(from: number, to: number) {
   return from === to ? `#${from}` : `#${from}–${to}`;
@@ -44,7 +44,9 @@ function BookRow({ book }: { book: Book }) {
         <span aria-hidden="true" className="num hidden text-xl text-muted md:block">
           {number === undefined ? "" : `#${number}`}
         </span>
-        <span className={`md:[&_.num]:hidden ${owned ? "" : "opacity-50 saturate-[.6]"}`}>
+        <span
+          className={`max-md:[&_[role=img]]:hidden md:[&_.num]:hidden ${owned ? "" : "opacity-50 saturate-[.6]"}`}
+        >
           <BookCover url={book.coverUrl} title={book.title} number={number} format={book.format} />
         </span>
         <span className="flex min-w-0 flex-col gap-1.5">

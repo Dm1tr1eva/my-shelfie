@@ -118,11 +118,11 @@ function GoogleCovers({
                     aria-pressed={pressed}
                     aria-disabled={busy}
                     onClick={() => onPick(cover)}
-                    className={`relative block rounded-cover focus-visible:outline-offset-[6px] aria-disabled:cursor-progress aria-[disabled=false]:hover:-translate-y-0.5 ${
+                    className={`relative block w-20 rounded-cover focus-visible:outline-offset-[6px] aria-disabled:cursor-progress aria-[disabled=false]:hover:-translate-y-0.5 ${
                       pressed ? "ring-2 ring-navy ring-offset-2 ring-offset-input-strong" : ""
                     }`}
                   >
-                    <BookCover url={cover} title={book.title} size="md" />
+                    <BookCover url={cover} title={book.title} />
                     {pressed && (
                       <span
                         aria-hidden="true"
@@ -219,12 +219,12 @@ function LinkCover({
             key={image}
             src={image}
             alt=""
-            width={48}
-            height={72}
+            width={80}
+            height={120}
             hidden={check.state !== "loaded"}
             onLoad={() => onLoad(image)}
             onError={() => onError(image)}
-            className="aspect-[2/3] w-12 shrink-0 rounded-cover object-cover shadow-cover"
+            className="aspect-[2/3] w-20 shrink-0 rounded-cover object-cover shadow-cover"
           />
         )}
         <p id={statusId} role="status" className="text-sm text-muted">
@@ -416,7 +416,9 @@ export function CoverPicker({
         {tab === "none" && (
           <div className="flex flex-col items-start gap-3">
             <div className="flex items-center gap-3.5">
-              <BookCover title={book.title} size="md" />
+              <div className="w-20 shrink-0">
+                <BookCover title={book.title} />
+              </div>
               <p className="text-sm text-muted">{t("book.panel.cover.plain")}</p>
             </div>
             <button

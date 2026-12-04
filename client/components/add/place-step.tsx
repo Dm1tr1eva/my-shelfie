@@ -435,15 +435,10 @@ export function PlaceStep({
             {others.map((book) => (
               <li
                 key={book.number}
-                className="grid grid-cols-[2rem_2.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-b border-mist px-3 py-3 last:border-b-0 sm:grid-cols-[2rem_2.5rem_minmax(0,1fr)_auto] sm:px-4"
+                className="grid grid-cols-[2rem_48px_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-b border-mist px-3 py-3 last:border-b-0 sm:grid-cols-[2rem_56px_minmax(0,1fr)_auto] sm:px-4"
               >
                 <span className="num text-sm text-ink-soft">#{book.number}</span>
-                <BookCover
-                  title={book.title}
-                  url={coverOf(book.title)?.coverUrl}
-                  size="sm"
-                  reveal
-                />
+                <BookCover title={book.title} url={coverOf(book.title)?.coverUrl} small reveal />
                 <div className="min-w-0">
                   <p className="font-semibold leading-snug">{book.title}</p>
                   <EditionNote book={book} />
