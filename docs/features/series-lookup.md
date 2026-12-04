@@ -214,6 +214,10 @@ title. Design:
   waits for the entry to expire (30 days for a series still coming out).
 - **Model and price are not checked at start.** A model id the API does not know answers `502`
   on the first lookup and is logged.
+- **The Add a book window shows `published` and `foundAs`**: a label per listed book ("Russian
+  only", "Ukrainian only", "original only", "announced") and "Found as: title — author" as
+  plain text — [add-book.md](add-book.md). The series form's AI fill still reads only
+  `released`.
 - **The lookup's errors are shown, not retried**: the Add a book window translates the four
   texts (`client/lib/i18n/server-errors.ts`) and falls back to "Where to add?" —
   [add-book.md](add-book.md).

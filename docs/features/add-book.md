@@ -87,9 +87,9 @@ Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md); unreleased boo
 
 | Answer | The window shows |
 |---|---|
-| `series`, confidence `high` or `medium` | The card "This is #N in the series", name, author · books · status, "according to" the first two source domains as links; "Yes, this series" (chosen), "Another series" (opens "Where to add?" without the guess), "Standalone book". With "Yes": the other books, each with Have / Want, an unreleased one already on Want and "announced, YEAR" under its title ("announced" when the year is not known); the button counts every marked book. |
-| `series`, confidence `low` | "Where to add?" flagged "AI is not sure, check", the guess first as an option (it writes only the name and the number), "New series" chosen and filled with the book's title and #1 |
-| `standalone` | "Where to add?" with "Standalone book" chosen and the sources |
+| `series`, confidence `high` or `medium` | The card "This is #N in the series", name, author · books · status, "according to" the first two source domains as links; "Found as: TITLE — AUTHOR" when the answer names its book; "Yes, this series" (chosen), "Another series" (opens "Where to add?" without the guess), "Standalone book". With "Yes": the other books, each with Have / Want, an unreleased one already on Want, and under its title where it is out (see below); the button counts every marked book. |
+| `series`, confidence `low` | "Where to add?" flagged "AI is not sure, check", "Found as: …", the guess first as an option (it writes only the name and the number), "New series" chosen and filled with the book's title and #1 |
+| `standalone` | "Where to add?" with "Standalone book" chosen, the sources and "Found as: …" |
 | `unknown` | "Where to add?" with "Standalone book" chosen and "No series found for this book." |
 | `429`, `502`, `503`, a network error | the same, with "Series search did not work:" and the translated reason |
 | cancelled | the same, with no message |
@@ -131,11 +131,23 @@ toast.
 - **Replacing the address from the intercepted window** leaves the page underneath twice in
   history when it is also the destination (adding from a gap of the series page); Undo's
   `router.back()` lands on the same page.
+**Where a listed book is out.** Each other book of the series carries at most one label, from
+its `published` flags (`editionNote` in `lib/series-lookup.ts`): "announced, YEAR" ("announced"
+without a year) when it is out in no language; "Russian only" or "Ukrainian only" when it is
+out in just one of the two; "original only" when it is out in neither; nothing when it is out in
+both. The labels describe editions, so they do not follow the interface language. "Found as"
+is plain text: the model's title and author, never a link —
+[../designs/lookup-client.md](../designs/lookup-client.md).
+
 - **A second edition is not blocked**, only noted; the number shows twice on the series page.
   A slot opened with a number the series already has (only by typing the address) is not noted.
 - **The lookup's `released` flag can be wrong** (it called a book announced that had been on
-  sale for a month), so it only presets Want and the "announced" label and never hides Have /
-  Want. A book wrongly called released starts unmarked and goes to no `expected`.
+  sale for a month), so it only presets Want and never hides Have / Want; the labels follow `published`, which
+  can be wrong the same way. A book wrongly called released starts unmarked and goes to no `expected`.
+- **A book out only in Russian, only in Ukrainian or only in the original is not preset to
+  Want**: Have / Want follows `released` ("out anywhere"), and the label says the rest.
+- **"Found as" repeats the input when they match**: telling a Russian title from its English
+  `foundAs` would need transliteration.
 - **The release year is not saved on an added unreleased book**: `Book` has no year field. A
   cleared unreleased book keeps its year in the series' `expected`.
 - **Adding a book does not remove its number from an existing series' `expected`**: the window

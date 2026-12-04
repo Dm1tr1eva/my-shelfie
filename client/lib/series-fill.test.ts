@@ -11,11 +11,22 @@ import {
 } from "./series-fill";
 
 function out(number: number): LookupBook {
-  return { number, title: `Book ${number}`, released: true };
+  return {
+    number,
+    title: `Book ${number}`,
+    released: true,
+    published: { original: true, ru: true, uk: true },
+  };
 }
 
 function coming(number: number, expectedYear?: number): LookupBook {
-  return { number, title: `Book ${number}`, released: false, expectedYear };
+  return {
+    number,
+    title: `Book ${number}`,
+    released: false,
+    published: { original: false, ru: false, uk: false },
+    expectedYear,
+  };
 }
 
 function answer(books: LookupBook[], status: LookupSeries["status"] = "ongoing"): LookupSeries {

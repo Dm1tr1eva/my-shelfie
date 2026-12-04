@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { book, series } from "@/test/helpers";
-import { findOwnSeries, missingNumbers, withExpected } from "./series-lookup";
+import { editionNote, findOwnSeries, missingNumbers, withExpected } from "./series-lookup";
 
 const FOUND = {
   name: "Шестерка воронов",
@@ -61,5 +61,44 @@ describe("adding expected numbers", () => {
       { number: 4, source: "ai" },
     ]);
     expect(withExpected(current, [{ number: 3, source: "ai" }])).toBeNull();
+  });
+});
+
+describe("the edition note of a series book", () => {
+  function outIn(original: boolean, ru: boolean, uk: boolean, expectedYear?: number) {
+    return {
+      number: 2,
+      title: "Book 2",
+      released: original || ru || uk,
+      published: { original, ru, uk },
+      ...(expectedYear !== undefined && { expectedYear }),
+    };
+  }
+
+  it("says announced, with the year, for a book out in no language", () => {
+    expect(editionNote(outIn(false, false, false, 2027))).toEqual({
+      kind: "announced",
+      year: 2027,
+    });
+    expect(editionNote(outIn(false, false, false))).toEqual({ kind: "announced" });
+  });
+
+  it("says Russian only for a book out in Russian and not in Ukrainian", () => {
+    expect(editionNote(outIn(true, true, false))).toEqual({ kind: "ruOnly" });
+    expect(editionNote(outIn(false, true, false))).toEqual({ kind: "ruOnly" });
+  });
+
+  it("says Ukrainian only for a book out in Ukrainian and not in Russian", () => {
+    expect(editionNote(outIn(true, false, true))).toEqual({ kind: "ukOnly" });
+    expect(editionNote(outIn(false, false, true))).toEqual({ kind: "ukOnly" });
+  });
+
+  it("says original only for a book out in neither Russian nor Ukrainian", () => {
+    expect(editionNote(outIn(true, false, false))).toEqual({ kind: "originalOnly" });
+  });
+
+  it("says nothing for a book out in both Russian and Ukrainian", () => {
+    expect(editionNote(outIn(true, true, true))).toBeNull();
+    expect(editionNote(outIn(false, true, true))).toBeNull();
   });
 });

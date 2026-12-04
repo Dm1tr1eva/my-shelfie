@@ -6,12 +6,17 @@ export type LookupSeriesStatus = "ongoing" | "complete" | "unknown";
 export type LookupConfidence = "high" | "medium" | "low";
 export type LookupSource = { url: string; domain: string };
 
+export type LookupEditions = { original: boolean; ru: boolean; uk: boolean };
+
 export type LookupBook = {
   number: number;
   title: string;
   released: boolean;
+  published: LookupEditions;
   expectedYear?: number;
 };
+
+export type LookupFoundAs = { title: string; author: string };
 
 export type LookupSeries = {
   name: string;
@@ -27,8 +32,14 @@ export type LookupResult =
       number?: number;
       confidence: LookupConfidence;
       sources: LookupSource[];
+      foundAs?: LookupFoundAs;
     }
-  | { result: "standalone"; confidence: LookupConfidence; sources: LookupSource[] }
+  | {
+      result: "standalone";
+      confidence: LookupConfidence;
+      sources: LookupSource[];
+      foundAs?: LookupFoundAs;
+    }
   | { result: "unknown" };
 
 export type LookupQuery = { title: string; authors: string[]; googleVolumeId?: string };
@@ -39,6 +50,21 @@ export function lookUpSeries(query: LookupQuery, signal?: AbortSignal) {
     body: JSON.stringify(query),
     signal,
   });
+}
+
+export type EditionNote =
+  { kind: "announced"; year?: number } | { kind: "ruOnly" | "ukOnly" | "originalOnly" };
+
+export function editionNote(book: LookupBook): EditionNote | null {
+  const { original, ru, uk } = book.published;
+  if (ru && uk) return null;
+  if (ru) return { kind: "ruOnly" };
+  if (uk) return { kind: "ukOnly" };
+  if (original) return { kind: "originalOnly" };
+  return {
+    kind: "announced",
+    ...(book.expectedYear !== undefined && { year: book.expectedYear }),
+  };
 }
 
 export function normalizeName(value: string) {

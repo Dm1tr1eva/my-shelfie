@@ -300,12 +300,12 @@ in steps, each on its own branch:
    the Add a book window in slot mode (`/add?series=<id>`), so a book the lookup does not
    recognise goes straight into the series, at the first missing number or the whole number after the last —
    [features/series.md](features/series.md)
-26. 🟨 **Series lookup by language, 2026-12-04** — server done: each book of a lookup says
+26. ✅ **Series lookup by language, 2026-12-04** — each book of a lookup says
    whether it is out in the original, in Russian and in Ukrainian (`published`), `released`
    stays as "out anywhere", the prompt checks Russian and Ukrainian editions separately with
    Ukrainian sources named, titles fall back from the edition's language to the other of the
-   two, and cached series from before are asked again. The Add a book labels ("Ukrainian only",
-   "Russian only", "original only") follow in the client step —
+   two, and cached series from before are asked again. The Add a book window labels each listed
+   book "Ukrainian only", "Russian only", "original only" or "announced" —
    [designs/lookup-languages.md](designs/lookup-languages.md),
    [features/series-lookup.md](features/series-lookup.md)
 27. ✅ **The picked book's number in a series lookup, 2026-12-04** — when the model leaves the
@@ -328,12 +328,13 @@ in steps, each on its own branch:
    adding only wanted books the Add a book window opens the section the series or book is now
    in, as the server groups it —
    [designs/wishlist-tabs.md](designs/wishlist-tabs.md), [features/wishlist.md](features/wishlist.md)
-30. 🟨 **A series lookup answers only about a book it found, 2026-12-04** — server done: the
-   model names the book its sources are about (`foundAs`, title and author); without such a
-   page, or without a source it searched, the answer is "unknown" instead of a guessed standalone
-   or another author's series. Cached answers are asked again once. The client showing "Found
-   as: …" follows in the client step —
+30. ✅ **A series lookup answers only about a book it found, 2026-12-04** — the model names the
+   book its sources are about (`foundAs`, title and author); without such a page, or without a
+   source it searched, the answer is "unknown" instead of a guessed standalone or another
+   author's series. Cached answers are asked again once. The Add a book window shows it as
+   "Found as: title — author", in plain text —
    [designs/lookup-grounding.md](designs/lookup-grounding.md),
+   [designs/lookup-client.md](designs/lookup-client.md),
    [features/series-lookup.md](features/series-lookup.md)
 31. ✅ **AI in series edit mode, 2026-12-04** — "Fill empty fields with AI" suggests the status,
    the count and expected numbers from series lookup, each accepted (✓) or rejected (✕) and

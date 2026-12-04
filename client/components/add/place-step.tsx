@@ -10,9 +10,11 @@ import { useT } from "@/lib/i18n";
 import { useDomain } from "@/lib/i18n/domain";
 import { translateError } from "@/lib/i18n/server-errors";
 import {
+  editionNote,
   findOwnSeries,
   lookUpSeries,
   type LookupBook,
+  type LookupFoundAs,
   type LookupResult,
 } from "@/lib/series-lookup";
 import type { ExpectedBook, Series } from "@/lib/series";
@@ -115,6 +117,29 @@ function TakenNote({ number }: { number: number | undefined }) {
   const t = useT();
   if (number === undefined) return null;
   return <p className="text-sm text-muted">{t("add.place.numberTaken", { number })}</p>;
+}
+
+function FoundAs({ book }: { book: LookupFoundAs | undefined }) {
+  const t = useT();
+  if (!book) return null;
+  return (
+    <p className="text-xs text-muted">
+      {t("add.place.foundAs", { title: book.title, author: book.author })}
+    </p>
+  );
+}
+
+function EditionNote({ book }: { book: LookupBook }) {
+  const t = useT();
+  const note = editionNote(book);
+  if (!note) return null;
+  const text =
+    note.kind !== "announced"
+      ? t(`add.place.${note.kind}`)
+      : note.year !== undefined
+        ? t("add.place.announced", { year: note.year })
+        : t("add.place.announcedPlain");
+  return <p className="text-sm text-muted">{text}</p>;
 }
 
 function NumberField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
@@ -347,6 +372,7 @@ export function PlaceStep({
             </p>
             <LookupSources sources={found.sources} />
           </div>
+          <FoundAs book={found.foundAs} />
           <h3 className="font-serif text-[26px] font-semibold leading-tight md:text-[28px]">
             {found.series.name}
           </h3>
@@ -415,13 +441,7 @@ export function PlaceStep({
                 />
                 <div className="min-w-0">
                   <p className="font-semibold leading-snug">{book.title}</p>
-                  {!book.released && (
-                    <p className="text-sm text-muted">
-                      {book.expectedYear !== undefined
-                        ? t("add.place.announced", { year: book.expectedYear })
-                        : t("add.place.announcedPlain")}
-                    </p>
-                  )}
+                  <EditionNote book={book} />
                 </div>
                 <div className="col-start-3 sm:col-start-4 sm:row-start-1">
                   {ownNumbers.has(book.number) ? (
@@ -468,6 +488,7 @@ export function PlaceStep({
             <p className="text-sm text-ink-soft">{t("add.where.notFound")}</p>
           )}
           {result?.result === "standalone" && <LookupSources sources={result.sources} />}
+          {!showCard && result && result.result !== "unknown" && <FoundAs book={result.foundAs} />}
 
           {offerGuess && found && (
             <RadioCard

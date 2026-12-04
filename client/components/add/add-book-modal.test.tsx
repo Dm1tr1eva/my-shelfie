@@ -29,6 +29,47 @@ const RESULTS = [
   { volumeId: "vol-other", title: "Другая книга", authors: ["Кто-то"], year: 2020 },
 ];
 
+const OUT = { original: true, ru: true, uk: true };
+const NOWHERE = { original: false, ru: false, uk: false };
+
+function seriesOutIn(): LookupResult {
+  return {
+    ...SIX,
+    result: "series",
+    series: {
+      name: "Шестерка воронов",
+      status: "complete",
+      books: [
+        { number: 1, title: "Шестерка воронов", released: true, published: OUT },
+        {
+          number: 2,
+          title: "Продажное королевство",
+          released: true,
+          published: { original: true, ru: true, uk: false },
+        },
+        {
+          number: 3,
+          title: "Третья книга",
+          released: true,
+          published: { original: true, ru: false, uk: true },
+        },
+        {
+          number: 4,
+          title: "Четвёртая книга",
+          released: true,
+          published: { original: true, ru: false, uk: false },
+        },
+        { number: 5, title: "Пятая книга", released: true, published: OUT },
+      ],
+    },
+    number: 1,
+    confidence: "high",
+    sources: [],
+  };
+}
+
+const FOUND_AS = { title: "Six of Crows", author: "Leigh Bardugo" };
+
 const SIX: LookupResult = {
   result: "series",
   series: {
@@ -36,9 +77,9 @@ const SIX: LookupResult = {
     originalName: "Six of Crows",
     status: "complete",
     books: [
-      { number: 1, title: "Шестерка воронов", released: true },
-      { number: 2, title: "Продажное королевство", released: true },
-      { number: 3, title: "Третья книга", released: false, expectedYear: 2027 },
+      { number: 1, title: "Шестерка воронов", released: true, published: OUT },
+      { number: 2, title: "Продажное королевство", released: true, published: OUT },
+      { number: 3, title: "Третья книга", released: false, published: NOWHERE, expectedYear: 2027 },
     ],
   },
   number: 1,
@@ -128,7 +169,12 @@ function withOthers(titles: string[]): LookupResult {
       ...found.series,
       books: [
         found.series.books[0],
-        ...titles.map((title, index) => ({ number: index + 2, title, released: true })),
+        ...titles.map((title, index) => ({
+          number: index + 2,
+          title,
+          released: true,
+          published: OUT,
+        })),
       ],
     },
   };
@@ -272,7 +318,7 @@ describe("the Add a book window", () => {
           ...SIX.series,
           books: [
             ...SIX.series.books.slice(0, 2),
-            { number: 3, title: "Третья книга", released: false },
+            { number: 3, title: "Третья книга", released: false, published: NOWHERE },
           ],
         },
       },
@@ -284,6 +330,74 @@ describe("the Add a book window", () => {
     expect(within(third).getByText("announced")).toBeInTheDocument();
     const second = screen.getByRole("group", { name: "Продажное королевство" }).closest("li")!;
     expect(within(second).queryByText(/announced/)).not.toBeInTheDocument();
+  });
+
+  it("says in which of Russian and Ukrainian a listed book is out", async () => {
+    world.lookup = { body: seriesOutIn() };
+    show();
+    await searchAndPick();
+
+    async function rowOf(title: string) {
+      return (await screen.findByRole("group", { name: title })).closest("li")!;
+    }
+    expect(
+      within(await rowOf("Продажное королевство")).getByText("Russian only"),
+    ).toBeInTheDocument();
+    expect(within(await rowOf("Третья книга")).getByText("Ukrainian only")).toBeInTheDocument();
+    expect(within(await rowOf("Четвёртая книга")).getByText("original only")).toBeInTheDocument();
+    const fifth = await rowOf("Пятая книга");
+    expect(within(fifth).queryByText(/only|announced/)).not.toBeInTheDocument();
+  });
+
+  it("names on the series card the book the answer was found as, in plain text", async () => {
+    world.lookup = {
+      body: { ...SIX, foundAs: { title: "<b>Six of Crows</b>", author: "Leigh Bardugo" } },
+    };
+    show();
+    await searchAndPick();
+
+    const card = await screen.findByRole("region", { name: "Шестерка воронов" });
+    const line = within(card).getByText("Found as: <b>Six of Crows</b> — Leigh Bardugo");
+    expect(line.children).toHaveLength(0);
+    expect(within(card).queryByRole("link", { name: /Six of Crows/ })).not.toBeInTheDocument();
+  });
+
+  it("keeps the found-as line on the card when another series is chosen", async () => {
+    world.lookup = { body: { ...SIX, foundAs: FOUND_AS } };
+    show();
+    await searchAndPick();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Another series" }));
+
+    expect(screen.getAllByText("Found as: Six of Crows — Leigh Bardugo")).toHaveLength(1);
+  });
+
+  it("shows no found-as line when the answer names no book", async () => {
+    show();
+    await searchAndPick();
+
+    await screen.findByRole("region", { name: "Шестерка воронов" });
+    expect(screen.queryByText(/Found as/)).not.toBeInTheDocument();
+  });
+
+  it("names the book a standalone answer was found as", async () => {
+    world.lookup = {
+      body: { result: "standalone", confidence: "high", sources: [], foundAs: FOUND_AS },
+    };
+    show();
+    await searchAndPick();
+
+    expect(await screen.findByRole("radio", { name: /Standalone book/ })).toBeChecked();
+    expect(screen.getByText("Found as: Six of Crows — Leigh Bardugo")).toBeInTheDocument();
+  });
+
+  it("names the book an unsure guess was found as", async () => {
+    world.lookup = { body: { ...SIX, confidence: "low", foundAs: FOUND_AS } };
+    show();
+    await searchAndPick();
+
+    expect(await screen.findByText("AI can be wrong — please check")).toBeInTheDocument();
+    expect(screen.getByText("Found as: Six of Crows — Leigh Bardugo")).toBeInTheDocument();
   });
 
   it("counts every marked book of the series on the button", async () => {
@@ -333,7 +447,13 @@ describe("the Add a book window", () => {
         series: {
           ...SIX.series,
           books: [
-            { number: 1, title: "Шестерка воронов", released: false, expectedYear: 2026 },
+            {
+              number: 1,
+              title: "Шестерка воронов",
+              released: false,
+              published: NOWHERE,
+              expectedYear: 2026,
+            },
             ...SIX.series.books.slice(1),
           ],
         },
@@ -1084,7 +1204,12 @@ describe("covers of the other books of a series", () => {
           ...SIX.series,
           books: [
             SIX.series.books[0],
-            ...titles.map((title, index) => ({ number: index + 2, title, released: true })),
+            ...titles.map((title, index) => ({
+              number: index + 2,
+              title,
+              released: true,
+              published: OUT,
+            })),
           ],
         },
       },
@@ -1528,5 +1653,39 @@ describe("the window in other languages", () => {
       }),
     );
     expect(screen.getByRole("button", { name: "Додати 3 книжки" })).toBeInTheDocument();
+  });
+
+  it("says in Russian where a listed book is out and what the answer was found as", async () => {
+    act(() => setLocale("ru"));
+    world.lookup = { body: { ...seriesOutIn(), foundAs: FOUND_AS } };
+    show();
+
+    fireEvent.change(await screen.findByRole("searchbox", { name: "Поиск в Google Книгах" }), {
+      target: { value: "шестерка" },
+    });
+    const row = (await screen.findByText("Шестерка воронов")).closest("li")!;
+    fireEvent.click(within(row).getByRole("button", { name: "Есть" }));
+
+    expect(await screen.findByText("Нашли как: Six of Crows — Leigh Bardugo")).toBeInTheDocument();
+    expect(screen.getByText("только на русском")).toBeInTheDocument();
+    expect(screen.getByText("только на украинском")).toBeInTheDocument();
+    expect(screen.getByText("пока только в оригинале")).toBeInTheDocument();
+  });
+
+  it("says in Ukrainian where a listed book is out and what the answer was found as", async () => {
+    act(() => setLocale("uk"));
+    world.lookup = { body: { ...seriesOutIn(), foundAs: FOUND_AS } };
+    show();
+
+    fireEvent.change(await screen.findByRole("searchbox", { name: "Пошук у Google Книгах" }), {
+      target: { value: "шестерка" },
+    });
+    const row = (await screen.findByText("Шестерка воронов")).closest("li")!;
+    fireEvent.click(within(row).getByRole("button", { name: "Є" }));
+
+    expect(await screen.findByText("Знайшли як: Six of Crows — Leigh Bardugo")).toBeInTheDocument();
+    expect(screen.getByText("лише російською")).toBeInTheDocument();
+    expect(screen.getByText("лише українською")).toBeInTheDocument();
+    expect(screen.getByText("поки лише в оригіналі")).toBeInTheDocument();
   });
 });
