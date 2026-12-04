@@ -91,7 +91,7 @@ or wanted, is missing, and each run of them is one dashed gap tile, which shows 
   dashed cover, "Not in the catalogue yet" and a round `+` to `/add?series=…&number=<first>`.
   Under the list, "Add a book to the series" opens the Add a book window over the page at
   `/add?series=…` with no number, for a book the lookup did not recognise: the window takes the
-  first missing number, or the one after the highest ([add-book.md](add-book.md), "From a series
+  first missing number, or the whole number after the highest (#3 after 1, 2 and 2.5) ([add-book.md](add-book.md), "From a series
   slot"). Neither the window nor the book panel can change that number yet (Trade-offs).
 - **States:** a skeleton while loading, "Series not found" for a `404`, "Could not load this
   series" with Try again, and "No books in this series yet" with "Add a book" for an empty series.
@@ -139,7 +139,7 @@ Design: [../designs/custom-genres.md](../designs/custom-genres.md).
 - **Expected numbers cannot be corrected by hand** on the series page until lookup or a later
   step adds it.
 - **The number of a book added from "Add a book to the series" is the window's guess**: the
-  first missing number or the one after the highest. Slot mode has no number field, and the
+  first missing number or the whole number after the highest. Slot mode has no number field, and the
   book panel shows a book's number without editing it; removing the series chip (×) leads to
   "Where to add?" with a number field, at the cost of a lookup.
 - **At 768 px every trope shows**; the mockup's "+2" fold is not built.

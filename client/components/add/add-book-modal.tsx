@@ -66,7 +66,7 @@ function AddWindow({
   const slotNumber =
     parseSlotNumber(numberParam) ??
     missing[0] ??
-    Math.max(0, ...slotBooks.map((book) => book.seriesNumber ?? 0)) + 1;
+    Math.floor(Math.max(0, ...slotBooks.map((book) => book.seriesNumber ?? 0))) + 1;
   const title = slotSeries ? t("add.slotTitle") : t("add.title");
 
   function close() {

@@ -1333,6 +1333,25 @@ describe("the window opened from a series slot", () => {
     expect(sent("POST", "/api/books")[0].body).toMatchObject({ seriesId: "s1", seriesNumber: 3 });
   });
 
+  it("without a number, puts a picked book after the last whole number, not after a novella", async () => {
+    world.series = [
+      series({ id: "s1", title: "Корни хаоса", totalBooks: undefined, expected: [] }),
+    ];
+    world.books = [
+      book({ id: "b1", seriesId: "s1", seriesNumber: 1 }),
+      book({ id: "b2", seriesId: "s1", seriesNumber: 2 }),
+      book({ id: "b25", seriesId: "s1", seriesNumber: 2.5 }),
+    ];
+    route.params = new URLSearchParams("series=s1");
+    show();
+
+    expect(await screen.findByText("In series: Корни хаоса · #3")).toBeInTheDocument();
+    await searchAndPick();
+
+    await waitFor(() => expect(sent("POST", "/api/books")).toHaveLength(1));
+    expect(sent("POST", "/api/books")[0].body).toMatchObject({ seriesId: "s1", seriesNumber: 3 });
+  });
+
   it("returns to the plain search when the series chip is removed", async () => {
     show();
 

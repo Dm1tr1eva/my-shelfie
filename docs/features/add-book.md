@@ -105,7 +105,7 @@ window), the missing numbers of the series while nothing is typed — from 1 to 
 "announced, YEAR", "waiting for release" or "release date unknown", and "Wait for release",
 which adds `{ number, source: "manual" }` to `expected`. A picked or hand-typed book is added
 with that series and number without a lookup. Without `number` the first missing number is
-used, or the one after the highest.
+used, or the whole number after the highest (#3 after 1, 2 and 2.5).
 
 ## After adding
 

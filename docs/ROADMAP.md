@@ -298,7 +298,7 @@ in steps, each on its own branch:
    [designs/cover-url-validation.md](designs/cover-url-validation.md), [features/books.md](features/books.md)
 25. ✅ **Add a book to the series, 2026-12-04** — a button under the books of a series page opens
    the Add a book window in slot mode (`/add?series=<id>`), so a book the lookup does not
-   recognise goes straight into the series, at the first missing number or after the last —
+   recognise goes straight into the series, at the first missing number or the whole number after the last —
    [features/series.md](features/series.md)
 26. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
    wishlist or the library after "Add N books", like every other closing by an action (see the
