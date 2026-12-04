@@ -13,9 +13,13 @@ export function coverQuery(title: string, author: string) {
 }
 
 function wordsOf(text: string) {
-  return normalizeName(text)
-    .split(/[^\p{L}]+/u)
-    .filter((word) => word.length >= SURNAME_MIN);
+  return normalizeName(text).match(/\p{L}+/gu) ?? [];
+}
+
+function surnameOf(name: string) {
+  return wordsOf(name)
+    .filter((word) => word.length >= SURNAME_MIN)
+    .at(-1);
 }
 
 function isCyrillic(text: string) {
@@ -27,8 +31,11 @@ function sameTitle(found: string, wanted: string) {
 }
 
 function sharesAuthor(authors: string[], author: string) {
-  const wanted = new Set(wordsOf(author));
-  return authors.some((name) => wordsOf(name).some((word) => wanted.has(word)));
+  const wanted = new Set(author.split(",").map(surnameOf));
+  return authors.some((name) => {
+    const surname = surnameOf(name);
+    return surname !== undefined && wanted.has(surname);
+  });
 }
 
 export function matchCover(
@@ -38,7 +45,7 @@ export function matchCover(
 ): FoundCover | null {
   const wanted = normalizeName(title);
   const titleAlone =
-    isCyrillic(title) !== isCyrillic(author) && wanted.split(" ").length >= TITLE_ALONE_MIN_WORDS;
+    isCyrillic(title) !== isCyrillic(author) && wordsOf(title).length >= TITLE_ALONE_MIN_WORDS;
 
   for (const result of results) {
     if (!result.coverUrl) continue;

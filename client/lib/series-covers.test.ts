@@ -23,6 +23,42 @@ describe("matchCover", () => {
     ).toEqual({ coverUrl: "https://books.google.com/cover", volumeId: "acomaf" });
   });
 
+  it("compares surnames, not first names", () => {
+    expect(
+      matchCover([result({ title: "Ирий", authors: ["Сара Смит"] })], "Ирий", "Сара Маас"),
+    ).toBeNull();
+    expect(
+      matchCover([result({ title: "Dune", authors: ["Frank Miller"] })], "Dune", "Frank Herbert"),
+    ).toBeNull();
+    expect(
+      matchCover(
+        [result({ authors: ["Сара Маас"] })],
+        "Королевство гнева и тумана",
+        "Сара Дж. Маас",
+      ),
+    ).not.toBeNull();
+  });
+
+  it("finds the surname when a catalogue writes it before the initials", () => {
+    expect(
+      matchCover(
+        [result({ title: "Хоббит", authors: ["Толкин Дж. Р. Р."] })],
+        "Хоббит",
+        "Дж. Р. Р. Толкин",
+      ),
+    ).not.toBeNull();
+  });
+
+  it("looks for the surname of each author of a book with several", () => {
+    expect(
+      matchCover(
+        [result({ title: "Добрые предзнаменования", authors: ["Нил Гейман"] })],
+        "Добрые предзнаменования",
+        "Нил Гейман, Терри Пратчетт",
+      ),
+    ).not.toBeNull();
+  });
+
   it("accepts a subtitle after a colon or a bracket", () => {
     const titles = [
       "Королевство гнева и тумана: роман",
@@ -94,6 +130,16 @@ describe("matchCover", () => {
         [result({ title: "A Court of Splintered Harmony: a novel", authors: ["Sarah J. Maas"] })],
         "A Court of Splintered Harmony",
         "Сара Дж. Маас",
+      ),
+    ).toBeNull();
+  });
+
+  it("counts only words of letters towards the three words of a title matched alone", () => {
+    expect(
+      matchCover(
+        [result({ title: "Ирий — 1", authors: ["Someone Else"] })],
+        "Ирий — 1",
+        "Sarah Smith",
       ),
     ).toBeNull();
   });
