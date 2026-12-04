@@ -87,7 +87,7 @@ function SectionTabs({
             tabIndex={selected ? 0 : -1}
             onClick={() => select(group.key)}
             onKeyDown={onTabKey}
-            className={`inline-flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-pill px-2 text-sm transition-colors @min-[40rem]:gap-2 @min-[40rem]:text-[15px] ${
+            className={`inline-flex min-h-10 min-w-0 flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-pill px-2 text-sm transition-colors @max-[22rem]:gap-1 @max-[22rem]:px-1.5 @max-[22rem]:text-xs @min-[40rem]:flex-1 @min-[40rem]:gap-2 @min-[40rem]:text-[15px] ${
               selected
                 ? "bg-navy font-semibold text-page focus-visible:outline-offset-2"
                 : "font-medium text-ink hover:bg-beige active:bg-mist"
