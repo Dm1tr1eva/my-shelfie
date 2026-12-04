@@ -293,6 +293,15 @@ describe("SeriesPage", () => {
       );
     });
 
+    it("ends the list with a way to add a book to the series, its number left to the window", async () => {
+      await open();
+
+      const books = screen.getByRole("region", { name: "Books" });
+      const links = within(books).getAllByRole("link");
+      expect(links.at(-1)).toHaveAccessibleName("Add a book to the series");
+      expect(links.at(-1)).toHaveAttribute("href", "/add?series=saga");
+    });
+
     it("offers the first book when the series has none yet", async () => {
       await open({ ...SAGA, totalBooks: undefined, expected: [] }, { books: [] });
 

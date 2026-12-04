@@ -28,6 +28,7 @@ export const series: Localized<typeof en> = {
     books: "Книги",
     empty: "В этой серии пока нет книг.",
     addFirst: "Добавить книгу",
+    addToSeries: "Добавить книгу в серию",
     gap: {
       title: "Ещё нет в каталоге",
       add: "Добавить {range} в серию",

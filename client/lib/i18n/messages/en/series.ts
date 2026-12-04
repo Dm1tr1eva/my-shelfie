@@ -25,6 +25,7 @@ export const series = {
     books: "Books",
     empty: "No books in this series yet.",
     addFirst: "Add a book",
+    addToSeries: "Add a book to the series",
     gap: {
       title: "Not in the catalogue yet",
       add: "Add {range} to the series",

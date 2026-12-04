@@ -137,15 +137,23 @@ export function SeriesBooks({ series, slots }: { series: Series; slots: SeriesSl
           </Link>
         </div>
       ) : (
-        <ul>
-          {slots.map((slot) =>
-            slot.kind === "book" ? (
-              <BookRow key={slot.book.id} book={slot.book} />
-            ) : (
-              <GapRow key={`gap-${slot.from}`} series={series} gap={slot} />
-            ),
-          )}
-        </ul>
+        <>
+          <ul>
+            {slots.map((slot) =>
+              slot.kind === "book" ? (
+                <BookRow key={slot.book.id} book={slot.book} />
+              ) : (
+                <GapRow key={`gap-${slot.from}`} series={series} gap={slot} />
+              ),
+            )}
+          </ul>
+          <div className="border-t border-mist px-4 py-5 md:px-6">
+            <Link href={`/add?series=${series.id}`} className="btn-outline">
+              <PlusIcon size={18} />
+              {t("series.page.addToSeries")}
+            </Link>
+          </div>
+        </>
       )}
     </section>
   );
