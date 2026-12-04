@@ -102,6 +102,9 @@ Design: [sign-in-again.md](../designs/sign-in-again.md).
   and removed after a successful "Log out". It holds no secret and nothing personal. A first
   visit, a visit after "Log out", and a `/me` that failed (Render waking up) show the plain
   form. The line lives in a `role="status"` container that is always mounted.
+- **After "Log out"** the page goes to plain `/login`, without `next`: whoever signs in next
+  starts at Home, not on the page the previous reader left. `useAuth().signedOut` tells
+  `useRequireAuth` the reader left on purpose.
 - **A `401` in the middle of a page** is not intercepted: a failed save already says "Please
   sign in again" and keeps the typed text in its field; a reload leads to the sign-in page and
   back.

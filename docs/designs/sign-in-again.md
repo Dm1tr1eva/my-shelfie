@@ -39,16 +39,17 @@ a first visit.
 «Потрібно увійти ще раз» (`auth.login.again`) when `/me` answered `null` and the flag was set.
 A first visit, a visit after "Log out", and a `/me` that failed (Render waking up) show the
 plain form. The line sits in a `role="status"` container that is always mounted, so it is
-announced; it is a fixed text, and `next` is never displayed.
+announced; `next` is never displayed.
 
 **Coming back.** `useRequireAuth` reads the path and query in its effect and sends the reader to
-`/login?next=<encoded>`. Sign-in reads the first `next`; every link between the two forms (the
-409 one included) carries it. Following OWASP, the target must start with `/`, `new URL(next,
-location.origin)` must keep our origin, and only that parsed URL's path and query are used;
-`/login`, `/register` (any case, a trailing slash) and `/api/*` are not targets. The parser turns
-`//evil`, `/\evil` and a tab or newline into a foreign host, so no prefix rules are needed.
-Anything else opens `/dashboard`. After sign-in the browser loads the target afresh
-(`location.assign`): the root `@panel` slot would otherwise open a book over the sign-in form.
+`/login?next=<encoded>`; after "Log out" it sends to plain `/login`. Sign-in reads the first
+`next`; every link between the two forms (the 409 one included) carries it. Following OWASP,
+the target must start with `/`, `new URL(next, location.origin)` must keep our origin, and
+only that parsed URL's path and query are used; `/login`, `/register` (any case, a trailing
+slash) and `/api/*` are not targets. The parser turns `//evil`, `/\evil` and a tab or newline
+into a foreign host, so no prefix rules are needed. Anything else opens `/dashboard`. After
+sign-in the browser loads the target afresh (`location.assign`): the root `@panel` slot would
+otherwise open a book over the sign-in form.
 
 ## Trade-offs accepted
 

@@ -10,10 +10,10 @@ export function useRequireAuth() {
   const auth = useAuth();
 
   useEffect(() => {
-    if (auth.status === "anonymous") {
-      router.replace(withNext("/login", `${window.location.pathname}${window.location.search}`));
-    }
-  }, [auth.status, router]);
+    if (auth.status !== "anonymous") return;
+    const here = `${window.location.pathname}${window.location.search}`;
+    router.replace(auth.signedOut ? "/login" : withNext("/login", here));
+  }, [auth.status, auth.signedOut, router]);
 
   return auth;
 }

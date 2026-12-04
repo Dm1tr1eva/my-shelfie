@@ -13,6 +13,7 @@ type AuthContextValue = {
   user: User | null;
   status: Status;
   expired: boolean;
+  signedOut: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, name: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -24,6 +25,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [status, setStatus] = useState<Status>("loading");
   const [expired, setExpired] = useState(false);
+  const [signedOut, setSignedOut] = useState(false);
   const { mutate } = useSWRConfig();
   const forgetCachedData = useCallback(
     () => mutate(() => true, undefined, { revalidate: false }),
@@ -82,13 +84,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await apiFetch<void>("/api/auth/logout", { method: "POST" });
     forgetSignedIn();
     setExpired(false);
+    setSignedOut(true);
     await forgetCachedData();
     setUser(null);
     setStatus("anonymous");
   }, [forgetCachedData]);
 
   return (
-    <AuthContext.Provider value={{ user, status, expired, login, register, logout }}>
+    <AuthContext.Provider value={{ user, status, expired, signedOut, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   );

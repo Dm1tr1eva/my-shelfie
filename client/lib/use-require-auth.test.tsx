@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { mockApi, renderApp } from "@/test/helpers";
 import { useRequireAuth } from "./use-require-auth";
 
@@ -12,6 +12,15 @@ vi.mock("next/navigation", () => ({
 function Protected() {
   useRequireAuth();
   return null;
+}
+
+function ProtectedWithLogOut() {
+  const { status, logout } = useRequireAuth();
+  return status === "authenticated" ? (
+    <button type="button" onClick={() => logout()}>
+      Log out
+    </button>
+  ) : null;
 }
 
 describe("a page that needs a signed-in reader", () => {
@@ -43,5 +52,16 @@ describe("a page that needs a signed-in reader", () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it("sends a reader who signed out to a plain sign-in page, not back to where they were", async () => {
+    window.history.replaceState(null, "", "/books/b1");
+    mockApi(({ path }) => (path === "/api/auth/logout" ? { status: 204 } : undefined), true);
+    renderApp(<ProtectedWithLogOut />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Log out" }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login"));
+    expect(router.replace).toHaveBeenCalledTimes(1);
   });
 });
