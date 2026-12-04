@@ -322,7 +322,13 @@ in steps, each on its own branch:
    iPhone —
    [designs/sticky-top.md](designs/sticky-top.md),
    [features/interaction-states.md](features/interaction-states.md)
-29. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
+29. ✅ **Wishlist sections as tabs, 2026-12-04** — Continue a series, New series and Standalone
+   books are tabs with counts, in the address as `?section=` (Back and Forward move between
+   them), opening on the first section with rows; search and filters narrow all three. After
+   adding only wanted books the Add a book window opens the section the series or book is now
+   in, as the server groups it —
+   [designs/wishlist-tabs.md](designs/wishlist-tabs.md), [features/wishlist.md](features/wishlist.md)
+30. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
    wishlist or the library after "Add N books", like every other closing by an action (see the
    trade-off in [features/interaction-states.md](features/interaction-states.md)); the rest to be
    planned

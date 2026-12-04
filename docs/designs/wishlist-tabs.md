@@ -42,7 +42,7 @@ landed: it fetches `GET /api/wishlist` into the cache (`mutate` with the request
 revalidation) and finds the series or book by id. The group comes from the server's own rules
 instead of a client copy of them (`docs/features/wishlist.md`, Invariants), and the page then
 draws from that cache at once. It goes to `/wishlist?section=<found>`; if the row is in no group,
-plain `/wishlist`. With any Have, the destination stays `/series/<id>` or `/library`. Undo
+plain `/wishlist`, as after a failed read. With any Have, the destination stays `/series/<id>` or `/library`. Undo
 returns from the wishlist as it does from the other destinations, comparing paths only.
 
 ## Trade-offs accepted
@@ -51,7 +51,8 @@ returns from the wishlist as it does from the other destinations, comparing path
   Recomputing the group on the client would save it and fork the rules.
 - The default tab can change between visits as sections fill and empty; a link with `section`
   does not.
-- Search does not jump to the section with matches.
+- Search does not jump to a chosen section's neighbour with matches.
+- Back restores the tab, not an earlier search: search keeps replacing the entry.
 - At 320 px the short labels with counts fill the row; no scrolling tablist.
 
 ## Cost
