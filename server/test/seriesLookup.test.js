@@ -299,18 +299,33 @@ describe("POST /api/series/lookup", () => {
   describe("when the model gives no number for the book that was picked", () => {
     const AUTHORS = ["Вікторія Задорська"];
     const UKRAINIAN = { original: true, ru: false, uk: true };
+    const FIRST = {
+      number: 1,
+      title: "Гряде Велике Полювання",
+      published: UKRAINIAN,
+      expectedYear: null,
+    };
+    const SECOND = { number: 2, title: "Друга книга", published: UKRAINIAN, expectedYear: null };
     const IRIY = {
       series: "Ірій",
       seriesOriginal: "Ірій",
       number: null,
-      books: [
-        { number: 1, title: "Гряде Велике Полювання", published: UKRAINIAN, expectedYear: null },
-      ],
+      books: [FIRST],
       status: "ongoing",
       confidence: "medium",
       sources: [SOURCE],
     };
-    const SECOND = { number: 2, title: "Друга книга", published: UKRAINIAN, expectedYear: null };
+    const TWO_OUT = { ...IRIY, books: [FIRST, SECOND] };
+
+    function assertNoNumber(response, numbers) {
+      assert.equal(response.status, 200);
+      assert.equal(response.body.result, "series");
+      assert.equal(response.body.number, undefined);
+      assert.deepEqual(
+        response.body.series.books.map((book) => book.number),
+        numbers,
+      );
+    }
 
     it("takes the only book out of a series named by the picked title as that book", async () => {
       const cookie = await signIn("reader@example.com");
@@ -328,7 +343,7 @@ describe("POST /api/series/lookup", () => {
       const cookie = await signIn("reader@example.com");
       modelAnswers({
         ...IRIY,
-        books: [...IRIY.books, { ...SECOND, published: NOWHERE, expectedYear: 2027 }],
+        books: [FIRST, { ...SECOND, published: NOWHERE, expectedYear: 2027 }],
       });
 
       const response = await lookUp(cookie, { title: "Ірій", authors: AUTHORS });
@@ -336,18 +351,43 @@ describe("POST /api/series/lookup", () => {
       assert.equal(response.body.number, 1);
     });
 
-    it("leaves a picked title that is neither the series nor one of its books without a number", async () => {
+    it("matches the picked title against the original series name too", async () => {
       const cookie = await signIn("reader@example.com");
-      modelAnswers(IRIY);
+      modelAnswers({ ...IRIY, series: "Ирій" });
 
-      const response = await lookUp(cookie, { title: "Легенди Ірію", authors: AUTHORS });
+      const response = await lookUp(cookie, { title: "Ірій", authors: AUTHORS });
 
-      assert.equal(response.body.number, undefined);
+      assert.equal(response.body.number, 1);
+    });
+
+    it("finds the book a subtitle names before taking the only book out of the series", async () => {
+      const cookie = await signIn("reader@example.com");
+      modelAnswers({ ...IRIY, books: [FIRST, { ...SECOND, published: NOWHERE }] });
+
+      const response = await lookUp(cookie, {
+        title: "Ірій",
+        subtitle: "Книга ІІ. Друга книга",
+        authors: AUTHORS,
+      });
+
+      assert.equal(response.body.number, 2);
+    });
+
+    it("finds the book of an edition titled with the series name, a book number and its title", async () => {
+      const cookie = await signIn("reader@example.com");
+      modelAnswers(TWO_OUT);
+
+      const response = await lookUp(cookie, {
+        title: "Ірій. Книга І. Гряде Велике Полювання",
+        authors: AUTHORS,
+      });
+
+      assert.equal(response.body.number, 1);
     });
 
     it("finds the book whose title the picked title and subtitle hold", async () => {
       const cookie = await signIn("reader@example.com");
-      modelAnswers({ ...IRIY, books: [...IRIY.books, SECOND] });
+      modelAnswers(TWO_OUT);
 
       const response = await lookUp(cookie, {
         title: "Ірій",
@@ -358,25 +398,89 @@ describe("POST /api/series/lookup", () => {
       assert.equal(response.body.number, 1);
     });
 
+    it("compares titles with ё as е and in one Unicode form", async () => {
+      const cookie = await signIn("reader@example.com");
+      modelAnswers({ ...SIX_OF_CROWS, number: null });
+
+      const yo = await lookUp(cookie, { title: "Шестёрка воронов", authors: SIX.authors });
+      modelAnswers(IRIY);
+      const decomposed = await lookUp(cookie, { title: "Іріи\u0306", authors: AUTHORS });
+
+      assert.equal(yo.body.number, 1);
+      assert.equal(decomposed.body.number, 1);
+    });
+
+    it("keeps the number the model gave, even when the picked title holds another book", async () => {
+      const cookie = await signIn("reader@example.com");
+      modelAnswers({ ...TWO_OUT, number: 2 });
+
+      const response = await lookUp(cookie, {
+        title: "Ірій. Гряде Велике Полювання",
+        authors: AUTHORS,
+      });
+
+      assert.equal(response.body.number, 2);
+    });
+
+    it("does not remember a number found in the subtitle for the bare title", async () => {
+      const cookie = await signIn("reader@example.com");
+      modelAnswers(TWO_OUT);
+
+      const picked = await lookUp(cookie, {
+        title: "Ірій",
+        subtitle: "Книга ІІ. Друга книга",
+        authors: AUTHORS,
+      });
+      const bare = await lookUp(cookie, { title: "Ірій", authors: AUTHORS });
+
+      assert.equal(picked.body.number, 2);
+      assertNoNumber(bare, [1, 2]);
+      assert.equal(calls.length, 1);
+    });
+
+    it("answers a bare series name from the cache with its only book out", async () => {
+      const cookie = await signIn("reader@example.com");
+      modelAnswers(IRIY);
+
+      await lookUp(cookie, {
+        title: "Ірій",
+        subtitle: "Книга І. Гряде велике полювання",
+        authors: AUTHORS,
+      });
+      const bare = await lookUp(cookie, { title: "Ірій", authors: AUTHORS });
+
+      assert.equal(bare.body.number, 1);
+      assert.equal(calls.length, 1);
+    });
+
+    it("leaves a picked title that is neither the series nor one of its books without a number", async () => {
+      const cookie = await signIn("reader@example.com");
+      modelAnswers(IRIY);
+
+      const response = await lookUp(cookie, { title: "Легенди Ірію", authors: AUTHORS });
+
+      assertNoNumber(response, [1]);
+    });
+
     it("gives no number when the picked title holds the titles of two books", async () => {
       const cookie = await signIn("reader@example.com");
-      modelAnswers({ ...IRIY, books: [...IRIY.books, SECOND] });
+      modelAnswers(TWO_OUT);
 
       const response = await lookUp(cookie, {
         title: "Ірій: Гряде Велике Полювання. Друга книга",
         authors: AUTHORS,
       });
 
-      assert.equal(response.body.number, undefined);
+      assertNoNumber(response, [1, 2]);
     });
 
     it("gives no number when the picked title names a series with two books out", async () => {
       const cookie = await signIn("reader@example.com");
-      modelAnswers({ ...IRIY, books: [...IRIY.books, SECOND] });
+      modelAnswers(TWO_OUT);
 
       const response = await lookUp(cookie, { title: "Ірій", authors: AUTHORS });
 
-      assert.equal(response.body.number, undefined);
+      assertNoNumber(response, [1, 2]);
     });
 
     it("does not match a book title inside a longer word", async () => {
@@ -389,9 +493,41 @@ describe("POST /api/series/lookup", () => {
         ],
       });
 
-      const response = await lookUp(cookie, { title: "Ірійська легенда", authors: AUTHORS });
+      const response = await lookUp(cookie, { title: "Ірійська", authors: AUTHORS });
 
-      assert.equal(response.body.number, undefined);
+      assertNoNumber(response, [1, 2]);
+    });
+
+    it("gives no number to a companion book that names a book of the series", async () => {
+      const cookie = await signIn("reader@example.com");
+      modelAnswers({
+        ...TWO_OUT,
+        series: "Dune",
+        seriesOriginal: "Dune",
+        books: [
+          { ...FIRST, title: "Dune" },
+          { ...SECOND, title: "Dune Messiah" },
+        ],
+      });
+
+      const response = await lookUp(cookie, {
+        title: "The Road to Dune",
+        authors: ["Frank Herbert"],
+      });
+
+      assertNoNumber(response, [1, 2]);
+    });
+
+    it("gives no number to a boxed set named after a book of the series", async () => {
+      const cookie = await signIn("reader@example.com");
+      modelAnswers({ ...SIX_OF_CROWS, number: null });
+
+      const response = await lookUp(cookie, {
+        title: "Мир Гришей: Шестерка воронов. Комплект",
+        authors: SIX.authors,
+      });
+
+      assertNoNumber(response, [2, 1]);
     });
   });
 

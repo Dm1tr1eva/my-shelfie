@@ -3,7 +3,7 @@ const crypto = require("node:crypto");
 const seriesLookupRepository = require("../repositories/seriesLookupRepository");
 const seriesLookupUsageRepository = require("../repositories/seriesLookupUsageRepository");
 const seriesLookupProvider = require("./seriesLookup/provider");
-const { withPickedNumber } = require("./seriesLookup/pickedBook");
+const { pickedNumber, withPickedNumber } = require("./seriesLookup/pickedBook");
 const { readSeriesLookupConfig } = require("../config/seriesLookup");
 const { HttpError } = require("../errors/httpError");
 const { isOutEverywhere } = require("../constants/seriesLookup");
@@ -59,7 +59,9 @@ function ttlDaysOf(answer) {
 function titleNumbersOf(query, answer) {
   const numbers = new Map(answer.books.map((book) => [normalizeText(book.title), book.number]));
   const titleKey = normalizeText(query.title);
-  if (answer.number !== null && !numbers.has(titleKey)) numbers.set(titleKey, answer.number);
+  if (answer.number !== null && !query.subtitle && !numbers.has(titleKey)) {
+    numbers.set(titleKey, answer.number);
+  }
   return [...numbers].map(([title, number]) => ({ title, number }));
 }
 
@@ -88,7 +90,14 @@ async function fromCache(bookKey, query, now) {
   if (!series) return null;
 
   const listed = series.titleNumbers.find((entry) => entry.title === titleKey);
-  return seriesResult(series, listed?.number ?? null, series.confidence);
+  const number =
+    listed?.number ??
+    pickedNumber(query, {
+      series: series.name,
+      seriesOriginal: series.originalName,
+      books: series.books,
+    });
+  return seriesResult(series, number, series.confidence);
 }
 
 async function store(bookKey, query, answer, now) {
