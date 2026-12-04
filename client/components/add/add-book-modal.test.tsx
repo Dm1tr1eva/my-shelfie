@@ -58,6 +58,7 @@ type World = {
   failDeletes?: boolean;
   failDeleteOf?: string;
   keepCreatedSeries?: boolean;
+  covers?: Record<string, { status?: number; body?: unknown; wait?: Promise<unknown> }>;
 };
 
 let world: World;
@@ -66,8 +67,10 @@ let calls: Call[];
 function serve() {
   let made = 0;
   calls = mockApi(({ method, path, body }) => {
-    if (method === "GET" && path.startsWith("/api/books/search"))
-      return { body: { results: RESULTS } };
+    if (method === "GET" && path.startsWith("/api/books/search")) {
+      const query = new URL(path, "http://test").searchParams.get("q") ?? "";
+      return world.covers?.[query] ?? { body: { results: RESULTS } };
+    }
     if (method === "GET" && path.startsWith("/api/books")) return booksResponse(world.books);
     if (method === "GET" && path === "/api/series") return { body: { series: world.series } };
     if (method === "POST" && path === "/api/series/lookup") return world.lookup;
@@ -108,6 +111,17 @@ function show(closeBy: CloseBy = "back") {
     </>,
   );
 }
+
+function searchedFor(query: string) {
+  return sent("GET", `/api/books/search?q=${encodeURIComponent(query)}`);
+}
+
+const CROOKED = {
+  volumeId: "vol-crooked",
+  title: "Продажное королевство",
+  authors: ["Ли Бардуго"],
+  coverUrl: "https://books.google.com/crooked",
+};
 
 function sent(method: string, path: string) {
   return calls.filter((call) => call.method === method && call.path === path);
@@ -945,6 +959,140 @@ describe("the Add a book window", () => {
     show();
     await act(async () => {});
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("covers of the other books of a series", () => {
+  it("shows the cover Google has for another book of the series and saves it with the book", async () => {
+    world.covers = { "Продажное королевство Ли Бардуго": { body: { results: [CROOKED] } } };
+    show();
+    await searchAndPick();
+    const second = (await screen.findByRole("group", { name: "Продажное королевство" })).closest(
+      "li",
+    )!;
+    await waitFor(() =>
+      expect(second.querySelector("img")).toHaveAttribute(
+        "src",
+        "https://books.google.com/crooked",
+      ),
+    );
+    fireEvent.click(within(second).getByRole("button", { name: "Want" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Add 3 books" }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/new-series"));
+    expect(sent("POST", "/api/books")[1].body).toEqual({
+      title: "Продажное королевство",
+      author: "Ли Бардуго",
+      ownership: "wanted",
+      seriesNumber: 2,
+      coverUrl: "https://books.google.com/crooked",
+      googleVolumeId: "vol-crooked",
+      seriesId: "new-series",
+    });
+  });
+
+  it("keeps the placeholder when Google has no matching book", async () => {
+    world.covers = {
+      "Третья книга Ли Бардуго": {
+        body: {
+          results: [
+            {
+              volumeId: "vol-namesake",
+              title: "Третья книга",
+              authors: ["Кто-то Другой"],
+              coverUrl: "https://books.google.com/namesake",
+            },
+          ],
+        },
+      },
+    };
+    show();
+    await searchAndPick();
+    const third = (await screen.findByRole("group", { name: "Третья книга" })).closest("li")!;
+    await waitFor(() => expect(searchedFor("Третья книга Ли Бардуго")).toHaveLength(1));
+    await act(async () => {});
+    expect(third.querySelector("img")).toBeNull();
+  });
+
+  it("keeps the placeholder and says nothing when the cover search fails, and still adds the books", async () => {
+    world.covers = { "Третья книга Ли Бардуго": { status: 502, body: { error: "Unavailable" } } };
+    show();
+    await searchAndPick();
+    const third = (await screen.findByRole("group", { name: "Третья книга" })).closest("li")!;
+    await waitFor(() => expect(searchedFor("Третья книга Ли Бардуго")).toHaveLength(1));
+    await act(async () => {});
+    expect(third.querySelector("img")).toBeNull();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 books" }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/new-series"));
+    expect(sent("POST", "/api/books")[1].body).not.toHaveProperty("coverUrl");
+  });
+
+  it("does not look for covers of books already on the shelf", async () => {
+    world.series = [series({ id: "own", title: "Шестерка воронов", author: "Ли Бардуго" })];
+    world.books = [
+      book({ id: "mine", title: "Продажное королевство", seriesId: "own", seriesNumber: 2 }),
+    ];
+    show();
+    await searchAndPick();
+    await waitFor(() => expect(searchedFor("Третья книга Ли Бардуго")).toHaveLength(1));
+
+    expect(searchedFor("Продажное королевство Ли Бардуго")).toHaveLength(0);
+  });
+
+  it("asks for at most three covers at a time", async () => {
+    let release: (value?: unknown) => void = () => {};
+    const held = new Promise((resolve) => {
+      release = resolve;
+    });
+    const titles = ["Два", "Три", "Четыре", "Пять", "Шесть"];
+    world.lookup = {
+      body: {
+        ...SIX,
+        series: {
+          ...SIX.series,
+          books: [
+            SIX.series.books[0],
+            ...titles.map((title, index) => ({ number: index + 2, title, released: true })),
+          ],
+        },
+      },
+    };
+    world.covers = Object.fromEntries(
+      titles.map((title) => [`${title} Ли Бардуго`, { body: { results: [] }, wait: held }]),
+    );
+    show();
+    await searchAndPick();
+    await screen.findByRole("group", { name: "Шесть" });
+    await act(async () => {});
+
+    const asked = () => titles.filter((title) => searchedFor(`${title} Ли Бардуго`).length > 0);
+    expect(asked()).toEqual(["Два", "Три", "Четыре"]);
+
+    await act(async () => release());
+    await waitFor(() => expect(asked()).toEqual(titles));
+  });
+
+  it("does not search again for covers it found when the reader goes back and picks the book again", async () => {
+    world.covers = { "Продажное королевство Ли Бардуго": { body: { results: [CROOKED] } } };
+    show();
+    await searchAndPick();
+    await waitFor(() => expect(searchedFor("Продажное королевство Ли Бардуго")).toHaveLength(1));
+    await waitFor(() => expect(searchedFor("Третья книга Ли Бардуго")).toHaveLength(1));
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to search" }));
+    const row = (await screen.findByText("Шестерка воронов")).closest("li")!;
+    fireEvent.click(within(row).getByRole("button", { name: "Have" }));
+    const second = (await screen.findByRole("group", { name: "Продажное королевство" })).closest(
+      "li",
+    )!;
+
+    expect(second.querySelector("img")).toHaveAttribute("src", "https://books.google.com/crooked");
+    expect(searchedFor("Продажное королевство Ли Бардуго")).toHaveLength(1);
+    expect(searchedFor("Третья книга Ли Бардуго")).toHaveLength(1);
   });
 });
 

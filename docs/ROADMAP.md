@@ -279,7 +279,12 @@ in steps, each on its own branch:
    book (its number no longer goes to `expected`; cleared, it does), so "Add N books" counts the
    whole series. The lookup's `released` flag proved wrong once and no longer hides anything —
    [designs/add-unreleased.md](designs/add-unreleased.md), [features/add-book.md](features/add-book.md)
-22. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
+22. ✅ **Covers for the other books of a series, 2026-12-04** — each other book on the series
+   card is looked up live in Google Books (title and author, three at a time) and shows and
+   saves a cover only when the title and the author match, or the whole title of three words
+   or more across scripts; otherwise the placeholder stays, silently —
+   [designs/add-series-covers.md](designs/add-series-covers.md), [features/add-book.md](features/add-book.md)
+23. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
    wishlist or the library after "Add N books", like every other closing by an action (see the
    trade-off in [features/interaction-states.md](features/interaction-states.md)); the rest to be
    planned

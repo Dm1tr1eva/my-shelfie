@@ -17,6 +17,7 @@ import {
 } from "@/lib/series-lookup";
 import type { ExpectedBook, Series } from "@/lib/series";
 import { HaveWant, PickRow, authorOf, newBookFrom, type Pick } from "./pick";
+import { useSeriesCovers, type CoverMemory, type RememberCover } from "./use-series-covers";
 
 type Lookup =
   | { state: "loading" }
@@ -159,6 +160,8 @@ export function PlaceStep({
   books,
   saving,
   error,
+  covers,
+  onCover,
   onOwnership,
   onBack,
   onSave,
@@ -168,6 +171,8 @@ export function PlaceStep({
   books: Book[];
   saving: boolean;
   error: React.ReactNode;
+  covers: CoverMemory;
+  onCover: RememberCover;
   onOwnership: (ownership: Ownership) => void;
   onBack: () => void;
   onSave: (plan: AddPlan) => void;
@@ -236,6 +241,11 @@ export function PlaceStep({
   const showCard = confident && lookup.state === "done";
   const showWhere = lookup.state !== "loading" && (!showCard || choice === "other");
   const others = found ? found.series.books.filter((book) => book.number !== found.number) : [];
+  const coverTitles =
+    showCard && choice === "this"
+      ? others.filter((book) => !ownNumbers.has(book.number)).map((book) => book.title)
+      : [];
+  const coverOf = useSeriesCovers(coverTitles, author, covers, onCover);
 
   function markOf(book: LookupBook): Ownership | null {
     if (extras.has(book.number)) return extras.get(book.number) ?? null;
@@ -272,7 +282,16 @@ export function PlaceStep({
       const extraBooks: NewBook[] = others.flatMap((book) => {
         const ownership = markOf(book);
         if (!ownership || ownNumbers.has(book.number)) return [];
-        return [{ title: book.title, author, ownership, seriesNumber: book.number }];
+        const cover = coverOf(book.title);
+        return [
+          {
+            title: book.title,
+            author,
+            ownership,
+            seriesNumber: book.number,
+            ...(cover && { coverUrl: cover.coverUrl, googleVolumeId: cover.volumeId }),
+          },
+        ];
       });
       const books = [main(found.number), ...extraBooks];
       const adding = new Set(books.map((book) => book.seriesNumber));
@@ -397,7 +416,12 @@ export function PlaceStep({
                 className="grid grid-cols-[2rem_2.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-b border-mist px-3 py-3 last:border-b-0 sm:grid-cols-[2rem_2.5rem_minmax(0,1fr)_auto] sm:px-4"
               >
                 <span className="num text-sm text-ink-soft">#{book.number}</span>
-                <BookCover title={book.title} size="sm" />
+                <BookCover
+                  title={book.title}
+                  url={coverOf(book.title)?.coverUrl}
+                  size="sm"
+                  reveal
+                />
                 <div className="min-w-0">
                   <p className="font-semibold leading-snug">{book.title}</p>
                   {!book.released && (

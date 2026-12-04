@@ -10,7 +10,8 @@ Books, mark a result Have or Want, see which series it belongs to (from
 with one button and land on the series page with an Undo toast. When no series is known the
 window asks where the book goes. Opened from a gap of a series it adds straight into that number.
 Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md); unreleased books of a series:
-[../designs/add-unreleased.md](../designs/add-unreleased.md).
+[../designs/add-unreleased.md](../designs/add-unreleased.md); their covers:
+[../designs/add-series-covers.md](../designs/add-series-covers.md).
 
 ## Invariants
 
@@ -40,6 +41,9 @@ Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md); unreleased boo
   "To a series from my library".
 - Every search result links to its Google Books page, and the "Powered by Google" mark is shown
   beside the results (Google Books terms).
+- A cover of another book of the series is taken from Google only when the result's title and
+  author match the row (rule below), and is saved as a URL with the volume id, like a picked
+  book. Covers live only in the window's memory, never in the shared lookup cache.
 
 ## Shape
 
@@ -54,6 +58,14 @@ Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md); unreleased boo
   so the buttons are not just "Have / Want"), a book already on the shelf, "+ manually".
 - `components/add/place-step.tsx` — the lookup (cancellable), the series card, the other books,
   "Where to add?".
+- `components/add/use-series-covers.ts` and `lib/series-covers.ts` — covers for the other books:
+  `GET /api/books/search?q=<title> <author>` per row not on the shelf, three at a time,
+  cancelled when the step goes; the answers are kept by query in the window (`add-book-modal.tsx`)
+  until it closes, failures are not. `matchCover` takes the first result with a cover whose
+  title (after `normalizeName`) equals the row's or adds a subtitle after `:` or ` (`, and whose
+  author shares a word of three letters or more with the book's; when the title and the author
+  are in different scripts (Latin and Cyrillic), the whole title alone matches if it has three
+  words or more. The cover fades in over the placeholder (`BookCover` `reveal`).
 - `components/add/slot-list.tsx` — the missing numbers of a series and "Wait for release".
 - The window follows [interaction-states.md](interaction-states.md): the shared `.btn-*`,
   `.btn-round` and `.field` and the base styles give the transitions, pressed opacity and
@@ -117,6 +129,12 @@ toast.
 - **Adding a book does not remove its number from an existing series' `expected`**: the window
   only adds numbers. The leftover entry is harmless, because the series page and the gaps look
   at the books first, and a book added from a slot leaves the same trace.
+- **A cover from Google can belong to another book** with the same title and a shared name, or,
+  across scripts, the same title of three words or more. The reader changes it in the book panel
+  ("Covers from Google Books" or a link). A failed or quota-limited search leaves the
+  placeholder silently, and "Add" does not wait for covers still being searched.
+- **Up to ~15 Google calls per found series**, on the quota shared with the search; about 55
+  long series a day would spend a 1,000-query daily quota.
 - **Fractional numbers** (novellas such as #2.5) are offered as other books but never counted
   as missing.
 - **The old details step is gone**: format, status, rating, genres, tropes, links and the note
