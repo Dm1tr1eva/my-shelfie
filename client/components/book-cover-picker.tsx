@@ -103,7 +103,7 @@ function GoogleCovers({
           <p className="text-xs font-semibold uppercase tracking-[0.06em] text-muted">
             {t("book.panel.cover.found", { count: covers.length })}
           </p>
-          <ul className="flex flex-wrap gap-3.5 px-0.5 py-1">
+          <ul className="flex flex-wrap gap-4 p-2">
             {covers.map((cover, index) => {
               const chosen = cover === picked;
               return (
@@ -113,7 +113,7 @@ function GoogleCovers({
                     aria-label={t("book.panel.cover.thumb", { number: index + 1 })}
                     aria-pressed={chosen}
                     onClick={() => onPick(cover)}
-                    className={`relative block rounded-cover hover:-translate-y-0.5 ${
+                    className={`relative block rounded-cover hover:-translate-y-0.5 focus-visible:outline-offset-[6px] ${
                       chosen ? "ring-2 ring-navy ring-offset-2 ring-offset-input-strong" : ""
                     }`}
                   >
@@ -164,6 +164,7 @@ function LinkCover({
 }) {
   const t = useT();
   const fieldId = useId();
+  const statusId = useId();
   const pasted = useRef(false);
   const image = "url" in check ? check.url : undefined;
   const problem = check.state === "invalid" || check.state === "failed";
@@ -183,6 +184,7 @@ function LinkCover({
         placeholder="https://"
         value={text}
         aria-invalid={problem}
+        aria-describedby={statusId}
         onPaste={() => {
           pasted.current = true;
         }}
@@ -217,7 +219,7 @@ function LinkCover({
             className="aspect-[2/3] w-12 shrink-0 rounded-cover object-cover shadow-cover"
           />
         )}
-        <p role="status" className="text-sm text-muted">
+        <p id={statusId} role="status" className="text-sm text-muted">
           {check.state === "checking" && t("book.panel.cover.checking")}
           {check.state === "loaded" && t("book.panel.cover.loaded")}
           {check.state === "failed" && t("book.panel.cover.loadFailed")}
@@ -282,6 +284,8 @@ export function CoverPicker({
 
     function onEscape(event: KeyboardEvent) {
       if (event.key !== "Escape" || event.defaultPrevented) return;
+      const modals = document.querySelectorAll('[aria-modal="true"]');
+      if ([...modals].some((modal) => !modal.contains(card.current))) return;
       const focus = document.activeElement;
       const inCard = card.current?.contains(focus) ?? false;
       const nowhere = !focus || focus === document.body || focus.getAttribute("role") === "dialog";
@@ -331,6 +335,10 @@ export function CoverPicker({
   }
 
   async function save() {
+    if (tab === "link" && unchecked) {
+      checkLink(text);
+      return;
+    }
     if (choice === current) {
       leave();
       return;
@@ -341,7 +349,11 @@ export function CoverPicker({
     if (saved) leave();
   }
 
-  const checking = tab === "link" && check.state === "checking";
+  const address = text.trim();
+  const unchecked = address !== "" && !("url" in check && check.url === address);
+  const linkBlocked =
+    tab === "link" &&
+    (check.state === "checking" || check.state === "invalid" || check.state === "failed");
   const reachable =
     tab === "link" || (tab === "google" && found.state === "done" && found.covers.length > 0);
 
@@ -408,12 +420,8 @@ export function CoverPicker({
             check={check}
             onText={setText}
             onCheck={checkLink}
-            onLoad={(url) =>
-              setCheck((now) => ("url" in now && now.url === url ? { state: "loaded", url } : now))
-            }
-            onError={(url) =>
-              setCheck((now) => ("url" in now && now.url === url ? { state: "failed", url } : now))
-            }
+            onLoad={(url) => setCheck({ state: "loaded", url })}
+            onError={(url) => setCheck({ state: "failed", url })}
           />
         )}
         {tab === "none" && (
@@ -431,7 +439,7 @@ export function CoverPicker({
         <button
           type="button"
           onClick={() => void save()}
-          disabled={saving || checking}
+          disabled={saving || linkBlocked}
           className="btn-primary"
         >
           {t("book.panel.cover.save")}
