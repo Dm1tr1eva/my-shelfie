@@ -351,6 +351,101 @@ describe("books API", () => {
     assert.equal(fetched.body.googleVolumeId, "WH86DwAAQBAJ");
   });
 
+  describe("year", () => {
+    it("keeps the year a book was added with", async () => {
+      const alice = await signIn("alice@example.com");
+
+      const created = await addBook(alice, { year: 1965 });
+      const fetched = await api(`/api/books/${created.id}`, { cookie: alice });
+
+      assert.equal(created.year, 1965);
+      assert.equal(fetched.body.year, 1965);
+    });
+
+    it("leaves the year out of a book added without one", async () => {
+      const alice = await signIn("alice@example.com");
+
+      const created = await addBook(alice);
+
+      assert.equal("year" in created, false);
+    });
+
+    it("keeps the first and the last year it allows", async () => {
+      const alice = await signIn("alice@example.com");
+
+      const first = await addBook(alice, { year: 1000 });
+      const last = await addBook(alice, { year: 2100 });
+
+      assert.equal(first.year, 1000);
+      assert.equal(last.year, 2100);
+    });
+
+    it("refuses a year that is not a whole number from 1000 to 2100 when a book is added", async () => {
+      const alice = await signIn("alice@example.com");
+
+      for (const year of [999, 2101, 1965.5, "1965", 0, -1965]) {
+        const response = await api("/api/books", {
+          method: "POST",
+          cookie: alice,
+          body: { title: "Дюна", author: "Фрэнк Герберт", year },
+        });
+        assert.equal(response.status, 400, JSON.stringify(year));
+      }
+
+      const list = await api("/api/books", { cookie: alice });
+      assert.equal(list.body.books.length, 0);
+    });
+
+    it("changes the year, and refuses one out of range without touching the old one", async () => {
+      const alice = await signIn("alice@example.com");
+      const book = await addBook(alice, { year: 1965 });
+
+      const changed = await api(`/api/books/${book.id}`, {
+        method: "PATCH",
+        cookie: alice,
+        body: { year: 2019 },
+      });
+      const refused = await api(`/api/books/${book.id}`, {
+        method: "PATCH",
+        cookie: alice,
+        body: { year: 2101 },
+      });
+      const reread = await api(`/api/books/${book.id}`, { cookie: alice });
+
+      assert.equal(changed.status, 200);
+      assert.equal(changed.body.year, 2019);
+      assert.equal(refused.status, 400);
+      assert.equal(reread.body.year, 2019);
+    });
+
+    it("clears the year when PATCH sends null", async () => {
+      const alice = await signIn("alice@example.com");
+      const book = await addBook(alice, { year: 1965 });
+
+      const response = await api(`/api/books/${book.id}`, {
+        method: "PATCH",
+        cookie: alice,
+        body: { year: null },
+      });
+      const reread = await api(`/api/books/${book.id}`, { cookie: alice });
+
+      assert.equal(response.status, 200);
+      assert.equal("year" in reread.body, false);
+    });
+
+    it("refuses null for the year when a book is added", async () => {
+      const alice = await signIn("alice@example.com");
+
+      const response = await api("/api/books", {
+        method: "POST",
+        cookie: alice,
+        body: { title: "Дюна", author: "Фрэнк Герберт", year: null },
+      });
+
+      assert.equal(response.status, 400);
+    });
+  });
+
   describe("cover address", () => {
     const COVER =
       "https://books.google.com/books/content?id=WH86DwAAQBAJ&printsec=frontcover&img=1";

@@ -1,5 +1,6 @@
 const { SEARCH_PAGE_SIZE, SEARCH_MAX_START_INDEX } = require("../constants/search");
 const { HttpError } = require("../errors/httpError");
+const { YEAR_MIN, YEAR_MAX } = require("../constants/library");
 
 const GOOGLE_BOOKS_URL = "https://www.googleapis.com/books/v1/volumes";
 const TIMEOUT_MS = 8000;
@@ -19,7 +20,7 @@ function toHttps(url) {
 
 function toSearchResult(item) {
   const info = item.volumeInfo;
-  const year = /^\d{4}/.exec(info.publishedDate ?? "")?.[0];
+  const year = Number(/^\d{4}/.exec(info.publishedDate ?? "")?.[0]);
   const cover = info.imageLinks?.thumbnail;
   const link = info.canonicalVolumeLink ?? info.infoLink;
   const subtitle = typeof info.subtitle === "string" ? info.subtitle.trim() : "";
@@ -30,7 +31,7 @@ function toSearchResult(item) {
     title: info.title,
     ...(subtitle && { subtitle }),
     authors: info.authors ?? [],
-    ...(year && { year: Number(year) }),
+    ...(year >= YEAR_MIN && year <= YEAR_MAX && { year }),
     ...(pageCount && { pageCount }),
     ...(cover && { coverUrl: toHttps(cover) }),
     ...(link && { link: toHttps(link) }),

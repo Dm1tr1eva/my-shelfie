@@ -12,6 +12,8 @@ const {
   MOODS_MAX,
   BOOK_LENGTH_MAX,
   COVER_URL_MAX,
+  YEAR_MIN,
+  YEAR_MAX,
 } = require("../constants/library");
 const { genreList, genreName } = require("./genre");
 const { uniqueTextList } = require("./textList");
@@ -56,6 +58,7 @@ const baseBookSchema = z
     coverUrl: coverUrl.optional(),
     googleVolumeId: z.string().min(1).optional(),
     description: z.string().optional(),
+    year: z.number().int().min(YEAR_MIN).max(YEAR_MAX).optional(),
     ownership: z.enum(OWNERSHIP).optional(),
     format: z.enum(FORMATS).optional(),
     pages: wholeCount.optional(),
@@ -87,6 +90,7 @@ const createBookSchema = baseBookSchema.refine(
 const CLEARABLE_FIELDS = [
   "coverUrl",
   "description",
+  "year",
   "seriesId",
   "seriesNumber",
   "notes",

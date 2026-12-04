@@ -159,6 +159,28 @@ describe("Google Books search", () => {
     ]);
   });
 
+  it("leaves out a year that a book could not be saved with", async () => {
+    stubGoogleBooks(() =>
+      googleResponse({
+        items: [
+          { id: "vol5", volumeInfo: { title: "Zero year", publishedDate: "0000" } },
+          { id: "vol6", volumeInfo: { title: "Too early", publishedDate: "0999-01-01" } },
+          { id: "vol7", volumeInfo: { title: "Too late", publishedDate: "2101" } },
+          { id: "vol8", volumeInfo: { title: "First", publishedDate: "1000" } },
+          { id: "vol9", volumeInfo: { title: "Last", publishedDate: "2100-12" } },
+        ],
+      }),
+    );
+
+    const { results } = await searchVolumes("years");
+
+    assert.deepEqual(
+      results.map((result) => result.year),
+      [undefined, undefined, undefined, 1000, 2100],
+    );
+    assert.equal("year" in results[0], false);
+  });
+
   it("falls back to the info link and leaves out what Google does not know", async () => {
     stubGoogleBooks(() =>
       googleResponse({

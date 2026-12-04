@@ -2,6 +2,7 @@ const OPTIONAL_FIELDS = [
   "coverUrl",
   "googleVolumeId",
   "description",
+  "year",
   "seriesNumber",
   "notes",
   "annotation",

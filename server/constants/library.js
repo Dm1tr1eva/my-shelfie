@@ -15,6 +15,8 @@ const MOODS_MAX = 12;
 const BOOK_LENGTH_MAX = 10000;
 const SERIES_NUMBER_MAX = 999;
 const COVER_URL_MAX = 2000;
+const YEAR_MIN = 1000;
+const YEAR_MAX = 2100;
 
 module.exports = {
   OWNERSHIP,
@@ -34,4 +36,6 @@ module.exports = {
   BOOK_LENGTH_MAX,
   SERIES_NUMBER_MAX,
   COVER_URL_MAX,
+  YEAR_MIN,
+  YEAR_MAX,
 };

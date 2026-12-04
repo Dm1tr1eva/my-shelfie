@@ -7,6 +7,8 @@ const {
   DESIRE_LEVELS,
   AGE_RATINGS,
   RECOMMEND,
+  YEAR_MIN,
+  YEAR_MAX,
 } = require("../constants/library");
 
 const linkSchema = new mongoose.Schema(
@@ -39,6 +41,7 @@ const bookSchema = new mongoose.Schema(
     coverUrl: String,
     googleVolumeId: String,
     description: String,
+    year: { type: Number, min: YEAR_MIN, max: YEAR_MAX },
     ownership: { type: String, enum: OWNERSHIP, default: "owned" },
     format: { type: String, enum: FORMATS, default: "paper" },
     pages: { type: Number, min: 1 },
