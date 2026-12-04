@@ -116,6 +116,30 @@ function searchedFor(query: string) {
   return sent("GET", `/api/books/search?q=${encodeURIComponent(query)}`);
 }
 
+function withOthers(titles: string[]): LookupResult {
+  const found = SIX as Extract<LookupResult, { result: "series" }>;
+  return {
+    ...found,
+    series: {
+      ...found.series,
+      books: [
+        found.series.books[0],
+        ...titles.map((title, index) => ({ number: index + 2, title, released: true })),
+      ],
+    },
+  };
+}
+
+function holdAll(titles: string[], wait: Promise<unknown>, body: unknown = { results: [] }) {
+  return Object.fromEntries(titles.map((title) => [`${title} Ли Бардуго`, { body, wait }]));
+}
+
+function signalOf(query: string) {
+  const path = `/api/books/search?q=${encodeURIComponent(query)}`;
+  const call = vi.mocked(fetch).mock.calls.find(([url]) => url === path);
+  return (call?.[1] as RequestInit | undefined)?.signal;
+}
+
 const CROOKED = {
   volumeId: "vol-crooked",
   title: "Продажное королевство",
@@ -1074,6 +1098,124 @@ describe("covers of the other books of a series", () => {
 
     await act(async () => release());
     await waitFor(() => expect(asked()).toEqual(titles));
+  });
+
+  it("keeps searching after several cover searches in a row have failed", async () => {
+    const titles = ["Два", "Три", "Четыре", "Пять", "Шесть"];
+    world.lookup = { body: withOthers(titles) };
+    world.covers = Object.fromEntries(
+      titles.slice(0, 3).map((title) => [`${title} Ли Бардуго`, { status: 502, body: {} }]),
+    );
+    show();
+    await searchAndPick();
+
+    await waitFor(() => expect(searchedFor("Шесть Ли Бардуго")).toHaveLength(1));
+    expect(searchedFor("Пять Ли Бардуго")).toHaveLength(1);
+  });
+
+  it("asks once for books of the series with the same title", async () => {
+    world.lookup = { body: withOthers(["Два", "Два"]) };
+    show();
+    await searchAndPick();
+    await waitFor(() => expect(searchedFor("Два Ли Бардуго")).toHaveLength(1));
+    await act(async () => {});
+
+    expect(searchedFor("Два Ли Бардуго")).toHaveLength(1);
+  });
+
+  it("does not ask Google again when the reader switches to Another series and back while covers are still being searched", async () => {
+    let release: (value?: unknown) => void = () => {};
+    const held = new Promise((resolve) => {
+      release = resolve;
+    });
+    const titles = ["Два", "Три", "Четыре", "Пять", "Шесть"];
+    world.lookup = { body: withOthers(titles) };
+    world.covers = holdAll(titles, held);
+    show();
+    await searchAndPick();
+    await screen.findByRole("group", { name: "Шесть" });
+    const asked = () => titles.filter((title) => searchedFor(`${title} Ли Бардуго`).length > 0);
+    expect(asked()).toEqual(["Два", "Три", "Четыре"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Another series" }));
+    await act(async () => release());
+    await act(async () => {});
+    expect(asked()).toEqual(["Два", "Три", "Четыре"]);
+    expect(signalOf("Два Ли Бардуго")?.aborted).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Yes, this series" }));
+    await waitFor(() => expect(asked()).toEqual(titles));
+    await act(async () => {});
+    for (const title of titles) expect(searchedFor(`${title} Ли Бардуго`)).toHaveLength(1);
+  });
+
+  it("uses a cover search still running when the reader goes back and picks the book again", async () => {
+    let release: (value?: unknown) => void = () => {};
+    const held = new Promise((resolve) => {
+      release = resolve;
+    });
+    world.covers = {
+      "Продажное королевство Ли Бардуго": { body: { results: [CROOKED] }, wait: held },
+    };
+    show();
+    await searchAndPick();
+    await waitFor(() => expect(searchedFor("Продажное королевство Ли Бардуго")).toHaveLength(1));
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to search" }));
+    const row = (await screen.findByText("Шестерка воронов")).closest("li")!;
+    fireEvent.click(within(row).getByRole("button", { name: "Have" }));
+    const second = (await screen.findByRole("group", { name: "Продажное королевство" })).closest(
+      "li",
+    )!;
+    await act(async () => release());
+
+    await waitFor(() =>
+      expect(second.querySelector("img")).toHaveAttribute(
+        "src",
+        "https://books.google.com/crooked",
+      ),
+    );
+    expect(searchedFor("Продажное королевство Ли Бардуго")).toHaveLength(1);
+  });
+
+  it("cancels the cover searches still running when the window closes", async () => {
+    const held = new Promise(() => {});
+    world.covers = holdAll(["Продажное королевство", "Третья книга"], held);
+    const { unmount } = show();
+    await searchAndPick();
+    await waitFor(() => expect(searchedFor("Третья книга Ли Бардуго")).toHaveLength(1));
+    expect(signalOf("Третья книга Ли Бардуго")?.aborted).toBe(false);
+
+    unmount();
+
+    expect(signalOf("Продажное королевство Ли Бардуго")?.aborted).toBe(true);
+    expect(signalOf("Третья книга Ли Бардуго")?.aborted).toBe(true);
+  });
+
+  it("shows the Powered by Google mark beside the other books once a cover from Google is shown", async () => {
+    world.covers = { "Продажное королевство Ли Бардуго": { body: { results: [CROOKED] } } };
+    show();
+    await searchAndPick();
+    const others = await screen.findByRole("region", {
+      name: "Other books of the series · mark what you have",
+    });
+
+    expect(await within(others).findByRole("img", { name: "Powered by Google" })).toHaveAttribute(
+      "src",
+      "/powered-by-google.png",
+    );
+  });
+
+  it("shows no Google mark beside the other books when no cover was found", async () => {
+    show();
+    await searchAndPick();
+    const others = await screen.findByRole("region", {
+      name: "Other books of the series · mark what you have",
+    });
+    await waitFor(() => expect(searchedFor("Третья книга Ли Бардуго")).toHaveLength(1));
+    await act(async () => {});
+
+    expect(within(others).queryByRole("img", { name: "Powered by Google" })).toBeNull();
   });
 
   it("does not search again for covers it found when the reader goes back and picks the book again", async () => {

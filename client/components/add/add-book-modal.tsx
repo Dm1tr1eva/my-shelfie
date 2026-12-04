@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useEffect, useState } from "react";
 import { Drawer } from "@/components/drawer";
 import { ArrowLeftIcon } from "@/components/icons";
 import { UNDO_TOAST_DURATION_MS } from "@/components/toast";
@@ -18,7 +18,7 @@ import { PlaceStep } from "./place-step";
 import { SearchStep } from "./search-step";
 import { SlotList } from "./slot-list";
 import { useBookSearch } from "./use-book-search";
-import type { CoverMemory, RememberCover } from "./use-series-covers";
+import { CoverRequests, type CoverMemory } from "./use-series-covers";
 
 export type CloseBy = "back" | "library";
 
@@ -50,10 +50,14 @@ function AddWindow({
   const [error, setError] = useState<string | null>(null);
   const [leftover, setLeftover] = useState<Added | null>(null);
   const [covers, setCovers] = useState<CoverMemory>(() => new Map());
-  const rememberCover = useCallback<RememberCover>(
-    (query, cover) => setCovers((current) => new Map(current).set(query, cover)),
-    [],
+  const [coverRequests] = useState(
+    () =>
+      new CoverRequests((query, cover) =>
+        setCovers((current) => new Map(current).set(query, cover)),
+      ),
   );
+
+  useEffect(() => () => coverRequests.close(), [coverRequests]);
 
   const slotSeries =
     seriesId && !slotLeft ? series.find((item) => item.id === seriesId) : undefined;
@@ -224,7 +228,7 @@ function AddWindow({
           saving={saving}
           error={saveError}
           covers={covers}
-          onCover={rememberCover}
+          coverRequests={coverRequests}
           onOwnership={(ownership) => setPick({ ...pick, ownership })}
           onBack={() => setPick(null)}
           onSave={(plan) => void commit(plan)}

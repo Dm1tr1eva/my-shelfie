@@ -17,7 +17,7 @@ import {
 } from "@/lib/series-lookup";
 import type { ExpectedBook, Series } from "@/lib/series";
 import { HaveWant, PickRow, authorOf, newBookFrom, type Pick } from "./pick";
-import { useSeriesCovers, type CoverMemory, type RememberCover } from "./use-series-covers";
+import { useSeriesCovers, type CoverMemory, type CoverRequests } from "./use-series-covers";
 
 type Lookup =
   | { state: "loading" }
@@ -161,7 +161,7 @@ export function PlaceStep({
   saving,
   error,
   covers,
-  onCover,
+  coverRequests,
   onOwnership,
   onBack,
   onSave,
@@ -172,7 +172,7 @@ export function PlaceStep({
   saving: boolean;
   error: React.ReactNode;
   covers: CoverMemory;
-  onCover: RememberCover;
+  coverRequests: CoverRequests;
   onOwnership: (ownership: Ownership) => void;
   onBack: () => void;
   onSave: (plan: AddPlan) => void;
@@ -245,7 +245,8 @@ export function PlaceStep({
     showCard && choice === "this"
       ? others.filter((book) => !ownNumbers.has(book.number)).map((book) => book.title)
       : [];
-  const coverOf = useSeriesCovers(coverTitles, author, covers, onCover);
+  const coverOf = useSeriesCovers(coverTitles, author, covers, coverRequests);
+  const anyCover = others.some((book) => coverOf(book.title) !== undefined);
 
   function markOf(book: LookupBook): Ownership | null {
     if (extras.has(book.number)) return extras.get(book.number) ?? null;
@@ -406,9 +407,21 @@ export function PlaceStep({
 
       {showCard && found && choice === "this" && others.length > 0 && (
         <section aria-label={t("add.place.othersHeading")} className="flex flex-col gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">
-            {t("add.place.othersHeading")}
-          </h3>
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">
+              {t("add.place.othersHeading")}
+            </h3>
+            {anyCover && (
+              // eslint-disable-next-line @next/next/no-img-element -- the Google mark must be shown unaltered, not re-encoded by the optimizer
+              <img
+                src="/powered-by-google.png"
+                alt={t("add.search.poweredBy")}
+                width={62}
+                height={30}
+                className="h-4 w-auto"
+              />
+            )}
+          </div>
           <ul className="overflow-hidden rounded-card bg-note">
             {others.map((book) => (
               <li
