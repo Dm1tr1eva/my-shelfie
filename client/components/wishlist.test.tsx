@@ -364,6 +364,35 @@ describe("Wishlist", () => {
     expect(screen.getByRole("heading", { name: "No books match" })).toBeInTheDocument();
   });
 
+  it("keeps the server's newest-first order when a search or a filter narrows a section", async () => {
+    window.history.replaceState(null, "", "/wishlist?section=standalone");
+    serve(
+      groups(
+        [],
+        [],
+        [
+          bookRow({ id: "zebra", title: "Zebra", author: "Kim", desire: "normal" }),
+          bookRow({ id: "apple", title: "Apple", author: "Kim", desire: "high" }),
+          bookRow({ id: "mango", title: "Mango", author: "Lee", genres: ["Poetry"] }),
+          bookRow({ id: "banana", title: "Banana", author: "Kim" }),
+        ],
+      ),
+    );
+    renderApp(<Wishlist />);
+    const search = await screen.findByRole("searchbox", { name: "Search the wishlist" });
+    expect(rowTitles()).toEqual(["Zebra", "Apple", "Mango", "Banana"]);
+
+    fireEvent.change(search, { target: { value: "kim" } });
+    expect(rowTitles()).toEqual(["Zebra", "Apple", "Banana"]);
+
+    fireEvent.change(search, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    const panel = screen.getByRole("dialog", { name: "Filters" });
+    fireEvent.click(within(panel).getByRole("button", { name: "Horror" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "Show 3 results" }));
+    expect(rowTitles()).toEqual(["Zebra", "Apple", "Banana"]);
+  });
+
   it("stays on the chosen section under a search and says when it has no match", async () => {
     window.history.replaceState(null, "", "/wishlist?section=continue");
     serve();

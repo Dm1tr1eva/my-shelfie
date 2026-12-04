@@ -21,6 +21,13 @@ function titlesIn(response, key) {
   return itemsIn(response, key).map((item) => item.title);
 }
 
+function addedOn(Model, id, createdAt) {
+  return Model.collection.updateOne(
+    { _id: new Model.base.Types.ObjectId(id) },
+    { $set: { createdAt } },
+  );
+}
+
 describe("GET /api/wishlist", () => {
   it("answers 401 without a session", async () => {
     const response = await wishlistOf(undefined);
@@ -198,8 +205,8 @@ describe("GET /api/wishlist", () => {
     const response = await wishlistOf(alice);
 
     assert.equal(response.status, 200);
-    assert.deepEqual(titlesIn(response, "standalone"), ["Keen", "Old wanted", "Later"]);
-    assert.equal(itemsIn(response, "standalone")[1].desire, "normal");
+    assert.deepEqual(titlesIn(response, "standalone"), ["Later", "Keen", "Old wanted"]);
+    assert.equal(itemsIn(response, "standalone")[2].desire, "normal");
     assert.deepEqual(itemsIn(response, "continue"), [
       {
         type: "series",
@@ -241,10 +248,61 @@ describe("GET /api/wishlist", () => {
     assert.deepEqual(segments.at(-1), { number: 1e7, state: "wanted" });
   });
 
-  it("moves a series when its desire level changes through the series endpoint", async () => {
+  it("lists every section newest first, whatever the desire level or title", async () => {
+    const alice = await signIn("alice@example.com");
+    const keenSaga = await addSeries(alice, { title: "A keen saga", desire: "high" });
+    const laterSaga = await addSeries(alice, { title: "B later saga", desire: "someday" });
+    const keenNew = await addSeries(alice, { title: "A keen new", desire: "high" });
+    const laterNew = await addSeries(alice, { title: "B later new", desire: "someday" });
+    const dated = [];
+    async function add(fields, createdAt) {
+      const book = await addBook(alice, fields);
+      dated.push(addedOn(Book, book.id, createdAt));
+    }
+    await add({ seriesId: keenSaga.id, seriesNumber: 1 }, new Date(2020, 0, 1));
+    await add({ seriesId: laterSaga.id, seriesNumber: 1 }, new Date(2020, 0, 1));
+    await add(
+      { seriesId: keenSaga.id, seriesNumber: 2, ownership: "wanted" },
+      new Date(2026, 0, 1),
+    );
+    await add(
+      { seriesId: laterSaga.id, seriesNumber: 2, ownership: "wanted" },
+      new Date(2026, 5, 1),
+    );
+    await add({ seriesId: keenNew.id, seriesNumber: 1, ownership: "wanted" }, new Date(2026, 1, 1));
+    await add(
+      { seriesId: laterNew.id, seriesNumber: 1, ownership: "wanted" },
+      new Date(2026, 6, 1),
+    );
+    await add({ title: "A keen loose", ownership: "wanted", desire: "high" }, new Date(2026, 2, 1));
+    await add({ title: "B loose", ownership: "wanted" }, new Date(2026, 4, 1));
+    await add(
+      { title: "C later loose", ownership: "wanted", desire: "someday" },
+      new Date(2026, 8, 1),
+    );
+    for (const item of [keenSaga, laterSaga, keenNew, laterNew]) {
+      dated.push(addedOn(Series, item.id, new Date(2020, 0, 1)));
+    }
+    await Promise.all(dated);
+
+    const response = await wishlistOf(alice);
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(titlesIn(response, "continue"), ["B later saga", "A keen saga"]);
+    assert.deepEqual(titlesIn(response, "newSeries"), ["B later new", "A keen new"]);
+    assert.deepEqual(titlesIn(response, "standalone"), [
+      "C later loose",
+      "B loose",
+      "A keen loose",
+    ]);
+  });
+
+  it("keeps a series in its place when its desire level changes", async () => {
     const alice = await signIn("alice@example.com");
     const first = await addSeries(alice, { title: "A first" });
     const second = await addSeries(alice, { title: "B second" });
+    await addedOn(Series, first.id, new Date(2026, 0, 1));
+    await addedOn(Series, second.id, new Date(2025, 0, 1));
 
     const before = await wishlistOf(alice);
     const patched = await api(`/api/series/${second.id}`, {
@@ -261,7 +319,7 @@ describe("GET /api/wishlist", () => {
     );
     assert.deepEqual(
       itemsIn(after, "newSeries").map((item) => item.id),
-      [second.id, first.id],
+      [first.id, second.id],
     );
   });
 

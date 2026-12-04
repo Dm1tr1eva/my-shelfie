@@ -5,8 +5,7 @@
 ## What it does
 
 Answers "what do I want to get next" in the three groups the v3 Wishlist page draws: series to
-continue, series not started yet, and books outside any series, each ordered by how much the
-reader wants them. One request carries everything a row needs, segments included, so the page
+continue, series not started yet, and books outside any series, each newest first. One request carries everything a row needs, segments included, so the page
 draws and filters without further calls. It replaced "Next to buy": `/next` redirects here
 permanently, and `GET /api/next-to-buy` is gone. Designs:
 [../designs/v3-wishlist-api.md](../designs/v3-wishlist-api.md),
@@ -28,9 +27,11 @@ permanently, and `GET /api/next-to-buy` is gone. Designs:
   fraction keeps its own segment: `expected` `2.5` after an owned `1` gives `1`, `2`, `2.5`. An
   owned book without a number counts as owned for the group. Unnumbered books follow as `number: null`, oldest
   first.
-- Order inside a group: desire `high`, `normal`, `someday` (a series row by `Series.desire`, a
-  book row by `Book.desire`; the models' default gives an old document `normal`); then
-  series by title (`localeCompare`), books newest first; then by id.
+- Order inside a group: newest first, then by id descending, so equal dates never depend on the
+  database. A book row by its `createdAt`. A series row by the latest of its own `createdAt`
+  and the `createdAt` of its wanted books; a series with no wanted book (Continue a series with
+  only gaps) counts all its books instead. A missing date counts as the oldest. The desire level
+  and the title do not order rows (see "Newest first" below).
 
 ## Endpoints
 
@@ -81,7 +82,7 @@ its wanted books, or of the book itself.
 }
 ```
 
-Search and filters run in the browser over this response. The desire level changes through
+Search and filters run in the browser over this response and keep its order. The desire level changes through
 `PATCH /api/series/:id` and `PATCH /api/books/:id` (`desire`, see [series.md](series.md) and
 [books.md](books.md)); the client refetches the wishlist afterwards.
 
@@ -95,7 +96,7 @@ Code: `services/wishlist.js` (a pure function over the book and series DTOs),
 
 - The three groups are tabs in the server's order ([../designs/wishlist-tabs.md](../designs/wishlist-tabs.md)):
   a full-width segmented pill, the open tab navy, each tab with its count; inside a tab the
-  server's order. ←/→ (wrapping), Home and End move between tabs, only the open one is in the
+  server's order, also when search or filters narrow it. ←/→ (wrapping), Home and End move between tabs, only the open one is in the
   Tab order, and the panel fades in. Below a 40rem container a tab shows a short label
   ("Continue", "New", "Standalone") and keeps the full one for screen readers. The open tab is
   `?section=continue|new|standalone`; choosing a tab pushes a history entry, so Back and Forward
@@ -147,13 +148,36 @@ a series, capped at 2,000) and `series` through `seriesService.listDocs`.
   to open. About 0.3 s, only when adding from the wishlist page itself.
 - **The default tab can change between visits** as sections fill and empty; a link with
   `section` does not.
-- **Rows keep their order after a desire change** until the next load, so a row does not move
-  between two taps.
+- **A desire change does not move a row**: the level no longer orders the list, so a row stays
+  put after the next load too.
 - **A change is lost if the tab dies** within 400 ms of the tap, before `keepalive` can send it.
 - **Gaps stop at 999.** A number in the millions stored by mistake before the request limit
   once took two seconds and then a `500` (`Set maximum size exceeded`), and the one replica
   serves everyone; now it stays a single segment and nothing past 999 is filled in. A series
   numbered past 999 on purpose shows its numbers without the gaps between them.
+
+## Newest first (2026-12-04)
+
+**Problem.** The author: the order was unclear. Rows went by desire level, then series by title
+and books by date (`services/wishlist.js` `compareSeriesRows`, `compareBooks` before this
+change), and nothing on screen said so.
+
+**Approach.** The author's decision over the handoff (decisions 32–34): every section lists
+what was added last on top. The client never sorted (`lib/wishlist.ts` `narrowGroups` only
+filters), so the change is on the server alone. A series row takes its date from its wanted
+books, because they are what was added to the wish; the series' own `createdAt` counts too,
+so a series made today from books saved long ago (books moved into it) still comes first. A
+series to continue with only gaps has no wanted book, so it takes its newest book, the one that
+put it in the list. No new index: the rows are sorted in memory from one read, which is
+already ordered by `{ userId: 1, createdAt: -1 }`.
+
+**Trade-offs accepted.**
+- **The desire level no longer orders anything**; the pill on each row still shows it, and a
+  "Very much" row can sit below a "Someday" one.
+- **Adding an owned book does not lift a series that has wanted books**; only a new wanted book
+  or a newer series date does. A series to continue with only gaps does move up when an owned
+  book is added, since that book is its newest.
+- **Editing a book does not move it**: `createdAt`, not `updatedAt`, is the date.
 
 ## Recovery
 

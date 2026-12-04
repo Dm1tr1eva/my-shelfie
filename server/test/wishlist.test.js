@@ -162,7 +162,7 @@ describe("wishlist groups", () => {
 
     const groups = buildWishlist({ series: [wantedOnly, empty], books: [wanted(wantedOnly, 1)] });
 
-    assert.deepEqual(titlesIn(groups, "newSeries"), ["Empty", "Wanted only"]);
+    assert.deepEqual(titlesIn(groups, "newSeries").sort(), ["Empty", "Wanted only"]);
     assert.deepEqual(rowOf(groups, empty.id).segments, []);
     assert.deepEqual(titlesIn(groups, "continue"), []);
   });
@@ -188,60 +188,90 @@ describe("wishlist groups", () => {
 });
 
 describe("wishlist order", () => {
-  it("sorts series by their own desire level, then by title", () => {
-    const later = series({ title: "A later one", desire: "someday" });
-    const keen = series({ title: "Z keen", desire: "high" });
-    const plainB = series({ title: "B plain" });
-    const plainA = series({ title: "A plain" });
-    const books = [later, keen, plainB, plainA].flatMap((item) => [
-      owned(item, 1),
-      wanted(item, 2, { desire: "high" }),
+  it("lists standalone books newest first, whatever their desire level", () => {
+    const old = book({ title: "Old", desire: "high", createdAt: new Date(2026, 0, 1) });
+    const recent = book({ title: "Recent", desire: "someday", createdAt: new Date(2026, 5, 1) });
+    const middle = book({ title: "Middle", createdAt: new Date(2026, 3, 1) });
+
+    const groups = buildWishlist({ series: [], books: [old, recent, middle] });
+
+    assert.deepEqual(titlesIn(groups, "standalone"), ["Recent", "Middle", "Old"]);
+  });
+
+  it("breaks a tie of standalone books added at the same moment by id, the larger first", () => {
+    const at = new Date(2026, 3, 1);
+    const twinA = book({ id: "book-twin-a", title: "Twin A", createdAt: at });
+    const twinB = book({ id: "book-twin-b", title: "Twin B", createdAt: at });
+
+    const groups = buildWishlist({ series: [], books: [twinA, twinB] });
+
+    assert.deepEqual(titlesIn(groups, "standalone"), ["Twin B", "Twin A"]);
+  });
+
+  it("lists series to continue by their newest wanted book, whatever their desire level or title", () => {
+    const early = series({ title: "A early", desire: "high", createdAt: new Date(2020, 0, 1) });
+    const late = series({ title: "Z late", desire: "someday", createdAt: new Date(2020, 0, 1) });
+    const books = [
+      owned(late, 1, { createdAt: new Date(2020, 0, 1) }),
+      wanted(late, 2, { createdAt: new Date(2026, 1, 1) }),
+      wanted(late, 3, { createdAt: new Date(2026, 6, 1) }),
+      owned(early, 1, { createdAt: new Date(2026, 11, 1) }),
+      wanted(early, 2, { createdAt: new Date(2026, 3, 1) }),
+    ];
+
+    const groups = buildWishlist({ series: [early, late], books });
+
+    assert.deepEqual(titlesIn(groups, "continue"), ["Z late", "A early"]);
+  });
+
+  it("lists a series to continue with no wanted book by its newest book", () => {
+    const keen = series({ title: "A with a wanted book", createdAt: new Date(2020, 0, 1) });
+    const gaps = series({ title: "Z only gaps", totalBooks: 3, createdAt: new Date(2020, 0, 1) });
+    const books = [
+      owned(gaps, 1, { createdAt: new Date(2026, 0, 1) }),
+      owned(gaps, 2, { createdAt: new Date(2026, 8, 1) }),
+      owned(keen, 1, { createdAt: new Date(2025, 0, 1) }),
+      wanted(keen, 2, { createdAt: new Date(2026, 5, 1) }),
+    ];
+
+    const groups = buildWishlist({ series: [keen, gaps], books });
+
+    assert.deepEqual(titlesIn(groups, "continue"), ["Z only gaps", "A with a wanted book"]);
+  });
+
+  it("lists new series by their newest book, or by their own date when that is later", () => {
+    const older = series({ title: "A older", createdAt: new Date(2025, 0, 1) });
+    const empty = series({ title: "B empty", desire: "high", createdAt: new Date(2026, 4, 1) });
+    const newer = series({ title: "C newer", desire: "someday", createdAt: new Date(2025, 0, 1) });
+    const regrouped = series({ title: "D regrouped", createdAt: new Date(2026, 9, 1) });
+    const books = [
+      wanted(older, 1, { createdAt: new Date(2026, 2, 1) }),
+      wanted(newer, 1, { createdAt: new Date(2026, 1, 1) }),
+      wanted(newer, 2, { createdAt: new Date(2026, 7, 1) }),
+      wanted(regrouped, 1, { createdAt: new Date(2024, 0, 1) }),
+    ];
+
+    const groups = buildWishlist({ series: [older, empty, newer, regrouped], books });
+
+    assert.deepEqual(titlesIn(groups, "newSeries"), [
+      "D regrouped",
+      "C newer",
+      "B empty",
+      "A older",
     ]);
-
-    const groups = buildWishlist({ series: [later, keen, plainB, plainA], books });
-
-    assert.deepEqual(titlesIn(groups, "continue"), ["Z keen", "A plain", "B plain", "A later one"]);
   });
 
-  it("sorts new series by desire level too", () => {
-    const later = series({ title: "A", desire: "someday" });
-    const keen = series({ title: "B", desire: "high" });
+  it("breaks a tie of series added at the same moment by id, the larger first", () => {
+    const at = new Date(2026, 3, 1);
+    const first = series({ id: "series-a", title: "Twin", createdAt: at });
+    const second = series({ id: "series-b", title: "Twin", createdAt: at });
 
-    const groups = buildWishlist({ series: [later, keen], books: [] });
-
-    assert.deepEqual(titlesIn(groups, "newSeries"), ["B", "A"]);
-  });
-
-  it("breaks a tie of desire and title by id", () => {
-    const second = series({ id: "series-b", title: "Twin" });
-    const first = series({ id: "series-a", title: "Twin" });
-
-    const groups = buildWishlist({ series: [second, first], books: [] });
+    const groups = buildWishlist({ series: [first, second], books: [] });
 
     assert.deepEqual(
       groupOf(groups, "newSeries").items.map((item) => item.id),
-      ["series-a", "series-b"],
+      ["series-b", "series-a"],
     );
-  });
-
-  it("sorts standalone books by their desire level, then newest first, then by id", () => {
-    const old = book({ title: "Old", createdAt: new Date(2026, 0, 1) });
-    const recent = book({ title: "Recent", createdAt: new Date(2026, 5, 1) });
-    const keen = book({ title: "Keen", desire: "high", createdAt: new Date(2025, 0, 1) });
-    const later = book({ title: "Later", desire: "someday", createdAt: new Date(2027, 0, 1) });
-    const twinB = book({ id: "book-twin-b", title: "Twin B", createdAt: new Date(2026, 3, 1) });
-    const twinA = book({ id: "book-twin-a", title: "Twin A", createdAt: new Date(2026, 3, 1) });
-
-    const groups = buildWishlist({ series: [], books: [old, later, twinB, recent, keen, twinA] });
-
-    assert.deepEqual(titlesIn(groups, "standalone"), [
-      "Keen",
-      "Recent",
-      "Twin A",
-      "Twin B",
-      "Old",
-      "Later",
-    ]);
   });
 });
 

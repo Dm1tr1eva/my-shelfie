@@ -92,7 +92,7 @@ someone else answers `404`.
 | `GET /api/books/search?q=` | Search the Google Books API (the key stays on the server) |
 | `GET`, `PATCH`, `DELETE /api/books/:id` | Read, update or delete one book |
 | `/api/series` | Series: create, list with owned and wanted counts, read with its books, update, delete |
-| `GET /api/wishlist` | The wishlist in three groups, ordered by how much each is wanted |
+| `GET /api/wishlist` | The wishlist in three groups, newest first |
 | `GET /api/tropes` | The user's own tropes, for suggestions |
 
 Details: [docs/features/auth.md](docs/features/auth.md),

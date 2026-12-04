@@ -1,15 +1,5 @@
 const { SERIES_NUMBER_MAX } = require("../constants/library");
 
-const DESIRE_RANK = new Map([
-  ["high", 0],
-  ["normal", 1],
-  ["someday", 2],
-]);
-
-function desireRank(desire) {
-  return DESIRE_RANK.get(desire);
-}
-
 function isOwned(book) {
   return book.ownership !== "wanted";
 }
@@ -101,22 +91,22 @@ function bookRow(book) {
   };
 }
 
-function byId(a, b) {
-  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+function timeOf(date) {
+  return new Date(date ?? 0).getTime() || 0;
 }
 
-function compareSeriesRows(a, b) {
-  return (
-    desireRank(a.desire) - desireRank(b.desire) || a.title.localeCompare(b.title) || byId(a, b)
-  );
+function addedAt(series, books) {
+  const wanted = books.filter((book) => !isOwned(book));
+  const counted = wanted.length > 0 ? wanted : books;
+  return Math.max(timeOf(series.createdAt), ...counted.map((book) => timeOf(book.createdAt)));
 }
 
-function compareBooks(a, b) {
-  return (
-    desireRank(a.desire) - desireRank(b.desire) ||
-    new Date(b.createdAt) - new Date(a.createdAt) ||
-    byId(a, b)
-  );
+function newestFirst(a, b) {
+  return b.addedAt - a.addedAt || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
+}
+
+function sortedRows(entries) {
+  return entries.sort(newestFirst).map((entry) => entry.row);
 }
 
 function group(key, items) {
@@ -138,15 +128,22 @@ function buildWishlist({ series, books }) {
   for (const item of series) {
     const shelf = booksBySeries.get(item.id);
     const row = seriesRow(item, shelf);
+    const entry = { id: row.id, addedAt: addedAt(item, shelf), row };
 
-    if (!shelf.some(isOwned)) fresh.push(row);
-    else if (row.segments.some((segment) => segment.state !== "owned")) continuing.push(row);
+    if (!shelf.some(isOwned)) fresh.push(entry);
+    else if (row.segments.some((segment) => segment.state !== "owned")) continuing.push(entry);
   }
 
+  const loose = standalone.map((book) => ({
+    id: book.id,
+    addedAt: timeOf(book.createdAt),
+    row: bookRow(book),
+  }));
+
   return [
-    group("continue", continuing.sort(compareSeriesRows)),
-    group("newSeries", fresh.sort(compareSeriesRows)),
-    group("standalone", standalone.sort(compareBooks).map(bookRow)),
+    group("continue", sortedRows(continuing)),
+    group("newSeries", sortedRows(fresh)),
+    group("standalone", sortedRows(loose)),
   ];
 }
 

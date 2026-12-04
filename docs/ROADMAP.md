@@ -183,7 +183,7 @@ in steps, each on its own branch:
    [designs/v3-home-stats-api.md](designs/v3-home-stats-api.md),
    [features/home-stats.md](features/home-stats.md)
 6. ✅ **Wishlist, 2026-11-26** — `GET /api/wishlist` answers three groups (Continue a series,
-   New series, Standalone books) ordered by desire, each series row with its segments and
+   New series, Standalone books) ordered by desire (newest first since step 35), each series row with its segments and
    cover, each row with the values the browser filters on; gaps are filled no further than 999.
    `/wishlist` draws them as rows with a desire pill that cycles (one `PATCH` once the taps
    stop, rows keep their order until the next load), the library's search, filter panel and
@@ -358,7 +358,12 @@ in steps, each on its own branch:
    comes from Google at up to 400×600 instead of 128 px wide; a library scan that may show
    another page keeps the small cover. Nothing is copied: covers stay Google's own URLs —
    [designs/cover-quality.md](designs/cover-quality.md), [features/books.md](features/books.md)
-36. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
+36. ✅ **The wishlist newest first, 2026-12-04** — the author's decision over the handoff:
+   every section lists what was added last on top, a series by its newest wanted book (or its
+   own date when that is later, or its newest book when nothing is wanted), ties by id; the
+   desire level no longer orders rows, so changing it moves nothing; search and filters keep
+   the order — [features/wishlist.md](features/wishlist.md)
+37. ⬜ The following steps: the Add a book window slides away before it goes to the series, the
    wishlist or the library after "Add N books", like every other closing by an action (see the
    trade-off in [features/interaction-states.md](features/interaction-states.md)); the rest to be
    planned

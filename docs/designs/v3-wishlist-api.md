@@ -38,6 +38,8 @@ A wanted book with no series, or whose series is gone, is `standalone`.
 **Order.** Desire `high`, `normal`, `someday` (series rows by `Series.desire`, books by
 `Book.desire`; the models' default gives older documents `normal`). Ties: series by title (`localeCompare`),
 books newest first by `createdAt`; then by id, so the order never depends on the database.
+Superseded 2026-12-04 by the author's decision: newest first in every group, see "Newest first"
+in [../features/wishlist.md](../features/wishlist.md).
 
 **Rows.** Series: `type: "series"`, `id`, `title`, `author?`, `status`, `desire`, `coverUrl?`,
 `segments`. Cover: from the series' book, owned or wanted, with the lowest number that has
