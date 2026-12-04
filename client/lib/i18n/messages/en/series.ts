@@ -33,7 +33,7 @@ export const series = {
       source: {
         fantlab: "According to FantLab",
         ai: "AI estimate",
-        manual: "From your note",
+        manual: "Added by hand",
       },
     },
     form: {
@@ -88,6 +88,7 @@ export const series = {
       unsure: "AI is not sure which series this is",
       unsureHint: "Check the title and the author, then try again.",
       nothing: "Everything AI knows is already here",
+      limit: "Today's search limit is used up. Fill the fields in by hand or try again tomorrow.",
       retry: "Try again",
       hide: "Hide",
       wrong: "AI can be wrong, please check. Nothing is saved before Done.",

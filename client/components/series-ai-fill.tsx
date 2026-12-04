@@ -132,7 +132,7 @@ function AISuggestionRow({
           type="button"
           aria-label={t("series.page.ai.accept", { what })}
           onClick={() => resolve(true)}
-          className="inline-flex h-11 w-11 items-center justify-center rounded-control border border-navy bg-navy text-page hover:opacity-90 md:h-9 md:w-9"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-control border border-navy bg-navy text-page hover:opacity-90 active:opacity-80 md:h-9 md:w-9"
         >
           <CheckIcon size={18} />
         </button>

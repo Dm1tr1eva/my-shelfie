@@ -289,7 +289,7 @@ describe("SeriesPage", () => {
     it("says when missing numbers are expected and leads to adding them", async () => {
       await open();
 
-      expect(screen.getByText("From your note: not before 2027")).toBeInTheDocument();
+      expect(screen.getByText("Added by hand: not before 2027")).toBeInTheDocument();
       expect(screen.getByRole("link", { name: "Add #4–5 to the series" })).toHaveAttribute(
         "href",
         "/add?series=saga&number=4",
@@ -820,6 +820,7 @@ describe("SeriesPage", () => {
         target: { value: "2030" },
       });
       expect(within(expected).queryByText("AI estimate")).not.toBeInTheDocument();
+      expect(within(expected).getAllByText("Added by hand")).toHaveLength(2);
       const number = within(expected).getByLabelText("Number to expect");
       fireEvent.change(number, { target: { value: "6" } });
       fireEvent.keyDown(number, { key: "Enter" });
@@ -1078,7 +1079,7 @@ describe("SeriesPage", () => {
       fireEvent.click(fillButton(form));
 
       expect(await within(form).findByRole("alert")).toHaveTextContent(
-        "You have used today's series searches",
+        "Today's search limit is used up. Fill the fields in by hand or try again tomorrow.",
       );
       expect(within(form).queryByRole("button", { name: "Try again" })).toBeNull();
 

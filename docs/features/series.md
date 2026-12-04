@@ -79,7 +79,7 @@ or wanted, is missing, and each run of them is one dashed gap tile, which shows 
   asks in `ConfirmDialog` (the books stay in the library as standalone books and take the series' genres and tropes, as `DELETE` does)
   and then goes to `/library`. There is no co-author field (the model has one `author`).
 - **Expected numbers** (`expected-editor.tsx`): on the page a run of missing numbers is one row
-  with the earliest `expectedYear` of its numbers and that entry's source ("From your note: not
+  with the earliest `expectedYear` of its numbers and that entry's source ("Added by hand: not
   before 2027", "According to FantLab", "AI estimate"). In edit mode the Expected row lists the
   entries by number, `#N`, an optional year (1900–2200), the source and ×. "Add number" (or
   Enter) adds a `manual` entry; a number above zero, `2.5` allowed, that has no book and no entry,
@@ -106,7 +106,9 @@ or wanted, is missing, and each run of them is one dashed gap tile, which shows 
   and does nothing if the field was filled in the meantime); nothing is saved before Done. Rows
   and the panel fade out. Other answers: `unknown` or `standalone` say "AI is not sure which
   series this is" with Try again; no suggestion says "Everything AI knows is already here";
-  `429`, `502` and `503` show the existing lookup error texts, with Try again except on `429`. Those
+  `502` and `503` show the existing lookup error texts with Try again; `429` has the form's own
+  text ("Today's search limit is used up. Fill the fields in by hand or try again tomorrow.") and
+  no Try again. Those
   three states also have Hide, which the design left out: without it a panel with nothing to
   accept could only be closed with the form.
 - **Books** (`series-books.tsx`): the slots of `seriesSlots` (`lib/shelves.ts`, shared with the
@@ -168,8 +170,6 @@ Design: [../designs/custom-genres.md](../designs/custom-genres.md).
 - **A fill cancelled with Cancel still counts toward the daily lookup limit**; the request has
   already gone out.
 - **AI never suggests "Readable now"**, and only raises the count.
-- **The daily-limit text speaks of adding a book by hand**, as it was written for the Add a book
-  window; it is reused here unchanged.
 - **The number of a book added from "Add a book to the series" is the window's guess**: the
   first missing number or the whole number after the highest. Slot mode has no number field, and the
   book panel shows a book's number without editing it; removing the series chip (×) leads to

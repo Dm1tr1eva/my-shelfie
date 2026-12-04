@@ -56,7 +56,7 @@ describe("the series page in other languages", () => {
     expect(within(books).getByText("У вішлісті")).toBeInTheDocument();
     expect(within(books).getAllByText("У планах")).toHaveLength(2);
     expect(within(books).getByText("Ще немає в каталозі")).toBeInTheDocument();
-    expect(within(books).getByText("За нотаткою до серії: не раніше 2027")).toBeInTheDocument();
+    expect(within(books).getByText("Додано вручну: не раніше 2027")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Додати #4–5 до серії" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Моя нотатка" })).toBeInTheDocument();
   });

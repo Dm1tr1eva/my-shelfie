@@ -195,7 +195,10 @@ function SeriesForm({
         if (request.signal.aborted) return;
         setFill({
           state: "failed",
-          reason: translateError(err, translate.current),
+          reason:
+            err instanceof ApiError && err.status === 429
+              ? translate.current("series.page.ai.limit")
+              : translateError(err, translate.current),
           retry: !(err instanceof ApiError && err.status === 429),
         });
       });
