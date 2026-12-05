@@ -69,32 +69,36 @@ function titleKey(text: string) {
     .trim();
 }
 
-function titleOrEdition(found: string, wanted: string) {
+function titleMatch(found: string, wanted: string): "exact" | "edition" | null {
   const key = titleKey(wanted);
-  if (titleKey(found) === key) return true;
+  if (titleKey(found) === key) return "exact";
   const normalized = normalizeName(found);
-  return EDITION_MARKS.some((mark) => {
+  const edition = EDITION_MARKS.some((mark) => {
     const at = normalized.indexOf(mark);
     return at > 0 && titleKey(normalized.slice(0, at)) === key;
   });
+  return edition ? "edition" : null;
 }
 
 function nameWords(name: string) {
   return wordsOf(name).filter((word) => word.length >= SURNAME_MIN);
 }
 
-function authorAgrees(authors: string[], author: string) {
-  if (authors.length === 0) return false;
-  const wanted = new Set(nameWords(author));
-  if (authors.some((name) => nameWords(name).some((word) => wanted.has(word)))) return true;
-  return isCyrillic(authors.join(" ")) !== isCyrillic(author);
+function namesSurname(authors: string[], author: string) {
+  const surnames = new Set(author.split(",").map(surnameOf));
+  return authors.some((name) => nameWords(name).some((word) => surnames.has(word)));
+}
+
+function sameBookInCard(result: BookSearchResult, title: string, author: string) {
+  const match = titleMatch(result.title, title);
+  if (!match || result.authors.length === 0) return false;
+  if (namesSurname(result.authors, author)) return true;
+  return match === "exact" && isCyrillic(result.authors.join(" ")) !== isCyrillic(author);
 }
 
 export function coverChoices(results: BookSearchResult[], title: string, author: string) {
   const withCover = results.filter((result) => result.coverUrl);
-  const same = withCover.filter(
-    (result) => titleOrEdition(result.title, title) && authorAgrees(result.authors, author),
-  );
+  const same = withCover.filter((result) => sameBookInCard(result, title, author));
   const offered = same.length > 0 ? same : withCover;
   return {
     exact: same.length > 0,

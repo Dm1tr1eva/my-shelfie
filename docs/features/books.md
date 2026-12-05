@@ -238,9 +238,12 @@ client.
     book from the existing search of its title and author (`coverChoices` in
     `lib/series-covers.ts`). A result is this book when its title, compared without punctuation,
     quotes or `ё`, is the book's or the book's followed by edition text after `:`, `(`, `,` or a
-    dash, and its author shares a name of three letters or more with the book's ("Rowling, J.K."
-    and "J. K. Rowling" agree) or is written in another script (a translation: «Дж. К. Роулинг»
-    and "J. K. Rowling"). Only those covers are offered; when no result is this book, every
+    dash, and one of its authors' names contains the surname of one of the book's authors (the
+    last word of three letters or more of each name in the book's author; "Rowling, J.K.",
+    "Tolstoy Leo" and «Лев Толстой (граф)» agree, a namesake «Сара Кейт» for «Сара Маас» does
+    not), or, for the exact title only, its author is written in another script (a translation:
+    «Дж. К. Роулинг» and "J. K. Rowling"; a summary titled «…: краткое содержание» by a Latin
+    author is not this book). Only those covers are offered; when no result is this book, every
     result's cover is, under "These may be other books: check before choosing.", since the reader
     picks by eye here (2026-12-04: a stricter rule left the card empty for translated books, and
     Google answers some titles with the author's other books only). The Add a book window keeps
@@ -406,6 +409,10 @@ both the filter every query uses and the sort `GET /` applies.
   replaces the Undo toast, so Undo goes back one step only. A link that finishes loading while
   another cover saves (its tab opened in that moment) shows "Image loaded" without saving; Enter
   saves it. Escape with the focus on another field of the panel closes the panel, as with rename.
+- **A surname spelt another way is not the same author in the cover card**: "Dostoyevsky" for
+  "Dostoevsky" is not matched, so that edition's cover is left out while another result is this
+  book. Matching transliterations would need fuzzy comparison for a rare case; every cover still
+  shows when nothing matches.
 - **When no result is this book, the card offers covers of other books.** Google answers some
   titles («Тёмные руны») with the author's other books only; the card shows them with a note
   rather than nothing, and the reader decides. An edition under another title (the US "Sorcerer's

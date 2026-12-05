@@ -203,6 +203,81 @@ describe("coverChoices", () => {
     });
   });
 
+  it("takes an author in another script only for the exact title, not for a summary of it", () => {
+    const russian = search("Гарри Поттер и философский камень");
+    const summary = result({
+      volumeId: "summary",
+      coverUrl: "https://books.google.com/summary",
+      title: "Гарри Поттер и философский камень: краткое содержание",
+      authors: ["Bright Summaries"],
+    });
+
+    expect(coverChoices([...russian.results, summary], russian.title, russian.author)).toEqual({
+      exact: true,
+      covers: coversOf(russian, (item) => item.title === "Гарри Поттер и философский камень"),
+    });
+    expect(coverChoices([summary], russian.title, russian.author).exact).toBe(false);
+  });
+
+  it("does not take a namesake who shares only the first name", () => {
+    const thorns = search("Королевство шипов и роз");
+    const namesake = result({
+      volumeId: "namesake",
+      coverUrl: "https://books.google.com/namesake",
+      title: "Королевство шипов и роз",
+      authors: ["Сара Кейт"],
+    });
+
+    expect(coverChoices([...thorns.results, namesake], thorns.title, thorns.author)).toEqual({
+      exact: true,
+      covers: coversOf(thorns, (item) => item.title === "Королевство шипов и роз"),
+    });
+  });
+
+  it("still takes the author written with a title, surname first or with a patronymic", () => {
+    const war = search("Война и мир");
+    const anna = search("Anna Karenina");
+
+    expect(coverChoices(war.results, war.title, war.author)).toEqual({
+      exact: true,
+      covers: coversOf(
+        war,
+        (item) => item.title === "Война и мир" && item.authors.join(" ").includes("Толстой"),
+      ),
+    });
+    expect(coverChoices(war.results, war.title, war.author).covers).toHaveLength(3);
+    expect(coverChoices(anna.results, anna.title, anna.author)).toEqual({
+      exact: true,
+      covers: [
+        ...new Set(
+          coversOf(
+            anna,
+            (item) =>
+              item.title.startsWith("Anna Karenina") && item.authors.join(" ").includes("Tolstoy"),
+          ),
+        ),
+      ],
+    });
+    expect(
+      anna.results.filter((item) => item.authors.includes("Tolstoy Leo") && item.coverUrl),
+    ).toHaveLength(1);
+  });
+
+  it("takes a result that names only one of the book's authors", () => {
+    const found = [
+      result({
+        coverUrl: "https://books.google.com/demon",
+        title: "Демон в лесу",
+        authors: ["Ли Бардуго"],
+      }),
+    ];
+
+    expect(coverChoices(found, "Демон в лесу", "Ли Бардуго, Дэни Пендергаст")).toEqual({
+      exact: true,
+      covers: ["https://books.google.com/demon"],
+    });
+  });
+
   it("accepts the author written surname first", () => {
     const stone = search("Harry Potter and the Philosopher's Stone");
 
