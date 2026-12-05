@@ -23,6 +23,11 @@ export const add = {
     inWishlist: "In your wishlist",
     haveIt: "Have it now",
   },
+  duplicate: {
+    library: "Your library already has",
+    wishlist: "Your wishlist already has",
+    title: "“{title}”",
+  },
   manual: {
     question: "Not in search?",
     slotQuestion: "Out but not in search?",

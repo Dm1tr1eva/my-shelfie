@@ -6,7 +6,7 @@ The Add a book window recognises a book only by its Google volume id
 (`client/components/add/search-step.tsx`, `byVolume`). It misses:
 
 1. another edition of the same book (another `volumeId`);
-2. a book typed by hand (`ManualForm`), the usual way for Russian editions Google lacks;
+2. a book typed by hand (`ManualForm`), common for editions Google lacks;
 3. on step 2, a book of the series that sits on the shelf without a series or in another one:
    only numbers of the reader's own series are marked (`place-step.tsx`, `ownNumbers`).
 
@@ -18,18 +18,18 @@ The Add a book window recognises a book only by its Google volume id
 
 ## Scale assumptions
 
-Up to 500 books, 40 search results, a few dozen books in a series: comparing every pair per
-render is cheap.
+Up to 500 books, 40 results, a few dozen series books: every pair per render is cheap.
 
 ## Approach
 
-**Match.** Titles equal after `normalizeName`, and a shared surname. The surname rule
-(`surnameOf`, `sharesAuthor`) moves from `lib/series-covers.ts` to `lib/book-match.ts`, which
-`matchCover` imports, so there is one rule. Both titles first go through `stripSeriesPrefix`
-with the shelf book's series name (on step 2 also the found series' name): «Ведьмак: Последнее
-желание» from Google matches «Последнее желание» in «Ведьмак», and older shelf titles saved with
-the prefix still match. No subtitle allowance as in `matchCover`: it would make «Дюна: Мессия
-Дюны» a duplicate of «Дюна».
+**Match.** Titles equal after `titleKey` (`normalizeName` without punctuation), and authors that
+agree as the cover card has them for an exact title (`namesSurname`: the shelf author's surname
+among the result's name words, or names in different scripts, «Дж. К. Роулинг» against "J. K.
+Rowling"). The helpers move from `lib/series-covers.ts` to `lib/book-match.ts`, one rule. Both titles also go
+through `stripSeriesPrefix` with the shelf book's series name (on step 2 also the found
+series'), and a result whose title is only that series name is joined with its subtitle first,
+as a save does («Тёмная империя. Книга вторая»). No edition allowance: «Дюна: Мессия Дюны» is
+not «Дюна».
 
 **Data.** `useBooks()` and `useSeriesList()`, which the window already calls; the page
 underneath loads them, a direct visit to `/add` included. No new request.
@@ -59,15 +59,14 @@ inert like everything else.
 - **Beyond 500 books** only the first 500 are matched, as with `byVolume` today.
 - **A matched book of the series stays where it is**; the series page shows its number as a gap
   until it is moved from the book panel.
-- **Exact titles only**: «Ведьмак. Последнее желание (сборник)» is not matched; two authors
-  sharing a surname and a title would be (rare, and only a note).
-- **Another edition on the wishlist** gets no "Have it now"; Have adds a second copy.
+- **Exact titles only**: «Последнее желание (сборник)» is not matched; one title by two authors
+  sharing a name word, or one in Latin letters, is (rare, and only a note).
+- **Another edition on the wishlist** gets no "Have it now".
 
 ## Cost
 
-`lib/book-match.ts` with tests; `search-step.tsx` (result line, manual note); `place-step.tsx`
-(step 2); two keys in three locales; window tests; feature doc, ROADMAP. ~250 lines with tests.
-No server change.
+`lib/book-match.ts` with tests; `search-step.tsx`, `place-step.tsx`, `pick.tsx`; three keys in
+three locales; window tests; docs. No server change.
 
 ## Open questions
 

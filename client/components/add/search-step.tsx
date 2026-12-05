@@ -4,20 +4,24 @@ import { useEffect, useRef, useState } from "react";
 import { BookCover } from "@/components/book-cover";
 import { ExternalLinkIcon, SearchIcon, XIcon } from "@/components/icons";
 import type { BookSearchResult } from "@/lib/book-search";
+import { findOnShelf } from "@/lib/book-match";
 import type { Book, Ownership } from "@/lib/books";
+import { useSeriesList, type Series } from "@/lib/series";
 import { useT } from "@/lib/i18n";
-import { HaveWant, PILL, pickFromResult, type Pick } from "./pick";
+import { HaveWant, PILL, ShelfNote, pickFromResult, type Pick } from "./pick";
 import type { BookSearch } from "./use-book-search";
 
 function ResultRow({
   result,
   existing,
+  similar,
   busy,
   onPick,
   onMove,
 }: {
   result: BookSearchResult;
   existing?: Book;
+  similar?: Book;
   busy: boolean;
   onPick: (pick: Pick) => void;
   onMove: (book: Book) => void;
@@ -39,6 +43,11 @@ function ResultRow({
               {existing.ownership === "wanted"
                 ? t("add.search.inWishlist")
                 : t("add.search.inLibrary")}
+            </p>
+          )}
+          {similar && (
+            <p className="text-sm text-ink-soft">
+              <ShelfNote book={similar} busy={busy} />
             </p>
           )}
         </div>
@@ -80,10 +89,14 @@ function ResultRow({
 }
 
 function ManualForm({
+  books,
+  series,
   busy,
   onPick,
   onCancel,
 }: {
+  books: Book[];
+  series: Series[];
   busy: boolean;
   onPick: (pick: Pick) => void;
   onCancel: () => void;
@@ -93,6 +106,9 @@ function ManualForm({
   const [author, setAuthor] = useState("");
   const first = useRef<HTMLInputElement>(null);
   const ready = title.trim() !== "" && author.trim() !== "";
+  const onShelf = ready
+    ? findOnShelf(books, series, { title: title.trim(), authors: [author.trim()] })
+    : undefined;
 
   function pick(ownership: Ownership | null) {
     if (!ownership || !ready) return;
@@ -128,6 +144,9 @@ function ManualForm({
           className="field"
         />
       </label>
+      <p role="status" className="text-sm text-ink-soft empty:-mt-3">
+        {onShelf && <ShelfNote book={onShelf} busy={busy} />}
+      </p>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button type="button" onClick={onCancel} className="btn-outline">
           {t("add.where.cancel")}
@@ -164,6 +183,7 @@ export function SearchStep({
 }) {
   const t = useT();
   const [manual, setManual] = useState(false);
+  const { series } = useSeriesList();
   const byVolume = new Map(
     books.filter((book) => book.googleVolumeId).map((book) => [book.googleVolumeId!, book]),
   );
@@ -243,6 +263,9 @@ export function SearchStep({
                   key={result.volumeId}
                   result={result}
                   existing={byVolume.get(result.volumeId)}
+                  similar={
+                    byVolume.has(result.volumeId) ? undefined : findOnShelf(books, series, result)
+                  }
                   busy={busy}
                   onPick={onPick}
                   onMove={onMove}
@@ -271,7 +294,13 @@ export function SearchStep({
       {slotList}
 
       {manual ? (
-        <ManualForm busy={busy} onPick={onPick} onCancel={() => setManual(false)} />
+        <ManualForm
+          books={books}
+          series={series}
+          busy={busy}
+          onPick={onPick}
+          onCancel={() => setManual(false)}
+        />
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-dashed border-slate px-4 py-3">
           <p className="text-sm text-ink-soft">

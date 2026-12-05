@@ -39,13 +39,15 @@ export function stripSeriesPrefix(title: string, seriesTitle: string) {
   return title;
 }
 
-function wholeTitle({ title, subtitle }: SeriesBookTitle, series: string) {
-  return subtitle && normalizeName(title) === series ? `${title}. ${subtitle}` : title;
+export function wholeTitle({ title, subtitle }: SeriesBookTitle, seriesTitle: string) {
+  return subtitle && normalizeName(title) === normalizeName(seriesTitle)
+    ? `${title}. ${subtitle}`
+    : title;
 }
 
 export function seriesTitles(books: SeriesBookTitle[], seriesTitle: string) {
   const series = normalizeName(seriesTitle);
-  const whole = books.map((book) => wholeTitle(book, series));
+  const whole = books.map((book) => wholeTitle(book, seriesTitle));
   const titles = books.map((book, index) =>
     book.typedTitle ? whole[index] : stripSeriesPrefix(whole[index], seriesTitle),
   );

@@ -1,6 +1,6 @@
 # Feature: the Add a book window
 
-**Last verified against code:** 2026-12-04
+**Last verified against code:** 2026-12-05
 
 ## What it does
 
@@ -12,7 +12,8 @@ window asks where the book goes. Opened from a gap of a series it adds straight 
 Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md); unreleased books of a series:
 [../designs/add-unreleased.md](../designs/add-unreleased.md); their covers:
 [../designs/add-series-covers.md](../designs/add-series-covers.md); the series name off a title:
-[../designs/add-strip-series-prefix.md](../designs/add-strip-series-prefix.md).
+[../designs/add-strip-series-prefix.md](../designs/add-strip-series-prefix.md); a book already on the
+shelf: [../designs/add-duplicate-notice.md](../designs/add-duplicate-notice.md).
 
 ## Invariants
 
@@ -45,6 +46,11 @@ Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md); unreleased boo
   title that is only the series name takes its Google subtitle first («Тёмная империя. Книга
   вторая»). The cut never leaves two books of one save, or a book and its series, with one
   title. A title typed by hand, and any book saved without a series, keeps its title.
+- A book already on the shelf is said, never blocked: a search result of another edition, and a
+  hand-typed title and author, get «В библиотеке уже есть «X»» (or «В вишлисте…») with the
+  shelf book linked, and still Have / Want; a book of the found series on the shelf outside the
+  reader's series shows "In your library" / "In your wishlist" as a link instead of Have /
+  Want, and is not added, cover-searched or expected. While saving the links are plain text.
 - Every search result links to its Google Books page, and the "Powered by Google" mark is shown
   beside the results (Google Books terms).
 - A cover of another book of the series is taken from Google only when the result's title and
@@ -90,6 +96,15 @@ Design: [../designs/v3-add-modal.md](../designs/v3-add-modal.md); unreleased boo
   too; what is left must have a letter. A cut title equal to the series name or to another
   final title of the save goes back to its whole title, until none repeats. The series lookup
   is sent the result's `subtitle` too.
+- `lib/book-match.ts` — `findOnShelf(books, series, { title, subtitle?, authors }, foundSeries?)`:
+  titles equal after `titleKey` (`normalizeName` without punctuation), each also without the
+  shelf book's series name and the found series' name in front (`stripSeriesPrefix`), a title
+  that is only that series name joined with its subtitle first (`wholeTitle`), and authors that
+  agree as the cover card has them for an exact title: the shelf author's surname among the
+  result's name words (`namesSurname`), or another script. A library book wins over a wishlist
+  one. `titleKey`, `namesSurname` and the name helpers are shared with the cover card
+  (`lib/series-covers.ts`). The shelf notes are `ShelfNote` and `ShelfMark` in
+  `components/add/pick.tsx`; the manual form's note is a polite live region.
 - `components/add/slot-list.tsx` — the missing numbers of a series and "Wait for release".
 - The window follows [interaction-states.md](interaction-states.md): the shared `.btn-*`,
   `.btn-round` and `.field` and the base styles give the transitions, pressed opacity and
@@ -197,7 +212,11 @@ toast.
   long series a day would spend a 1,000-query daily quota.
 - **The shortened title is first seen on the series page**, not before saving; "Rename" in the
   book panel fixes a wrong cut. Only the series' own name is taken off (an original-language
-  prefix stays), and number words («Книга перша», «Book One») are not markers.
+  prefix stays), and number words past ten are not markers.
+- **A shelf link leaves the window**, and Back opens an empty one. Notes look only at the first
+  500 books, compare whole titles only («Последнее желание (сборник)» is not «Последнее
+  желание»), and a series book found elsewhere on the shelf stays there: its number is a gap
+  until it is moved from the book panel. Another edition on the wishlist gets no "Have it now".
 - **Fractional numbers** (novellas such as #2.5) are offered as other books but never counted
   as missing.
 - **The old details step is gone**: format, status, rating, genres, tropes, links and the note

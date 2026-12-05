@@ -26,6 +26,11 @@ export const add: Localized<typeof en> = {
     inWishlist: "Уже у вішлісті",
     haveIt: "Тепер є",
   },
+  duplicate: {
+    library: "У бібліотеці вже є",
+    wishlist: "У вішлісті вже є",
+    title: "«{title}»",
+  },
   manual: {
     question: "Немає в пошуку?",
     slotQuestion: "Книжка вже вийшла, а пошук її не знаходить?",

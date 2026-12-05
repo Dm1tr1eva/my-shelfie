@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { BookCover } from "@/components/book-cover";
 import type { BookSearchResult } from "@/lib/book-search";
 import type { PlannedBook } from "@/lib/add-books";
-import type { Ownership } from "@/lib/books";
+import type { Book, Ownership } from "@/lib/books";
 import { useT } from "@/lib/i18n";
 
 export type Pick = {
@@ -96,6 +97,46 @@ export function HaveWant({
         {t("add.want")}
       </button>
     </div>
+  );
+}
+
+function ShelfLink({
+  book,
+  busy,
+  children,
+}: {
+  book: Book;
+  busy: boolean;
+  children: React.ReactNode;
+}) {
+  if (busy) return <span>{children}</span>;
+  return (
+    <Link href={`/books/${book.id}`} className="link">
+      {children}
+    </Link>
+  );
+}
+
+export function ShelfNote({ book, busy }: { book: Book; busy: boolean }) {
+  const t = useT();
+  return (
+    <>
+      {book.ownership === "wanted" ? t("add.duplicate.wishlist") : t("add.duplicate.library")}{" "}
+      <ShelfLink book={book} busy={busy}>
+        {t("add.duplicate.title", { title: book.title })}
+      </ShelfLink>
+    </>
+  );
+}
+
+export function ShelfMark({ book, busy }: { book: Book; busy: boolean }) {
+  const t = useT();
+  return (
+    <span className="text-sm">
+      <ShelfLink book={book} busy={busy}>
+        {book.ownership === "wanted" ? t("add.search.inWishlist") : t("add.search.inLibrary")}
+      </ShelfLink>
+    </span>
   );
 }
 

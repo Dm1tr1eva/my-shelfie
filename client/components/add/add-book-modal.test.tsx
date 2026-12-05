@@ -1837,6 +1837,138 @@ describe("the window opened from a series slot", () => {
   });
 });
 
+describe("a book already on the shelf", () => {
+  it("names a shelf book with the same title and author under a result of another edition, and still offers Have and Want", async () => {
+    const mine = book({
+      id: "mine",
+      title: "Шестёрка воронов",
+      author: "Ли Бардуго",
+      googleVolumeId: "vol-paper",
+    });
+    world.books = [mine];
+    show();
+    const box = await screen.findByRole("searchbox", { name: "Search Google Books" });
+    fireEvent.change(box, { target: { value: "шестерка" } });
+
+    const row = (await screen.findByText("Шестерка воронов")).closest("li")!;
+    expect(within(row).getByText(/Your library already has/)).toBeInTheDocument();
+    expect(within(row).getByRole("link", { name: "“Шестёрка воронов”" })).toHaveAttribute(
+      "href",
+      "/books/mine",
+    );
+    expect(within(row).getByRole("button", { name: "Have" })).toBeEnabled();
+    expect(within(row).getByRole("button", { name: "Want" })).toBeEnabled();
+    const other = screen.getByText("Другая книга").closest("li")!;
+    expect(within(other).queryByRole("link", { name: /“/ })).not.toBeInTheDocument();
+  });
+
+  it("says the wishlist has it when the matching shelf book is wanted", async () => {
+    world.books = [
+      book({ id: "wish", title: "Шестерка воронов", author: "Ли Бардуго", ownership: "wanted" }),
+    ];
+    show();
+    const box = await screen.findByRole("searchbox", { name: "Search Google Books" });
+    fireEvent.change(box, { target: { value: "шестерка" } });
+
+    const row = (await screen.findByText("Шестерка воронов")).closest("li")!;
+    expect(within(row).getByText(/Your wishlist already has/)).toBeInTheDocument();
+    expect(within(row).getByRole("link", { name: "“Шестерка воронов”" })).toHaveAttribute(
+      "href",
+      "/books/wish",
+    );
+  });
+
+  it("notes a hand-typed book already on the shelf once both fields are filled, and still adds it", async () => {
+    world.books = [book({ id: "savage", title: "Дикарь", author: "Марина Суржевская" })];
+    world.lookup = { body: { result: "unknown" } };
+    show();
+
+    fireEvent.click(await screen.findByRole("button", { name: "+ manually" }));
+    const form = screen.getByRole("form", { name: "Add a book by hand" });
+    const note = within(form).getByRole("status");
+    fireEvent.change(within(form).getByRole("textbox", { name: "Title" }), {
+      target: { value: "дикарь" },
+    });
+    expect(note).toBeEmptyDOMElement();
+    fireEvent.change(within(form).getByRole("textbox", { name: "Author" }), {
+      target: { value: "Суржевская" },
+    });
+
+    expect(note).toHaveTextContent("Your library already has “Дикарь”");
+    expect(within(note).getByRole("link", { name: "“Дикарь”" })).toHaveAttribute(
+      "href",
+      "/books/savage",
+    );
+    fireEvent.click(within(form).getByRole("button", { name: "Have" }));
+    expect(await screen.findByText("No series found for this book.")).toBeInTheDocument();
+  });
+
+  it("marks a book of the found series that is on the shelf outside the series, and neither offers, adds, covers nor expects it", async () => {
+    world.books = [
+      book({ id: "crooked", title: "Продажное королевство", author: "Ли Бардуго" }),
+      book({
+        id: "third",
+        title: "Третья книга",
+        author: "Ли Бардуго",
+        ownership: "wanted",
+        seriesId: "elsewhere",
+        seriesNumber: 7,
+      }),
+    ];
+    world.series = [series({ id: "elsewhere", title: "Гришаверс" })];
+    show();
+    await searchAndPick();
+
+    const others = await screen.findByRole("region", {
+      name: "Other books of the series · mark what you have",
+    });
+    const second = within(others).getByText("Продажное королевство").closest("li")!;
+    expect(within(second).getByRole("link", { name: "In your library" })).toHaveAttribute(
+      "href",
+      "/books/crooked",
+    );
+    expect(within(second).queryByRole("button", { name: "Have" })).not.toBeInTheDocument();
+    const third = within(others).getByText("Третья книга").closest("li")!;
+    expect(within(third).getByRole("link", { name: "In your wishlist" })).toHaveAttribute(
+      "href",
+      "/books/third",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/new-series"));
+    expect(sent("POST", "/api/books")).toHaveLength(1);
+    expect(sent("POST", "/api/series")[0].body).not.toHaveProperty("expected");
+    expect(searchedFor("Продажное королевство Ли Бардуго")).toHaveLength(0);
+    expect(searchedFor("Третья книга Ли Бардуго")).toHaveLength(0);
+  });
+
+  it("leaves a shelf link inert while the window is saving", async () => {
+    let finish: (value?: unknown) => void = () => {};
+    world.books = [book({ id: "crooked", title: "Продажное королевство", author: "Ли Бардуго" })];
+    show();
+    await searchAndPick();
+    const second = (await screen.findByText("Продажное королевство")).closest("li")!;
+    expect(within(second).getByRole("link", { name: "In your library" })).toBeInTheDocument();
+    const holding = new Promise((resolve) => {
+      finish = resolve;
+    });
+    const fetchNow = globalThis.fetch;
+    vi.stubGlobal("fetch", async (...args: Parameters<typeof fetch>) => {
+      const [url, init] = args;
+      if (String(url).endsWith("/api/series") && init?.method === "POST") await holding;
+      return fetchNow(...args);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 books" }));
+
+    expect(await screen.findByRole("button", { name: "Adding…" })).toBeDisabled();
+    expect(within(second).queryByRole("link")).not.toBeInTheDocument();
+    expect(within(second).getByText("In your library")).toBeInTheDocument();
+    await act(async () => finish());
+  });
+});
+
 describe("the window in other languages", () => {
   it("speaks Russian on the series card and counts the books", async () => {
     act(() => setLocale("ru"));

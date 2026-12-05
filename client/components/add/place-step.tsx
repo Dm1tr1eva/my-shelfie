@@ -5,6 +5,7 @@ import { BookCover } from "@/components/book-cover";
 import { LookupSources } from "@/components/lookup-sources";
 import { Select } from "@/components/select";
 import type { AddPlan, PlannedBook } from "@/lib/add-books";
+import { findOnShelf } from "@/lib/book-match";
 import type { Book, NewBook, Ownership } from "@/lib/books";
 import { useT } from "@/lib/i18n";
 import { useDomain } from "@/lib/i18n/domain";
@@ -18,7 +19,7 @@ import {
   type LookupResult,
 } from "@/lib/series-lookup";
 import type { ExpectedBook, Series } from "@/lib/series";
-import { HaveWant, PickRow, authorOf, newBookFrom, type Pick } from "./pick";
+import { HaveWant, PickRow, ShelfMark, authorOf, newBookFrom, type Pick } from "./pick";
 import { useSeriesCovers, type CoverMemory, type CoverRequests } from "./use-series-covers";
 
 type Lookup =
@@ -249,9 +250,23 @@ export function PlaceStep({
   const showCard = confident && lookup.state === "done";
   const showWhere = lookup.state !== "loading" && (!showCard || choice === "other");
   const others = found ? found.series.books.filter((book) => book.number !== found.number) : [];
+  const outsideOwn = books.filter((book) => !own || book.seriesId !== own.id);
+  const shelved = new Map(
+    others.flatMap((book): [number, Book][] => {
+      if (!found || ownNumbers.has(book.number)) return [];
+      const match = findOnShelf(
+        outsideOwn,
+        series,
+        { title: book.title, authors: pick.authors },
+        found.series.name,
+      );
+      return match ? [[book.number, match]] : [];
+    }),
+  );
+  const onShelf = (number: number) => ownNumbers.has(number) || shelved.has(number);
   const coverTitles =
     showCard && choice === "this"
-      ? others.filter((book) => !ownNumbers.has(book.number)).map((book) => book.title)
+      ? others.filter((book) => !onShelf(book.number)).map((book) => book.title)
       : [];
   const coverOf = useSeriesCovers(coverTitles, author, covers, coverRequests);
   const anyCover = others.some((book) => coverOf(book.title) !== undefined);
@@ -266,7 +281,7 @@ export function PlaceStep({
     adding: Set<number | undefined>,
   ): AddPlan["target"] {
     const expected: ExpectedBook[] = lookupFound.series.books
-      .filter((book) => !book.released && !ownNumbers.has(book.number) && !adding.has(book.number))
+      .filter((book) => !book.released && !onShelf(book.number) && !adding.has(book.number))
       .map((book) => ({
         number: book.number,
         ...(book.expectedYear !== undefined && { expectedYear: book.expectedYear }),
@@ -290,7 +305,7 @@ export function PlaceStep({
     if (showCard && found && choice === "this") {
       const extraBooks: NewBook[] = others.flatMap((book) => {
         const ownership = markOf(book);
-        if (!ownership || ownNumbers.has(book.number)) return [];
+        if (!ownership || onShelf(book.number)) return [];
         const cover = coverOf(book.title);
         return [
           {
@@ -447,6 +462,8 @@ export function PlaceStep({
                 <div className="col-start-3 sm:col-start-4 sm:row-start-1">
                   {ownNumbers.has(book.number) ? (
                     <span className="text-sm text-muted">{t("add.place.onShelf")}</span>
+                  ) : shelved.has(book.number) ? (
+                    <ShelfMark book={shelved.get(book.number)!} busy={saving} />
                   ) : (
                     <HaveWant
                       value={markOf(book)}

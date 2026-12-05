@@ -1,29 +1,15 @@
 import type { BookSearchResult } from "./book-search";
+import { isCyrillic, namesSurname, surnameOf, titleKey, wordsOf } from "./book-match";
 import { normalizeName } from "./series-lookup";
 
 export type FoundCover = { coverUrl: string; volumeId: string; year?: number };
 
 const QUERY_MAX = 200;
-const SURNAME_MIN = 3;
 const TITLE_ALONE_MIN_WORDS = 3;
 const SUBTITLE_MARKS = [":", " ("];
 
 export function coverQuery(title: string, author: string) {
   return `${title} ${author}`.trim().slice(0, QUERY_MAX);
-}
-
-function wordsOf(text: string) {
-  return normalizeName(text).match(/\p{L}+/gu) ?? [];
-}
-
-function surnameOf(name: string) {
-  return wordsOf(name)
-    .filter((word) => word.length >= SURNAME_MIN)
-    .at(-1);
-}
-
-function isCyrillic(text: string) {
-  return /\p{Script=Cyrillic}/u.test(text);
 }
 
 function sameTitle(found: string, wanted: string) {
@@ -68,12 +54,6 @@ export function matchCover(
 
 const EDITION_MARKS = [":", "(", " - ", " – ", " — ", ","];
 
-function titleKey(text: string) {
-  return normalizeName(text)
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-}
-
 function titleMatch(found: string, wanted: string): "exact" | "edition" | null {
   const key = titleKey(wanted);
   if (titleKey(found) === key) return "exact";
@@ -83,15 +63,6 @@ function titleMatch(found: string, wanted: string): "exact" | "edition" | null {
     return at > 0 && titleKey(normalized.slice(0, at)) === key;
   });
   return edition ? "edition" : null;
-}
-
-function nameWords(name: string) {
-  return wordsOf(name).filter((word) => word.length >= SURNAME_MIN);
-}
-
-function namesSurname(authors: string[], author: string) {
-  const surnames = new Set(author.split(",").map(surnameOf));
-  return authors.some((name) => nameWords(name).some((word) => surnames.has(word)));
 }
 
 function sameBookInCard(result: BookSearchResult, title: string, author: string) {

@@ -389,7 +389,11 @@ in steps, each on its own branch:
    edits the year beside the author with the pencil. Only in the panel; older books stay without
    a year until one is typed — [designs/book-year.md](designs/book-year.md),
    [features/books.md](features/books.md), [features/add-book.md](features/add-book.md)
-41. ⬜ The following steps: AI writes a series' annotation through "Fill empty fields with AI" in
+41. ✅ **A book already on the shelf, 2026-12-05** — the Add a book window says so for another
+   edition in the search, for a hand-typed title and author, and for a book of the found series
+   shelved outside it, naming and linking the shelf book; adding is never blocked —
+   [designs/add-duplicate-notice.md](designs/add-duplicate-notice.md), [features/add-book.md](features/add-book.md)
+42. ⬜ The following steps: AI writes a series' annotation through "Fill empty fields with AI" in
    series edit mode, with the same endpoint as step 33, merging the code step 33 repeats from
    the series lookup ([features/annotation-draft.md](features/annotation-draft.md), Trade-offs accepted);
    the rest to be planned
