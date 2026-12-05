@@ -48,9 +48,13 @@ shelf: [../designs/add-duplicate-notice.md](../designs/add-duplicate-notice.md).
   title. A title typed by hand, and any book saved without a series, keeps its title.
 - A book already on the shelf is said, never blocked: a search result of another edition, and a
   hand-typed title and author, get «В библиотеке уже есть «X»» (or «В вишлисте…») with the
-  shelf book linked, and still Have / Want; a book of the found series on the shelf outside the
-  reader's series shows "In your library" / "In your wishlist" as a link instead of Have /
-  Want, and is not added, cover-searched or expected. While saving the links are plain text.
+  shelf book linked, and still Have / Want. On step 2 a book of the found series on the shelf
+  outside the reader's series is held back only on a strong match, both surnames among the
+  other side's names: "In your library" / "In your wishlist" as a link instead of Have / Want,
+  and it is not added, cover-searched or expected. A weaker match (another script, or one name
+  word in common) gets the same note as step 1 and keeps Have / Want, so the reader decides.
+  A shelf link slides the window away before the book panel opens; while saving the links are
+  plain text.
 - Every search result links to its Google Books page, and the "Powered by Google" mark is shown
   beside the results (Google Books terms).
 - A cover of another book of the series is taken from Google only when the result's title and
@@ -96,13 +100,15 @@ shelf: [../designs/add-duplicate-notice.md](../designs/add-duplicate-notice.md).
   too; what is left must have a letter. A cut title equal to the series name or to another
   final title of the save goes back to its whole title, until none repeats. The series lookup
   is sent the result's `subtitle` too.
-- `lib/book-match.ts` — `findOnShelf(books, series, { title, subtitle?, authors }, foundSeries?)`:
-  titles equal after `titleKey` (`normalizeName` without punctuation), each also without the
+- `lib/book-match.ts` — `shelfMatcher(books, series)` returns
+  `(query: { title, subtitle?, authors }, foundSeries?) => { book, strong } | undefined`; it
+  keys the shelf once per `books` / `series` (each caller holds it in `useMemo`), so a keystroke
+  only keys the query. A match needs titles equal after `titleKey` (`normalizeName` without punctuation), each also without the
   shelf book's series name and the found series' name in front (`stripSeriesPrefix`), a title
   that is only that series name joined with its subtitle first (`wholeTitle`), and authors that
   agree as the cover card has them for an exact title: the shelf author's surname among the
-  result's name words (`namesSurname`), or another script. A library book wins over a wishlist
-  one. `titleKey`, `namesSurname` and the name helpers are shared with the cover card
+  result's name words (`namesSurname`), or another script. It is strong when the result's
+  surname is also among the shelf author's names. A strong match wins, then a library book. `titleKey`, `namesSurname` and the name helpers are shared with the cover card
   (`lib/series-covers.ts`). The shelf notes are `ShelfNote` and `ShelfMark` in
   `components/add/pick.tsx`; the manual form's note is a polite live region.
 - `components/add/slot-list.tsx` — the missing numbers of a series and "Wait for release".
@@ -216,7 +222,10 @@ toast.
 - **A shelf link leaves the window**, and Back opens an empty one. Notes look only at the first
   500 books, compare whole titles only («Последнее желание (сборник)» is not «Последнее
   желание»), and a series book found elsewhere on the shelf stays there: its number is a gap
-  until it is moved from the book panel. Another edition on the wishlist gets no "Have it now".
+  until it is moved from the book panel: "Add" does not move it, since an add never changes a
+  book already saved, and the link opens it for editing. A surname written first counts as a
+  first name, so such a match is only a note. Another edition on the wishlist gets no "Have it
+  now".
 - **Fractional numbers** (novellas such as #2.5) are offered as other books but never counted
   as missing.
 - **The old details step is gone**: format, status, rating, genres, tropes, links and the note

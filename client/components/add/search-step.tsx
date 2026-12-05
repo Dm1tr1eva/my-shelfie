@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BookCover } from "@/components/book-cover";
 import { ExternalLinkIcon, SearchIcon, XIcon } from "@/components/icons";
 import type { BookSearchResult } from "@/lib/book-search";
-import { findOnShelf } from "@/lib/book-match";
+import { shelfMatcher, type ShelfMatch, type ShelfQuery } from "@/lib/book-match";
 import type { Book, Ownership } from "@/lib/books";
-import { useSeriesList, type Series } from "@/lib/series";
+import { useSeriesList } from "@/lib/series";
 import { useT } from "@/lib/i18n";
 import { HaveWant, PILL, ShelfNote, pickFromResult, type Pick } from "./pick";
 import type { BookSearch } from "./use-book-search";
@@ -89,14 +89,12 @@ function ResultRow({
 }
 
 function ManualForm({
-  books,
-  series,
+  match,
   busy,
   onPick,
   onCancel,
 }: {
-  books: Book[];
-  series: Series[];
+  match: (query: ShelfQuery) => ShelfMatch | undefined;
   busy: boolean;
   onPick: (pick: Pick) => void;
   onCancel: () => void;
@@ -107,7 +105,7 @@ function ManualForm({
   const first = useRef<HTMLInputElement>(null);
   const ready = title.trim() !== "" && author.trim() !== "";
   const onShelf = ready
-    ? findOnShelf(books, series, { title: title.trim(), authors: [author.trim()] })
+    ? match({ title: title.trim(), authors: [author.trim()] })?.book
     : undefined;
 
   function pick(ownership: Ownership | null) {
@@ -184,6 +182,7 @@ export function SearchStep({
   const t = useT();
   const [manual, setManual] = useState(false);
   const { series } = useSeriesList();
+  const match = useMemo(() => shelfMatcher(books, series), [books, series]);
   const byVolume = new Map(
     books.filter((book) => book.googleVolumeId).map((book) => [book.googleVolumeId!, book]),
   );
@@ -263,9 +262,7 @@ export function SearchStep({
                   key={result.volumeId}
                   result={result}
                   existing={byVolume.get(result.volumeId)}
-                  similar={
-                    byVolume.has(result.volumeId) ? undefined : findOnShelf(books, series, result)
-                  }
+                  similar={byVolume.has(result.volumeId) ? undefined : match(result)?.book}
                   busy={busy}
                   onPick={onPick}
                   onMove={onMove}
@@ -294,13 +291,7 @@ export function SearchStep({
       {slotList}
 
       {manual ? (
-        <ManualForm
-          books={books}
-          series={series}
-          busy={busy}
-          onPick={onPick}
-          onCancel={() => setManual(false)}
-        />
+        <ManualForm match={match} busy={busy} onPick={onPick} onCancel={() => setManual(false)} />
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-dashed border-slate px-4 py-3">
           <p className="text-sm text-ink-soft">

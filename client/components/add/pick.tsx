@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { createContext, useContext } from "react";
 import { BookCover } from "@/components/book-cover";
 import type { BookSearchResult } from "@/lib/book-search";
 import type { PlannedBook } from "@/lib/add-books";
@@ -100,6 +101,8 @@ export function HaveWant({
   );
 }
 
+export const OpenShelfBook = createContext<((href: string) => void) | null>(null);
+
 function ShelfLink({
   book,
   busy,
@@ -109,9 +112,21 @@ function ShelfLink({
   busy: boolean;
   children: React.ReactNode;
 }) {
+  const open = useContext(OpenShelfBook);
+  const href = `/books/${book.id}`;
   if (busy) return <span>{children}</span>;
   return (
-    <Link href={`/books/${book.id}`} className="link">
+    <Link
+      href={href}
+      className="link"
+      onClick={(event) => {
+        if (!open || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) {
+          return;
+        }
+        event.preventDefault();
+        open(href);
+      }}
+    >
       {children}
     </Link>
   );

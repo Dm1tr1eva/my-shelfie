@@ -13,7 +13,7 @@ import { translateError } from "@/lib/i18n/server-errors";
 import { missingNumbers } from "@/lib/series-lookup";
 import { useSeriesList } from "@/lib/series";
 import { useRequireAuth } from "@/lib/use-require-auth";
-import { newBookFrom, type Pick } from "./pick";
+import { OpenShelfBook, newBookFrom, type Pick } from "./pick";
 import { PlaceStep } from "./place-step";
 import { SearchStep } from "./search-step";
 import { SlotList } from "./slot-list";
@@ -214,60 +214,69 @@ function AddWindow({
     </div>
   );
 
+  function openShelfBook(href: string) {
+    drawer.current?.(() => {
+      router.push(href);
+      return true;
+    });
+  }
+
   return (
-    <Drawer
-      ref={drawer}
-      centered
-      label={title}
-      header={header}
-      onClose={close}
-      beforeClose={() => !saving}
-      className="md:w-[600px] xl:w-[680px]"
-    >
-      {pick ? (
-        <PlaceStep
-          key={`${pick.title}|${pick.googleVolumeId ?? ""}`}
-          pick={pick}
-          series={series}
-          books={books}
-          saving={saving}
-          error={saveError}
-          covers={covers}
-          coverRequests={coverRequests}
-          onOwnership={(ownership) => setPick({ ...pick, ownership })}
-          onBack={() => setPick(null)}
-          onSave={(plan) => void commit(plan)}
-        />
-      ) : (
-        <>
-          <SearchStep
-            search={search}
+    <OpenShelfBook value={openShelfBook}>
+      <Drawer
+        ref={drawer}
+        centered
+        label={title}
+        header={header}
+        onClose={close}
+        beforeClose={() => !saving}
+        className="md:w-[600px] xl:w-[680px]"
+      >
+        {pick ? (
+          <PlaceStep
+            key={`${pick.title}|${pick.googleVolumeId ?? ""}`}
+            pick={pick}
+            series={series}
             books={books}
-            busy={saving}
-            slotNote={Boolean(slotSeries)}
-            slotChip={
-              slotSeries
-                ? {
-                    text: t("add.slot.chipNumbered", {
-                      title: slotSeries.title,
-                      number: slotNumber,
-                    }),
-                    onLeave: () => setSlotLeft(true),
-                  }
-                : undefined
-            }
-            slotList={
-              slotSeries && search.phase === "idle" ? (
-                <SlotList series={slotSeries} books={slotBooks} />
-              ) : undefined
-            }
-            onPick={choose}
-            onMove={(book) => void move(book)}
+            saving={saving}
+            error={saveError}
+            covers={covers}
+            coverRequests={coverRequests}
+            onOwnership={(ownership) => setPick({ ...pick, ownership })}
+            onBack={() => setPick(null)}
+            onSave={(plan) => void commit(plan)}
           />
-          {saveError && <div className="mt-4">{saveError}</div>}
-        </>
-      )}
-    </Drawer>
+        ) : (
+          <>
+            <SearchStep
+              search={search}
+              books={books}
+              busy={saving}
+              slotNote={Boolean(slotSeries)}
+              slotChip={
+                slotSeries
+                  ? {
+                      text: t("add.slot.chipNumbered", {
+                        title: slotSeries.title,
+                        number: slotNumber,
+                      }),
+                      onLeave: () => setSlotLeft(true),
+                    }
+                  : undefined
+              }
+              slotList={
+                slotSeries && search.phase === "idle" ? (
+                  <SlotList series={slotSeries} books={slotBooks} />
+                ) : undefined
+              }
+              onPick={choose}
+              onMove={(book) => void move(book)}
+            />
+            {saveError && <div className="mt-4">{saveError}</div>}
+          </>
+        )}
+      </Drawer>
+    </OpenShelfBook>
   );
 }
 

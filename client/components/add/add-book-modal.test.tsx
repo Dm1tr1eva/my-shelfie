@@ -1943,6 +1943,69 @@ describe("a book already on the shelf", () => {
     expect(searchedFor("Третья книга Ли Бардуго")).toHaveLength(0);
   });
 
+  it("keeps Have and Want for a book of the found series matched only through another script, names the shelf book, and adds it when marked", async () => {
+    world.books = [book({ id: "latin", title: "Продажное королевство", author: "Leigh Bardugo" })];
+    show();
+    await searchAndPick();
+
+    const others = await screen.findByRole("region", {
+      name: "Other books of the series · mark what you have",
+    });
+    const second = within(others).getByText("Продажное королевство").closest("li")!;
+    expect(within(second).getByText(/Your library already has/)).toBeInTheDocument();
+    expect(within(second).getByRole("link", { name: "“Продажное королевство”" })).toHaveAttribute(
+      "href",
+      "/books/latin",
+    );
+    const choice = within(second).getByRole("group", { name: "Продажное королевство" });
+    fireEvent.click(within(choice).getByRole("button", { name: "Have" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 3 books" }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/new-series"));
+    expect(
+      sent("POST", "/api/books").map((call) => (call.body as { title: string }).title),
+    ).toContain("Продажное королевство");
+  });
+
+  it("keeps Have and Want when only a first name agrees with the shelf book's author", async () => {
+    world.books = [book({ id: "maria", title: "Продажное королевство", author: "Иванова Мария" })];
+    show();
+    await pickTitled("Шестерка воронов", "Мария Петрова");
+
+    const others = await screen.findByRole("region", {
+      name: "Other books of the series · mark what you have",
+    });
+    const second = within(others).getByText("Продажное королевство").closest("li")!;
+    expect(
+      within(second).getByRole("link", { name: "“Продажное королевство”" }),
+    ).toBeInTheDocument();
+    expect(
+      within(second).getByRole("group", { name: "Продажное королевство" }),
+    ).toBeInTheDocument();
+    expect(within(second).queryByRole("link", { name: "In your library" })).not.toBeInTheDocument();
+  });
+
+  it("slides the window away before opening the shelf book a note links to", async () => {
+    const animations = pretendAnimations();
+    world.books = [book({ id: "mine", title: "Шестёрка воронов", author: "Ли Бардуго" })];
+    show();
+    const dialog = await screen.findByRole("dialog");
+    const box = await screen.findByRole("searchbox", { name: "Search Google Books" });
+    fireEvent.change(box, { target: { value: "шестерка" } });
+    const row = (await screen.findByText("Шестерка воронов")).closest("li")!;
+
+    const link = within(row).getByRole("link", { name: "“Шестёрка воронов”" });
+    fireEvent.click(link, { ctrlKey: true });
+    expect(dialog.className).not.toContain("animate-pop-out");
+    fireEvent.click(link);
+
+    await waitFor(() => expect(dialog.className).toContain("animate-pop-out"));
+    expect(router.push).not.toHaveBeenCalled();
+    finishAnimation(dialog);
+    expect(router.push).toHaveBeenCalledWith("/books/mine");
+    animations.mockRestore();
+  });
+
   it("leaves a shelf link inert while the window is saving", async () => {
     let finish: (value?: unknown) => void = () => {};
     world.books = [book({ id: "crooked", title: "Продажное королевство", author: "Ли Бардуго" })];

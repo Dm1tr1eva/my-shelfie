@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BookCover } from "@/components/book-cover";
 import { LookupSources } from "@/components/lookup-sources";
 import { Select } from "@/components/select";
 import type { AddPlan, PlannedBook } from "@/lib/add-books";
-import { findOnShelf } from "@/lib/book-match";
+import { shelfMatcher, type ShelfMatch } from "@/lib/book-match";
 import type { Book, NewBook, Ownership } from "@/lib/books";
 import { useT } from "@/lib/i18n";
 import { useDomain } from "@/lib/i18n/domain";
@@ -19,7 +19,7 @@ import {
   type LookupResult,
 } from "@/lib/series-lookup";
 import type { ExpectedBook, Series } from "@/lib/series";
-import { HaveWant, PickRow, ShelfMark, authorOf, newBookFrom, type Pick } from "./pick";
+import { HaveWant, PickRow, ShelfMark, ShelfNote, authorOf, newBookFrom, type Pick } from "./pick";
 import { useSeriesCovers, type CoverMemory, type CoverRequests } from "./use-series-covers";
 
 type Lookup =
@@ -250,20 +250,20 @@ export function PlaceStep({
   const showCard = confident && lookup.state === "done";
   const showWhere = lookup.state !== "loading" && (!showCard || choice === "other");
   const others = found ? found.series.books.filter((book) => book.number !== found.number) : [];
-  const outsideOwn = books.filter((book) => !own || book.seriesId !== own.id);
-  const shelved = new Map(
-    others.flatMap((book): [number, Book][] => {
+  const match = useMemo(() => shelfMatcher(books, series), [books, series]);
+  const matched = new Map(
+    others.flatMap((book): [number, ShelfMatch][] => {
       if (!found || ownNumbers.has(book.number)) return [];
-      const match = findOnShelf(
-        outsideOwn,
-        series,
+      const shelfMatch = match(
         { title: book.title, authors: pick.authors },
         found.series.name,
+        own?.id,
       );
-      return match ? [[book.number, match]] : [];
+      return shelfMatch ? [[book.number, shelfMatch]] : [];
     }),
   );
-  const onShelf = (number: number) => ownNumbers.has(number) || shelved.has(number);
+  const onShelf = (number: number) =>
+    ownNumbers.has(number) || Boolean(matched.get(number)?.strong);
   const coverTitles =
     showCard && choice === "this"
       ? others.filter((book) => !onShelf(book.number)).map((book) => book.title)
@@ -458,12 +458,17 @@ export function PlaceStep({
                 <div className="min-w-0">
                   <p className="font-semibold leading-snug">{book.title}</p>
                   <EditionNote book={book} />
+                  {matched.get(book.number)?.strong === false && (
+                    <p className="text-sm text-ink-soft">
+                      <ShelfNote book={matched.get(book.number)!.book} busy={saving} />
+                    </p>
+                  )}
                 </div>
                 <div className="col-start-3 sm:col-start-4 sm:row-start-1">
                   {ownNumbers.has(book.number) ? (
                     <span className="text-sm text-muted">{t("add.place.onShelf")}</span>
-                  ) : shelved.has(book.number) ? (
-                    <ShelfMark book={shelved.get(book.number)!} busy={saving} />
+                  ) : matched.get(book.number)?.strong ? (
+                    <ShelfMark book={matched.get(book.number)!.book} busy={saving} />
                   ) : (
                     <HaveWant
                       value={markOf(book)}

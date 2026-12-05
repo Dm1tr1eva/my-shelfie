@@ -36,9 +36,14 @@ export function namesSurname(authors: string[], author: string) {
   return authors.some((name) => nameWords(name).some((word) => surnames.has(word)));
 }
 
-function sameAuthor(authors: string[], author: string) {
-  if (authors.length === 0) return false;
-  return namesSurname(authors, author) || isCyrillic(authors.join(" ")) !== isCyrillic(author);
+type AuthorNames = { surnames: string[]; words: Set<string>; cyrillic: boolean };
+
+function authorNames(names: string[]): AuthorNames {
+  return {
+    surnames: names.map(surnameOf).filter((word): word is string => Boolean(word)),
+    words: new Set(names.flatMap(nameWords)),
+    cyrillic: isCyrillic(names.join(" ")),
+  };
 }
 
 function titleKeys(title: string, seriesNames: string[]) {
@@ -55,21 +60,66 @@ function queryTitle(query: ShelfQuery, seriesNames: string[]) {
   );
 }
 
-export function findOnShelf(
-  books: Book[],
-  series: Series[],
-  query: ShelfQuery,
-  foundSeries?: string,
-) {
+export type ShelfMatch = { book: Book; strong: boolean };
+
+export function shelfMatcher(books: Book[], series: Series[]) {
   const names = new Map(series.map((item) => [item.id, item.title]));
-  const matches = books.filter((book) => {
+  const shelf = books.map((book) => {
     const own = book.seriesId ? names.get(book.seriesId) : undefined;
-    const seriesNames = [own, foundSeries].filter((name): name is string => Boolean(name));
-    const shelfKeys = titleKeys(book.title, seriesNames);
-    const sameTitle = [...titleKeys(queryTitle(query, seriesNames), seriesNames)].some((key) =>
-      shelfKeys.has(key),
-    );
-    return sameTitle && sameAuthor(query.authors, book.author);
+    return {
+      book,
+      own,
+      keys: titleKeys(book.title, own ? [own] : []),
+      author: authorNames(book.author.split(",")),
+    };
   });
-  return matches.find((book) => book.ownership === "owned") ?? matches[0];
+  const strippedBy = new Map<string, string[]>();
+
+  function strippedKeys(found: string) {
+    const known = strippedBy.get(found);
+    if (known) return known;
+    const keys = books.map((book) => titleKey(stripSeriesPrefix(book.title, found)));
+    strippedBy.set(found, keys);
+    return keys;
+  }
+
+  return (
+    query: ShelfQuery,
+    foundSeries?: string,
+    exceptSeriesId?: string,
+  ): ShelfMatch | undefined => {
+    if (query.authors.length === 0) return undefined;
+    const asked = authorNames(query.authors);
+    const found = foundSeries ? strippedKeys(foundSeries) : undefined;
+    const askedKeys = new Map<string, Set<string>>();
+
+    function askedFor(seriesNames: string[]) {
+      const id = JSON.stringify(seriesNames);
+      const known = askedKeys.get(id);
+      if (known) return known;
+      const keys = titleKeys(queryTitle(query, seriesNames), seriesNames);
+      askedKeys.set(id, keys);
+      return keys;
+    }
+
+    const matches = shelf.flatMap((entry, index): ShelfMatch[] => {
+      if (exceptSeriesId && entry.book.seriesId === exceptSeriesId) return [];
+      const seriesNames = [entry.own, foundSeries].filter((name): name is string => Boolean(name));
+      const sameTitle = [...askedFor(seriesNames)].some(
+        (key) => entry.keys.has(key) || found?.[index] === key,
+      );
+      if (!sameTitle) return [];
+      const named = entry.author.surnames.some((surname) => asked.words.has(surname));
+      if (!named && asked.cyrillic === entry.author.cyrillic) return [];
+      const namesBack = asked.surnames.some((surname) => entry.author.words.has(surname));
+      return [{ book: entry.book, strong: named && namesBack }];
+    });
+    const owned = (match: ShelfMatch) => match.book.ownership === "owned";
+    return (
+      matches.find((match) => match.strong && owned(match)) ??
+      matches.find((match) => match.strong) ??
+      matches.find(owned) ??
+      matches[0]
+    );
+  };
 }

@@ -391,7 +391,8 @@ in steps, each on its own branch:
    [features/books.md](features/books.md), [features/add-book.md](features/add-book.md)
 41. ✅ **A book already on the shelf, 2026-12-05** — the Add a book window says so for another
    edition in the search, for a hand-typed title and author, and for a book of the found series
-   shelved outside it, naming and linking the shelf book; adding is never blocked —
+   shelved outside it, naming and linking the shelf book; adding is never blocked, and step 2
+   holds a series book back only when title and both surnames agree —
    [designs/add-duplicate-notice.md](designs/add-duplicate-notice.md), [features/add-book.md](features/add-book.md)
 42. ⬜ The following steps: AI writes a series' annotation through "Fill empty fields with AI" in
    series edit mode, with the same endpoint as step 33, merging the code step 33 repeats from
