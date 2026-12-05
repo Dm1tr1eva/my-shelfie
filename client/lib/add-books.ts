@@ -128,10 +128,11 @@ export function useAddBooks() {
 
   const undo = useCallback(
     async (added: Added) => {
+      const deleted = added.createdSeriesId && seriesPath(added.createdSeriesId);
       try {
         await removeAdded(added);
       } finally {
-        await mutate(isLibraryKey);
+        await mutate((key) => isLibraryKey(key) && key !== deleted);
       }
     },
     [mutate],

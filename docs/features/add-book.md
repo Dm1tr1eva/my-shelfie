@@ -153,7 +153,9 @@ Undo for ten seconds; the toast waits while the pointer or the keyboard focus is
 back to the page the window was opened from (`router.back()`, since the replaced entry sits right
 after it), or to `/library` after a direct visit, but only while the reader is still on the page
 the add sent them to; after they have moved on, Undo removes the books and leaves them where they
-are. Moving a wishlist book to the library keeps the window open and has the same ten-second
+are. Undo refetches the library keys but not the series it has just deleted, so
+the series page under the toast stays as it was until it is left instead of saying "Series not
+found" for a moment; a later visit to that address asks again and gets the 404. Moving a wishlist book to the library keeps the window open and has the same ten-second
 toast.
 
 ## Trade-offs accepted

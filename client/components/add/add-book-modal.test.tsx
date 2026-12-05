@@ -17,6 +17,7 @@ import {
   series,
   type Call,
 } from "@/test/helpers";
+import { SeriesPage } from "@/components/series-page";
 import { AddBookModal, type CloseBy } from "./add-book-modal";
 
 const route = vi.hoisted(() => ({ params: new URLSearchParams(), pathname: "/add" }));
@@ -129,6 +130,12 @@ function serve() {
       return { status: 500, body: { error: "Failed to build the list" } };
     }
     if (method === "GET" && path === "/api/series") return { body: { series: world.series } };
+    if (method === "GET" && path.startsWith("/api/series/")) {
+      const found = world.series.find((item) => path === `/api/series/${item.id}`);
+      return found
+        ? { body: { series: found, books: [] } }
+        : { status: 404, body: { error: "Series not found" } };
+    }
     if (method === "POST" && path === "/api/series/lookup")
       return typeof world.lookup === "function" ? world.lookup(body) : world.lookup;
     if (method === "POST" && path === "/api/series") {
@@ -151,6 +158,9 @@ function serve() {
       return { body: book({ id: path.split("/").pop(), ...(body as Partial<Book>) }) };
     }
     if (method === "DELETE") {
+      if (!world.failDeletes && path.startsWith("/api/series/")) {
+        world.series = world.series.filter((item) => path !== `/api/series/${item.id}`);
+      }
       return world.failDeletes || (world.failDeleteOf && path.endsWith(`/${world.failDeleteOf}`))
         ? { status: 500, body: { error: "Failed to delete book" } }
         : { status: 204 };
@@ -159,10 +169,11 @@ function serve() {
   });
 }
 
-function show(closeBy: CloseBy = "back") {
+function show(closeBy: CloseBy = "back", page?: React.ReactNode) {
   serve();
   return renderApp(
     <>
+      {page}
       <AddBookModal closeBy={closeBy} />
       <FlashToast />
     </>,
@@ -578,6 +589,25 @@ describe("the Add a book window", () => {
     expect(sent("DELETE", "/api/books/new-book-1")).toHaveLength(1);
     expect(sent("DELETE", "/api/books/new-book-2")).toHaveLength(1);
     expect(sent("DELETE", "/api/series/new-series")).toHaveLength(1);
+  });
+
+  it("keeps the new series' page as it was while Undo deletes the series and goes back", async () => {
+    world.keepCreatedSeries = true;
+    show("back", <SeriesPage id="new-series" />);
+    await searchAndPick();
+    fireEvent.click(await screen.findByRole("button", { name: "Add 2 books" }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/series/new-series"));
+    window.history.replaceState({}, "", "/series/new-series");
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Шестерка воронов" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+
+    await waitFor(() => expect(router.back).toHaveBeenCalledOnce());
+    await act(async () => {});
+    expect(sent("DELETE", "/api/series/new-series")).toHaveLength(1);
+    expect(screen.queryByText("Series not found")).not.toBeInTheDocument();
   });
 
   it("returns to the library on Undo after a direct visit to /add", async () => {
@@ -1469,6 +1499,7 @@ describe("where the window goes after adding", () => {
     finishAnimation(dialog);
 
     expect(router.replace).toHaveBeenCalledWith("/wishlist?section=standalone");
+    expect(dialog.className).toContain("animate-pop-out");
     expect(await screen.findByRole("button", { name: "Undo" })).toBeInTheDocument();
     animations.mockRestore();
   });
