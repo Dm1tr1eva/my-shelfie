@@ -82,12 +82,13 @@ is counted); `503` "Annotation drafts are not configured" (no key; not counted).
   then saves the field; if the save fails, the text stays in the field with the field's usual
   error toast and Retry, exactly as typed text does. Keeping the panel open would offer ✓ again
   and append the same text twice.
-- **Duplication with series lookup, to merge after step 32**: about 15 lines of the suggestion
+- **Duplication with series lookup, to merge in step 38**: about 15 lines of the suggestion
   panel repeat `series-ai-fill.tsx`; about 35 lines of `annotationDraft/answer.js` (URL
   matching, reading the JSON object) repeat the series lookup's `answer.js`; about 30 lines of
   the adapter (the client, the search tool, the error wrapping) and the usage day and expiry in
-  the service repeat their series lookup twins. Step 32 is changing those files now; merging
-  first would collide. The plan is in [ADR 0002](../adr/0002-annotation-drafts-use-lookup-helpers.md).
+  the service repeat their series lookup twins. Step 32 was changing those files while this was
+  built; it has landed, and the merge comes with the series annotation (ROADMAP, step 38). The
+  plan is in [ADR 0002](../adr/0002-annotation-drafts-use-lookup-helpers.md).
 - **A title or author over 200 characters gets no draft**: the endpoint answers `400`, while a
   book's own title and author have no such limit. Titles from Google Books stay far below it,
   and a hand-typed one that long is not a real case yet.
