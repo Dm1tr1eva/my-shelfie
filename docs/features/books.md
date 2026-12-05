@@ -321,7 +321,9 @@ client.
     before that save (a value that was empty is cleared) and says "Change undone". A failed save
     puts a choice back as it was, leaves typed text in its field and shows an error toast that
     stays, with Retry. Closing the panel first sends any field still being edited (an unsaved
-    quote form included) and waits; if that fails the panel stays open with the error. Leaving
+    quote form included) and waits; if that fails the panel stays open with the error. A rename
+    left by clicking Close is one change with one Undo: the save its fields sent on leaving is
+    awaited, not sent again field by field. Leaving
     it another way (the browser's Back, a link) sends such a field as the panel goes; a
     cancelled quote form is dropped. A text typed again after an Undo is sent again, even when
     it equals what was saved before. After a

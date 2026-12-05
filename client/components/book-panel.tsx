@@ -127,30 +127,15 @@ function TitleBlock({ book, save }: { book: Book; save: SaveBook }) {
     coverButton.current?.focus();
   }, [choosingCover]);
 
-  const commitTitle = useCallback(
-    (text: string) =>
-      text.trim() === ""
-        ? Promise.resolve(true)
-        : save({ title: text.trim() }, { optimistic: false }),
-    [save],
-  );
-  const commitAuthor = useCallback(
-    (text: string) =>
-      text.trim() === ""
-        ? Promise.resolve(true)
-        : save({ author: text.trim() }, { optimistic: false }),
-    [save],
-  );
-  const commitYear = useCallback(
-    (text: string) => {
-      const year = parseYear(text);
-      return year === undefined ? Promise.resolve(true) : save({ year }, { optimistic: false });
-    },
-    [save],
-  );
-  const title = useDraft("title", book.title, commitTitle);
-  const author = useDraft("author", book.author, commitAuthor);
-  const year = useDraft("year", yearText(book), commitYear);
+  const renameSave = useRef<{ changes: string; done: Promise<boolean> } | null>(null);
+
+  useEffect(() => {
+    renameSave.current = null;
+  }, [book.title, book.author, book.year]);
+
+  const title = useDraft("title", book.title, saveRename);
+  const author = useDraft("author", book.author, saveRename);
+  const year = useDraft("year", yearText(book), saveRename);
   const titleError = t("book.panel.titleRequired");
   const yearError = t("book.panel.yearInvalid", { min: YEAR_MIN, max: YEAR_MAX });
 
@@ -168,19 +153,32 @@ function TitleBlock({ book, save }: { book: Book; save: SaveBook }) {
     return true;
   }
 
-  async function finishRenaming(refocus: boolean) {
-    const titleWrong = refuseEmptyTitle();
-    const yearWrong = refuseWrongYear();
-    if ((titleWrong || yearWrong) && refocus) return;
+  function saveRename(): Promise<boolean> {
     const nextTitle = title.value.trim();
     const nextAuthor = author.value.trim();
     const nextYear = parseYear(year.value);
     const changes: BookChanges = {
-      ...(!titleWrong && nextTitle !== book.title && { title: nextTitle }),
+      ...(nextTitle !== "" && nextTitle !== book.title && { title: nextTitle }),
       ...(nextAuthor !== "" && nextAuthor !== book.author && { author: nextAuthor }),
       ...(nextYear !== undefined && nextYear !== (book.year ?? null) && { year: nextYear }),
     };
-    if (Object.keys(changes).length > 0 && !(await save(changes, { optimistic: false }))) return;
+    if (Object.keys(changes).length === 0) return Promise.resolve(true);
+    const key = JSON.stringify(changes);
+    if (renameSave.current?.changes === key) return renameSave.current.done;
+    const done = save(changes, { optimistic: false });
+    const attempt = { changes: key, done };
+    renameSave.current = attempt;
+    void done.then((ok) => {
+      if (!ok && renameSave.current === attempt) renameSave.current = null;
+    });
+    return done;
+  }
+
+  async function finishRenaming(refocus: boolean) {
+    const titleWrong = refuseEmptyTitle();
+    const yearWrong = refuseWrongYear();
+    if ((titleWrong || yearWrong) && refocus) return;
+    if (!(await saveRename())) return;
     if (!titleWrong) setTitleRefused(false);
     if (!yearWrong) setYearRefused(false);
     title.setEditing(false);

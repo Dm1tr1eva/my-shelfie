@@ -1975,6 +1975,79 @@ describe("BookPanel", () => {
       expect(calls.filter((call) => call.method === "PATCH")).toEqual([]);
     });
 
+    it("saves a rename left by clicking Close once, and undoes all of it in one step", async () => {
+      const calls = await open(book({ id: "b1", title: "Ash", author: "A. Writer", year: 2023 }));
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const title = screen.getByRole("textbox", { name: "Title" });
+      const author = screen.getByRole("textbox", { name: "Author" });
+      const year = screen.getByRole("textbox", { name: "Year" });
+      fireEvent.focus(title);
+      fireEvent.change(title, { target: { value: "Ember" } });
+      fireEvent.focus(author);
+      fireEvent.change(author, { target: { value: "B. Writer" } });
+      fireEvent.focus(year);
+      fireEvent.change(year, { target: { value: "2019" } });
+
+      const close = screen.getByRole("button", { name: "Close" });
+      fireEvent.blur(year, { relatedTarget: close });
+      fireEvent.click(close);
+
+      await waitFor(() => expect(router.back).toHaveBeenCalledOnce());
+      await later(60);
+      expect(patches(calls)).toEqual([{ title: "Ember", author: "B. Writer", year: 2019 }]);
+
+      fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+      await waitFor(() =>
+        expect(patches(calls)).toEqual([
+          { title: "Ember", author: "B. Writer", year: 2019 },
+          { title: "Ash", author: "A. Writer", year: 2023 },
+        ]),
+      );
+    });
+
+    it("renames to the same title again after an Undo", async () => {
+      const calls = await open(book({ id: "b1", title: "Ash", author: "A. Writer" }));
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const title = screen.getByRole("textbox", { name: "Title" });
+      fireEvent.focus(title);
+      fireEvent.change(title, { target: { value: "Ember" } });
+      fireEvent.keyDown(title, { key: "Enter" });
+      expect(await screen.findByRole("heading", { name: "Ember" })).toBeInTheDocument();
+      fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+      expect(await screen.findByRole("heading", { name: "Ash" })).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const again = screen.getByRole("textbox", { name: "Title" });
+      fireEvent.focus(again);
+      fireEvent.change(again, { target: { value: "Ember" } });
+      fireEvent.keyDown(again, { key: "Enter" });
+
+      expect(await screen.findByRole("heading", { name: "Ember" })).toBeInTheDocument();
+      expect(patches(calls)).toEqual([{ title: "Ember" }, { title: "Ash" }, { title: "Ember" }]);
+    });
+
+    it("sends a rename again with Enter after it failed to save", async () => {
+      let failures = 1;
+      const calls = await open(book({ id: "b1", title: "Ash", author: "A. Writer" }), {
+        onPatch: () => {
+          if (failures === 0) return undefined;
+          failures -= 1;
+          return { status: 500, body: { error: "Failed to update book" } };
+        },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const title = screen.getByRole("textbox", { name: "Title" });
+      fireEvent.focus(title);
+      fireEvent.change(title, { target: { value: "Ember" } });
+      fireEvent.keyDown(title, { key: "Enter" });
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+
+      fireEvent.keyDown(title, { key: "Enter" });
+
+      expect(await screen.findByRole("heading", { name: "Ember" })).toBeInTheDocument();
+      expect(patches(calls)).toEqual([{ title: "Ember" }, { title: "Ember" }]);
+    });
+
     it("brings the year back with Escape", async () => {
       const calls = await open(book({ id: "b1", title: "Ash", author: "A. Writer", year: 2023 }));
       fireEvent.click(screen.getByRole("button", { name: "Rename" }));
