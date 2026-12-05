@@ -2005,6 +2005,62 @@ describe("BookPanel", () => {
       );
     });
 
+    it("stays open with the error when the rename sent on leaving for Close fails", async () => {
+      const calls = await open(book({ id: "b1", title: "Ash", author: "A. Writer" }), {
+        onPatch: () => ({ status: 500, body: { error: "Failed to update book" } }),
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const title = screen.getByRole("textbox", { name: "Title" });
+      fireEvent.focus(title);
+      fireEvent.change(title, { target: { value: "Ember" } });
+
+      const close = screen.getByRole("button", { name: "Close" });
+      fireEvent.blur(title, { relatedTarget: close });
+      fireEvent.click(close);
+
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+      await later(60);
+      expect(router.back).not.toHaveBeenCalled();
+      expect(patches(calls)).toEqual([{ title: "Ember" }]);
+    });
+
+    it("sends a title typed while the rename before it is still saving", async () => {
+      const calls = await open(book({ id: "b1", title: "Ash", author: "A. Writer" }));
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const title = screen.getByRole("textbox", { name: "Title" });
+      fireEvent.focus(title);
+      fireEvent.change(title, { target: { value: "Ember" } });
+      fireEvent.blur(title, { relatedTarget: document.body });
+      fireEvent.focus(title);
+      fireEvent.change(title, { target: { value: "Embers" } });
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+      await waitFor(() => expect(router.back).toHaveBeenCalledOnce());
+      await later(60);
+      expect(patches(calls)).toEqual([{ title: "Ember" }, { title: "Embers" }]);
+    });
+
+    it("gives the same year again after an Undo", async () => {
+      const calls = await open(book({ id: "b1", title: "Ash", author: "A. Writer", year: 2023 }));
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const year = screen.getByRole("textbox", { name: "Year" });
+      fireEvent.focus(year);
+      fireEvent.change(year, { target: { value: "2019" } });
+      fireEvent.keyDown(year, { key: "Enter" });
+      expect(await screen.findByText("A. Writer · 2019")).toBeInTheDocument();
+      fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+      expect(await screen.findByText("A. Writer · 2023")).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const again = screen.getByRole("textbox", { name: "Year" });
+      fireEvent.focus(again);
+      fireEvent.change(again, { target: { value: "2019" } });
+      fireEvent.keyDown(again, { key: "Enter" });
+
+      expect(await screen.findByText("A. Writer · 2019")).toBeInTheDocument();
+      expect(patches(calls)).toEqual([{ year: 2019 }, { year: 2023 }, { year: 2019 }]);
+    });
+
     it("renames to the same title again after an Undo", async () => {
       const calls = await open(book({ id: "b1", title: "Ash", author: "A. Writer" }));
       fireEvent.click(screen.getByRole("button", { name: "Rename" }));
