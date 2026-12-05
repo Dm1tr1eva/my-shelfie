@@ -183,7 +183,7 @@ in steps, each on its own branch:
    [designs/v3-home-stats-api.md](designs/v3-home-stats-api.md),
    [features/home-stats.md](features/home-stats.md)
 6. ✅ **Wishlist, 2026-11-26** — `GET /api/wishlist` answers three groups (Continue a series,
-   New series, Standalone books) ordered by desire (newest first since step 35), each series row with its segments and
+   New series, Standalone books) ordered by desire (newest first since step 36), each series row with its segments and
    cover, each row with the values the browser filters on; gaps are filled no further than 999.
    `/wishlist` draws them as rows with a desire pill that cycles (one `PATCH` once the taps
    stop, rows keep their order until the next load), the library's search, filter panel and
