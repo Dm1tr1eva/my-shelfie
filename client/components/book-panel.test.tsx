@@ -733,7 +733,7 @@ describe("BookPanel", () => {
     const GOOGLE_COVER = "https://books.google.com/books/content?id=vol1&zoom=1&edge=curl";
 
     function loadCoverAt(width: number, height: number) {
-      const image = screen.getByRole("dialog", { name: "Ash" }).querySelector("img")!;
+      const image = screen.getAllByRole("dialog", { name: "Ash" })[0].querySelector("img")!;
       Object.defineProperty(image, "naturalWidth", { value: width, configurable: true });
       Object.defineProperty(image, "naturalHeight", { value: height, configurable: true });
       fireEvent.load(image);
@@ -757,6 +757,45 @@ describe("BookPanel", () => {
       expect(screen.getAllByRole("dialog", { name: "Ash" })).toHaveLength(1);
       expect(enlarge).toHaveFocus();
       expect(router.back).not.toHaveBeenCalled();
+    });
+
+    it("keeps the enlarged cover open when the book's cover changes meanwhile, and gives the focus back on closing", async () => {
+      let current = book({ id: "b1", title: "Ash", coverUrl: GOOGLE_COVER });
+      mockApi(({ path }) => {
+        if (path === "/api/books/b1") return { body: current };
+        if (path === "/api/series") return { body: { series: [] } };
+        if (path === "/api/progress") return { body: { entries: [] } };
+        if (path.startsWith("/api/books?")) return booksResponse([current]);
+      });
+      render(
+        <SWRConfig
+          value={{ provider: () => new Map(), dedupingInterval: 0, focusThrottleInterval: 0 }}
+        >
+          <AuthProvider>
+            <BookPanel id="b1" closeBy="back" />
+          </AuthProvider>
+        </SWRConfig>,
+      );
+      await screen.findByRole("heading", { name: "Ash" });
+      loadCoverAt(400, 600);
+      const enlarge = screen.getByRole("button", { name: "Open the cover larger" });
+      enlarge.focus();
+      fireEvent.click(enlarge);
+
+      current = { ...current, coverUrl: "https://books.google.com/books/content?id=vol2&zoom=1" };
+      act(() => {
+        window.dispatchEvent(new Event("focus"));
+      });
+      const panelCover = () =>
+        screen.getAllByRole("dialog", { name: "Ash" })[0].querySelector("img")!;
+      await waitFor(() => expect(panelCover().getAttribute("src")).toContain("id=vol2"));
+
+      expect(screen.getAllByRole("dialog", { name: "Ash" })).toHaveLength(2);
+      loadCoverAt(400, 600);
+      fireEvent.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
+      await act(() => later(50));
+      expect(screen.getAllByRole("dialog", { name: "Ash" })).toHaveLength(1);
+      expect(enlarge).toHaveFocus();
     });
 
     it("does not offer a cover that fell back to Google's small image", async () => {

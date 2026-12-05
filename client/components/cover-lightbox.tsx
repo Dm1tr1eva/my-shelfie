@@ -61,6 +61,7 @@ export function CoverLightbox({
       onKeyDown={onKeyDown}
       onClick={(event) => {
         event.stopPropagation();
+        if (event.detail > 1) return;
         leave();
       }}
       onAnimationEnd={onAnimationEnd}
@@ -97,7 +98,7 @@ export function CoverLightbox({
         ref={close}
         type="button"
         aria-label={t("shell.close")}
-        className="btn-round absolute right-4 top-4"
+        className="btn-round absolute right-4 top-4 focus-visible:outline-page"
       >
         <XIcon size={18} />
       </button>

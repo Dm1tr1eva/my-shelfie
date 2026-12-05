@@ -62,10 +62,17 @@ describe("CoverLightbox", () => {
     open();
     const close = screen.getByRole("button", { name: "Close" });
 
-    fireEvent.keyDown(close, { key: "Tab" });
+    expect(fireEvent.keyDown(close, { key: "Tab" })).toBe(false);
     expect(close).toHaveFocus();
-    fireEvent.keyDown(close, { key: "Tab", shiftKey: true });
+    expect(fireEvent.keyDown(close, { key: "Tab", shiftKey: true })).toBe(false);
     expect(close).toHaveFocus();
+  });
+
+  it("rings Close in a light colour, since the navy ring would vanish on the dark scrim", () => {
+    render(<Harness />);
+    open();
+
+    expect(screen.getByRole("button", { name: "Close" })).toHaveClass("focus-visible:outline-page");
   });
 
   it("shows the cover it already has at once and the enlarged one over it once that has loaded", () => {
@@ -110,6 +117,17 @@ describe("CoverLightbox", () => {
     expect(onClose).toHaveBeenCalledOnce();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(opener).toHaveFocus();
+  });
+
+  it("stays open when the second click of the double-click that opened it lands on it", () => {
+    const onClose = vi.fn();
+    render(<Harness onClose={onClose} />);
+    open();
+
+    fireEvent.click(images()[0], { detail: 2 });
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("keeps Escape from reaching anything underneath, even when the focus has left the lightbox", () => {

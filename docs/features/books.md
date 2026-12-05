@@ -370,8 +370,11 @@ client.
   pasted link is a plain image. The lightbox is a `dialog` named after the book, portalled at
   `z-[55]` over the panel on `bg-scrim-strong`: the loaded `w400` image at once, the `w800-h1200`
   one fading in over it (an error keeps the first), `min(70dvh, (100vw − 2rem) × 1.5)` high.
-  The focus goes to Close and Tab keeps it there; ×, Escape and a click anywhere (the image
-  included) close it with a fade and a pop, and the focus returns to the cover.
+  The focus goes to Close, ringed in `outline-page` on the dark scrim, and Tab keeps it there;
+  ×, Escape and a click anywhere (the image included) close it with a fade and a pop, and the
+  focus returns to the cover. The second click of the double-click that opened it
+  (`event.detail > 1`) does not close it. It shows the cover it was opened with: if the book's
+  cover changes meanwhile (a refetch on focus), it stays open until closed.
 - `/series/[id]` — `components/series-page.tsx`, the v3 series page described in
   [series.md](series.md). `/next`, the old Next to buy, redirects permanently to `/wishlist`
   since the v3 Wishlist step
@@ -436,6 +439,10 @@ both the filter every query uses and the sort `GET /` applies.
   titles («Тёмные руны») with the author's other books only; the card shows them with a note
   rather than nothing, and the reader decides. An edition under another title (the US "Sorcerer's
   Stone") is not called this book while another result is.
+- **Closing the lightbox before a changed cover has loaded loses the focus.** The cover button
+  stays while the lightbox is open, so the focus has somewhere to return; once closed it goes
+  until the new cover's large image passes, and the focus lands on the page. It takes a cover
+  changed on another device in the seconds the lightbox is open.
 - **A link that loads as an image is a cover.** Nothing checks its size or type, and a host that
   later blocks hotlinking shows a broken image, as any stored link would.
 

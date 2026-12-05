@@ -107,7 +107,7 @@ function TitleBlock({ book, save }: { book: Book; save: SaveBook }) {
   const [titleRefused, setTitleRefused] = useState(false);
   const [choosingCover, setChoosingCover] = useState(false);
   const [largeCover, setLargeCover] = useState<LargeCover | null>(null);
-  const [enlarged, setEnlarged] = useState(false);
+  const [opened, setOpened] = useState<LargeCover | null>(null);
   const pencil = useRef<HTMLButtonElement>(null);
   const coverButton = useRef<HTMLButtonElement>(null);
   const refocusCover = useRef(false);
@@ -187,20 +187,16 @@ function TitleBlock({ book, save }: { book: Book; save: SaveBook }) {
             format={book.format}
             onLargeCover={setLargeCover}
           />
-          {largeCover && !choosingCover && (
+          {(largeCover || opened) && !choosingCover && (
             <button
               type="button"
               aria-label={t("book.panel.cover.enlarge")}
-              onClick={() => setEnlarged(true)}
+              onClick={() => setOpened(largeCover)}
               className="absolute inset-0 cursor-zoom-in rounded-cover transition-colors hover:bg-ink/10 active:bg-ink/20"
             />
           )}
-          {enlarged && largeCover && (
-            <CoverLightbox
-              cover={largeCover}
-              title={book.title}
-              onClose={() => setEnlarged(false)}
-            />
+          {opened && (
+            <CoverLightbox cover={opened} title={book.title} onClose={() => setOpened(null)} />
           )}
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2 md:pt-4">
