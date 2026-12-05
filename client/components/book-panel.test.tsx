@@ -1935,6 +1935,46 @@ describe("BookPanel", () => {
       expect(patches(calls)).toEqual([]);
     });
 
+    it("undoes a rename of the title and the year in one step", async () => {
+      const calls = await open(book({ id: "b1", title: "Ash", author: "A. Writer", year: 2023 }));
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const title = screen.getByRole("textbox", { name: "Title" });
+      const year = screen.getByRole("textbox", { name: "Year" });
+      fireEvent.focus(title);
+      fireEvent.change(title, { target: { value: "Ember" } });
+      fireEvent.focus(year);
+      fireEvent.change(year, { target: { value: "2019" } });
+      fireEvent.keyDown(year, { key: "Enter" });
+
+      expect(await screen.findByText("A. Writer · 2019")).toBeInTheDocument();
+      expect(patches(calls)).toEqual([{ title: "Ember", year: 2019 }]);
+      expect(screen.getAllByRole("button", { name: "Undo" })).toHaveLength(1);
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+
+      await waitFor(() =>
+        expect(patches(calls)).toEqual([
+          { title: "Ember", year: 2019 },
+          { title: "Ash", year: 2023 },
+        ]),
+      );
+      expect(await screen.findByRole("heading", { name: "Ash" })).toBeInTheDocument();
+      expect(screen.getByText("A. Writer · 2023")).toBeInTheDocument();
+    });
+
+    it("keeps the stored year when the panel closes with a wrong one typed", async () => {
+      const calls = await open(book({ id: "b1", title: "Ash", author: "A. Writer", year: 2023 }));
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const year = screen.getByRole("textbox", { name: "Year" });
+      fireEvent.focus(year);
+      fireEvent.change(year, { target: { value: "3000" } });
+
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+      await waitFor(() => expect(router.back).toHaveBeenCalledOnce());
+      await later(60);
+      expect(calls.filter((call) => call.method === "PATCH")).toEqual([]);
+    });
+
     it("brings the year back with Escape", async () => {
       const calls = await open(book({ id: "b1", title: "Ash", author: "A. Writer", year: 2023 }));
       fireEvent.click(screen.getByRole("button", { name: "Rename" }));
