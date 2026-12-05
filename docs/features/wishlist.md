@@ -1,6 +1,6 @@
 # Feature: the wishlist
 
-**Last verified against code:** 2026-12-04
+**Last verified against code:** 2026-12-05
 
 ## What it does
 
@@ -103,9 +103,9 @@ Code: `services/wishlist.js` (a pure function over the book and series DTOs),
   move between tabs and the link can be shared; the pushed address carries the search and
   filters on screen with it. Without a valid `section` the first tab with rows in the whole
   wishlist opens (search and filters do not move it), Continue when all are empty. The tab is
-  read only while the address is the wishlist's own: a book panel over the page
-  (`@panel/(.)books/[id]`) has an address without `section`, and the page under it keeps the
-  tab it had (`useOwnSection`). Search and filters are read from the address once, on mount, so
+  read only while the address is `/wishlist` itself: a book panel over the page
+  (`@panel/(.)books/[id]`) or the Add a book window has an address without `section`, and the
+  page under it keeps the tab it had (`useOwnSection`). Search and filters are read from the address once, on mount, so
   the panel does not move them either. An empty tab says what lands there; an empty
   wishlist is one empty state with "Add a book" and no tabs. Loading shows a skeleton, a failed
   load an error with "Try again".
@@ -147,6 +147,10 @@ a series, capped at 2,000) and `series` through `seriesService.listDocs`.
 - **Back restores the tab, not an earlier search**: search and filters replace the current
   history entry, so going back to an earlier tab keeps today's search on screen, and the next
   tab chosen writes it into the address again.
+- **A panel can show the default tab under it after the page remounts.** Back from a series
+  page to a book panel mounts the wishlist again under the book's address, which names no
+  section, so the first tab with rows shows behind the panel. The right tab returns when Back
+  reaches the wishlist. Keeping it would mean storing the tab outside the address.
 - **The default tab can change between visits** as sections fill and empty; a link with
   `section` does not.
 - **A desire change does not move a row**: the level no longer orders the list, so a row stays

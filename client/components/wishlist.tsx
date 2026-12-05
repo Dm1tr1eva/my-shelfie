@@ -117,9 +117,8 @@ function SectionTabs({
 function useOwnSection() {
   const pathname = usePathname();
   const section = useSearchParams().get("section");
-  const [own] = useState(pathname);
   const [kept, setKept] = useState(section);
-  if (pathname === own && section !== kept) setKept(section);
+  if (pathname === "/wishlist" && section !== kept) setKept(section);
   return kept;
 }
 

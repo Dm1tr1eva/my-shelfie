@@ -222,6 +222,21 @@ describe("Wishlist", () => {
     expect(rowTitles()).toEqual(["Loose Leaf"]);
   });
 
+  it("reads the tab once Back reaches the wishlist, after mounting under a book's address", async () => {
+    window.history.replaceState(null, "", "/wishlist?section=standalone");
+    window.history.pushState(null, "", "/books/loose");
+    serve();
+    renderApp(<Wishlist />);
+    await screen.findByRole("tablist");
+
+    act(() => window.history.back());
+
+    await waitFor(() => expect(tab("Standalone books")).toHaveAttribute("aria-selected", "true"));
+    fireEvent.click(tab("New series"));
+    expect(tab("New series")).toHaveAttribute("aria-selected", "true");
+    expect(rowTitles()).toEqual(["Fresh Start"]);
+  });
+
   it("opens the first section with rows when the address names none or an unknown one", async () => {
     window.history.replaceState(null, "", "/wishlist?section=nonsense");
     serve(groups([], [NEW_SERIES], [bookRow()]));
