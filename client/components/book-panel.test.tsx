@@ -1296,6 +1296,24 @@ describe("BookPanel", () => {
       expect(annotationArea()).toHaveValue(TEXT);
     });
 
+    it("empties an accepted annotation again with Undo, on the server too", async () => {
+      const calls = await review(
+        book({ id: "b1", title: "Circe", genres: ["Fantasy"], tropes: ["Exile"] }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Accept: Annotation" }));
+      await waitFor(() => expect(annotationArea()).toHaveFocus());
+
+      const undo = await screen.findByRole("button", { name: "Undo" });
+      fireEvent.click(undo);
+
+      await waitFor(() =>
+        expect(patches(calls)).toEqual([{ annotation: TEXT }, { annotation: null }]),
+      );
+      await later(60);
+      expect(patches(calls)).toEqual([{ annotation: TEXT }, { annotation: null }]);
+      expect(annotationArea()).toHaveValue("");
+    });
+
     it("says when it cannot tell which book this is, asks again with Try again and hides", async () => {
       const calls = await open(book({ id: "b1", title: "Circe" }), {
         onDraft: () => ({ body: { result: "unknown" } }),

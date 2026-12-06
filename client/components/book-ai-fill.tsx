@@ -330,21 +330,21 @@ export function BookAIFill({
         >
           <div className="sticky top-0 z-10 h-0">
             {stuck && (
-              <div className="absolute inset-x-0 top-0 flex animate-fade-in items-center gap-2 border-b border-mist bg-input-strong px-3 py-2 shadow-[0_8px_16px_-12px_rgb(46_24_25/0.45)]">
+              <div className="absolute inset-x-0 top-0 flex animate-fade-in items-center gap-1.5 border-b border-mist bg-input-strong px-3 py-2 shadow-[0_8px_16px_-12px_rgb(46_24_25/0.45)]">
                 <span
                   aria-hidden="true"
                   className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-control bg-navy text-beige"
                 >
                   <SparkleIcon size={14} />
                 </span>
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold whitespace-nowrap">
                   {t("book.panel.ai.bar", { count: fill.pending.length })}
                 </span>
                 <button
                   type="button"
                   aria-label={t("series.page.ai.rejectAll")}
                   onClick={() => close()}
-                  className="btn-outline min-h-9 px-3 text-sm md:min-h-9"
+                  className="btn-outline min-h-9 px-2.5 text-xs md:min-h-9 md:text-sm"
                 >
                   <span className="md:hidden">{t("book.panel.ai.rejectShort")}</span>
                   <span className="hidden md:inline">{t("series.page.ai.rejectAll")}</span>
@@ -353,7 +353,7 @@ export function BookAIFill({
                   type="button"
                   aria-label={t("series.page.ai.acceptAll")}
                   onClick={acceptAll}
-                  className="btn-primary min-h-9 px-3 text-sm md:min-h-9"
+                  className="btn-primary min-h-9 gap-1.5 px-2.5 text-xs md:min-h-9 md:text-sm"
                 >
                   <CheckIcon size={16} />
                   <span className="md:hidden">{t("book.panel.ai.acceptShort")}</span>
@@ -379,10 +379,10 @@ export function BookAIFill({
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => close()} className="btn-outline">
+              <button type="button" onClick={() => close()} className="btn-outline px-4 text-sm">
                 {t("series.page.ai.rejectAll")}
               </button>
-              <button type="button" onClick={acceptAll} className="btn-primary">
+              <button type="button" onClick={acceptAll} className="btn-primary px-4 text-sm">
                 <CheckIcon size={18} />
                 {t("series.page.ai.acceptAll")}
               </button>

@@ -189,7 +189,7 @@ export function AISuggestionRow({
           </ul>
         ) : sources ? (
           <span className="flex flex-col gap-1.5">
-            <span className="leading-relaxed text-ink">{value}</span>
+            <span className={`leading-relaxed text-ink ${stacked ? "text-sm" : ""}`}>{value}</span>
             <LookupSources sources={sources} />
           </span>
         ) : (
