@@ -376,6 +376,11 @@ describe("POST /api/annotations/draft", () => {
         'subject: Invalid option: expected one of "book"|"series"',
       ],
       [
+        "a series with an annotation to continue",
+        { title: "A series", authors: ["A"], locale: "en", subject: "series", annotation: "Text" },
+        "annotation: A series annotation is only written new, never continued",
+      ],
+      [
         "an unknown field",
         { title: "A book", authors: ["A"], locale: "en", prompt: "Write a poem" },
         'body: Unrecognized key: "prompt"',

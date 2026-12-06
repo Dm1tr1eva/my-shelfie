@@ -31,13 +31,15 @@ const SERIES_RULES =
 
 function taskFor(query) {
   const language = LANGUAGE_NAMES[query.locale];
-  const what = query.subject === "series" ? "this book series" : "this book";
-
-  if (!query.annotation) {
-    return `Write a new annotation of 2 to 4 sentences for ${what}. Write in ${language}.`;
+  if (query.subject === "series") {
+    return `Write a new annotation of 2 to 4 sentences for this book series. Write in ${language}.`;
   }
 
-  return `Continue the existing annotation of ${what}, given as annotation in the JSON: write 1 to 3 new sentences that follow on from it and add what it does not say yet, repeating nothing it already says. text holds only the new sentences. Write in ${language}, unless the existing annotation is written in another language: then write in the language of the existing annotation.`;
+  if (!query.annotation) {
+    return `Write a new annotation of 2 to 4 sentences for this book. Write in ${language}.`;
+  }
+
+  return `Continue the existing annotation of this book, given as annotation in the JSON: write 1 to 3 new sentences that follow on from it and add what it does not say yet, repeating nothing it already says. text holds only the new sentences. Write in ${language}, unless the existing annotation is written in another language: then write in the language of the existing annotation.`;
 }
 
 function buildUserMessage(query) {

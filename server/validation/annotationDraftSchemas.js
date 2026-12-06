@@ -9,6 +9,10 @@ const annotationDraftSchema = z
     subject: z.enum(ANNOTATION_SUBJECTS).default("book"),
     annotation: z.string().trim().min(1).max(4000).optional(),
   })
-  .strict();
+  .strict()
+  .refine((data) => data.subject !== "series" || data.annotation === undefined, {
+    message: "A series annotation is only written new, never continued",
+    path: ["annotation"],
+  });
 
 module.exports = { annotationDraftSchema };
