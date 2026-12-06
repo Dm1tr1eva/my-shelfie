@@ -41,9 +41,13 @@ type Options = {
   onDelete?: (call: Call) => Reply | undefined;
   onDraft?: (call: Call) => Reply;
   covers?: (string | { coverUrl?: string; title: string; authors: string[] })[] | "down";
+  seriesWait?: Promise<unknown>;
 };
 
-function serve(initial: Book, { percent, onPatch, onDelete, onDraft, covers = [] }: Options = {}) {
+function serve(
+  initial: Book,
+  { percent, onPatch, onDelete, onDraft, covers = [], seriesWait }: Options = {},
+) {
   let current = initial;
   const calls = mockApi((call) => {
     const { method, path, body } = call;
@@ -65,7 +69,7 @@ function serve(initial: Book, { percent, onPatch, onDelete, onDraft, covers = []
       return onDelete?.(call) ?? { status: 204 };
     }
     if (path === `/api/books/${initial.id}`) return { body: current };
-    if (path === "/api/series") return { body: { series: [saga] } };
+    if (path === "/api/series") return { body: { series: [saga] }, wait: seriesWait };
     if (path === "/api/progress") {
       return {
         body: {
@@ -1138,7 +1142,7 @@ describe("BookPanel", () => {
       return calls;
     }
 
-    it("offers a standalone book to fill its empty genre, tropes and annotation, and nothing once all are filled", async () => {
+    it("offers a standalone book to fill its empty genre, tropes and annotation", async () => {
       await open(book({ id: "b1", title: "Circe" }));
 
       expect(fillButton()).toHaveAccessibleDescription(
@@ -1176,6 +1180,35 @@ describe("BookPanel", () => {
         "href",
         "/series/saga",
       );
+    });
+
+    it("asks a series book only for its annotation before the series list arrives, and keeps asking when it does", async () => {
+      let listed: () => void = () => {};
+      const seriesWait = new Promise((resolve) => (listed = () => resolve(null)));
+      let answer: () => void = () => {};
+      const wait = new Promise((resolve) => (answer = () => resolve(null)));
+      const calls = await open(
+        book({ id: "b1", title: "Ash", seriesId: "saga", genres: ["Fantasy"] }),
+        {
+          seriesWait,
+          onDraft: () => ({
+            body: { ...FULL, foundAs: { title: "Ash", author: "Ann Lee" } },
+            wait,
+          }),
+        },
+      );
+
+      expect(fillButton()).toHaveAccessibleDescription("Will fill the annotation");
+      fireEvent.click(fillButton());
+      await act(async () => listed());
+      await screen.findByText(/edited on the series page/);
+      await act(async () => answer());
+
+      expect(await screen.findByText("Found: Ash — Ann Lee")).toBeInTheDocument();
+      expect(drafts(calls).map((call) => (call.body as { fields: string[] }).fields)).toEqual([
+        ["annotation"],
+      ]);
+      expect(screen.queryByRole("button", { name: /Accept: Genres/ })).toBeNull();
     });
 
     it("asks once for the empty fields in the interface's language, and saves nothing before ✓", async () => {
@@ -1257,6 +1290,28 @@ describe("BookPanel", () => {
       expect(annotationArea()).toHaveValue(TEXT);
       expect(screen.queryByText("Found: Circe — Madeline Miller")).toBeNull();
       expect(screen.queryByRole("button", { name: "Fill empty fields with AI" })).toBeNull();
+    });
+
+    it("takes back every row accepted together with one Undo", async () => {
+      const calls = await review(book({ id: "b1", title: "Circe" }));
+
+      fireEvent.click(screen.getByRole("button", { name: "Accept all" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+
+      await waitFor(() =>
+        expect(patches(calls)).toEqual([
+          {
+            genres: ["Fantasy", "Historical fiction"],
+            tropes: ["Myth retelling", "Exile"],
+            annotation: TEXT,
+          },
+          { genres: [], tropes: [], annotation: null },
+        ]),
+      );
+      await waitFor(() => expect(annotationArea()).toHaveValue(""));
+      expect(
+        await screen.findByRole("button", { name: "Fill empty fields with AI" }),
+      ).toHaveAccessibleDescription("Will fill genre, tropes, and the annotation");
     });
 
     it("leaves a field the reader filled after AI answered, and keeps the typed text", async () => {
@@ -1355,6 +1410,28 @@ describe("BookPanel", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Fill empty fields with AI" }));
 
       expect(await screen.findByRole("alert")).toHaveTextContent("No AI requests left for today");
+      expect(drafts(calls)).toHaveLength(1);
+    });
+
+    it("asks nothing on Try again once the reader has filled every field, and hides", async () => {
+      const calls = await open(
+        book({ id: "b1", title: "Circe", genres: ["Fantasy"], tropes: ["Exile"] }),
+        {
+          onDraft: () => ({
+            status: 502,
+            body: { error: "Annotation drafts are unavailable right now" },
+          }),
+        },
+      );
+      fireEvent.click(fillButton());
+      await screen.findByRole("alert");
+
+      const area = annotationArea();
+      fireEvent.focus(area);
+      fireEvent.change(area, { target: { value: "My own words." } });
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+      await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
       expect(drafts(calls)).toHaveLength(1);
     });
 

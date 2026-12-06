@@ -34,7 +34,7 @@ type Props = {
   target: FillTarget;
   inSeries: boolean;
   knownTropes: string[];
-  onApply: (suggestions: BookSuggestion[]) => DraftField[];
+  onApply: (suggestions: BookSuggestion[]) => void;
   onFocusField: (field: DraftField) => void;
 };
 
@@ -173,7 +173,10 @@ export function BookAIFill({
       return;
     }
     const wanted = fillableFields(latest.current.target, inSeries);
-    if (wanted.length === 0) return;
+    if (wanted.length === 0) {
+      close();
+      return;
+    }
     asked.current?.abort();
     const request = new AbortController();
     asked.current = request;

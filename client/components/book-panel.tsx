@@ -548,11 +548,10 @@ function PanelContent({
   function applyFill(suggestions: BookSuggestion[]) {
     const changes = changesFor(target, suggestions);
     const applied = Object.keys(changes) as DraftField[];
-    if (applied.length === 0) return applied;
+    if (applied.length === 0) return;
     if (changes.annotation !== undefined) annotation.setValue(changes.annotation);
     void save(changes);
     setFresh(applied);
-    return applied;
   }
 
   const focusField = useCallback((field: DraftField) => {
@@ -560,12 +559,13 @@ function PanelContent({
     fieldRefs[field].current?.querySelector<HTMLElement>("textarea, input, button")?.focus();
   }, []);
 
+  const inSeries = Boolean(book.seriesId);
   const aiFill = (
     <BookAIFill
       title={book.title}
       author={book.author}
       target={target}
-      inSeries={series !== undefined}
+      inSeries={inSeries}
       knownTropes={knownTropes}
       onApply={applyFill}
       onFocusField={focusField}
@@ -580,7 +580,7 @@ function PanelContent({
         <SeriesTags book={book} series={series} />
       ) : (
         <div className="flex flex-col gap-5 border-t border-mist pt-5">
-          {aiFill}
+          {!inSeries && aiFill}
           <OwnTags
             book={book}
             save={save}
@@ -591,7 +591,7 @@ function PanelContent({
         </div>
       )}
       <div className="flex flex-col gap-5 border-t border-mist pt-5">
-        {series && aiFill}
+        {inSeries && aiFill}
         <div ref={annotationField} className={freshRing(fresh.includes("annotation"))}>
           <Annotation draft={annotation} />
         </div>
