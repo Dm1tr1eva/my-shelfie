@@ -490,7 +490,15 @@ function DeleteBook({
   );
 }
 
-function PanelContent({ book, series, review }: { book: Book; series?: Series; review: boolean }) {
+function PanelContent({
+  book,
+  series,
+  onReview,
+}: {
+  book: Book;
+  series?: Series;
+  onReview?: () => void;
+}) {
   const t = useT();
   const { save, toast, show, dismiss } = useBookAutosave(book.id);
 
@@ -506,7 +514,7 @@ function PanelContent({ book, series, review }: { book: Book; series?: Series; r
         <BookLinks links={book.links} onChange={(links) => void save({ links })} />
       </div>
       <div className="border-t border-mist pt-5">
-        <BookImpressions book={book} save={save} review={review} />
+        <BookImpressions book={book} save={save} onReview={onReview} />
       </div>
       <DeleteBook
         book={book}
@@ -557,6 +565,7 @@ export function BookPanel({ id, closeBy }: { id: string; closeBy: CloseBy }) {
   const { series: seriesList } = useSeriesList();
   const { register, flushAll } = useFlushRegistry();
   const review = useSearchParams().has(REVIEW_PARAM);
+  const [reviewReady, setReviewReady] = useState(false);
   const shown = useRef(false);
 
   const close = useCallback(() => {
@@ -565,6 +574,21 @@ export function BookPanel({ id, closeBy }: { id: string; closeBy: CloseBy }) {
   }, [closeBy, router]);
 
   const here = pathname === `/books/${id}`;
+
+  useEffect(() => {
+    if (!review || !here || status !== "authenticated") return;
+    let live = true;
+    void reload().then(() => {
+      if (live) setReviewReady(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [review, here, status, reload]);
+
+  const reviewed = useCallback(() => {
+    window.history.replaceState(null, "", pathname);
+  }, [pathname]);
 
   useEffect(() => {
     if (!here) return;
@@ -610,7 +634,12 @@ export function BookPanel({ id, closeBy }: { id: string; closeBy: CloseBy }) {
           />
         )}
         {book && !notFound && (
-          <PanelContent key={book.id} book={book} series={series} review={review} />
+          <PanelContent
+            key={book.id}
+            book={book}
+            series={series}
+            onReview={review && reviewReady && !error ? reviewed : undefined}
+          />
         )}
       </FlushContext.Provider>
     </Drawer>

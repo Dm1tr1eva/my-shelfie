@@ -179,6 +179,7 @@ function ReadingRow({ book, headingId }: { book: ReadingBook; headingId: string 
     setError(null);
     try {
       await finishBook(book.id);
+      if (window.location.pathname !== "/dashboard") return;
       document.getElementById(headingId)?.focus();
       router.push(reviewHref(book.id));
     } catch (failure) {

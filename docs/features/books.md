@@ -218,8 +218,9 @@ client.
   one answered `200` with an empty page instead of `404` (checked with `next start`, 2026-11-26). A
   direct visit or a reload of `/books/<id>` renders the library with the panel open
   (`app/books/[id]/page.tsx`); closing it replaces the address with `/library`. With `?review`
-  in the address (Finished on Home, [home-stats.md](home-stats.md)) the panel scrolls
-  Impressions to its top and puts the cursor at the end of "My note"; without it nothing moves. The panel is
+  in the address (Finished on Home, [home-stats.md](home-stats.md)) the panel asks for the book
+  again, then scrolls Impressions to its top, puts the cursor at the end of "My note" and drops
+  `review` from the address; without it nothing moves. The panel is
   the `Drawer` at 460 px from 768 px and 500 px from 1024 px over a lighter scrim
   (`scrim-light`, 0.28), and a sheet from 32 px below the top with a grab handle on phones.
   Inside, while loading: a skeleton; a `404` (another user's, deleted or malformed id): "Book

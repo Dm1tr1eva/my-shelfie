@@ -365,29 +365,28 @@ function Note({ book, save, noteId }: { book: Book; save: SaveBook; noteId: stri
 export function BookImpressions({
   book,
   save,
-  review = false,
+  onReview,
 }: {
   book: Book;
   save: SaveBook;
-  review?: boolean;
+  onReview?: () => void;
 }) {
   const t = useT();
   const noteId = useId();
   const section = useRef<HTMLElement>(null);
-  const landed = useRef(false);
 
   useEffect(() => {
-    if (!review || landed.current) return;
+    if (!onReview) return;
     const timer = window.setTimeout(() => {
       const note = document.getElementById(noteId);
       if (!section.current || !(note instanceof HTMLTextAreaElement)) return;
-      landed.current = true;
       section.current.scrollIntoView({ block: "start" });
       note.focus();
       note.setSelectionRange(note.value.length, note.value.length);
+      onReview();
     });
     return () => window.clearTimeout(timer);
-  }, [review, noteId]);
+  }, [onReview, noteId]);
 
   return (
     <section

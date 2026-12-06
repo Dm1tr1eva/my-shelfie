@@ -151,6 +151,77 @@ describe("BookPanel", () => {
       expect(rating.contains(document.activeElement)).toBe(false);
     });
 
+    it("waits for the book from the server, so a note written elsewhere is not saved over", async () => {
+      location.search = "review";
+      const fresh = book({ ...finished, notes: "Written on the phone" });
+      const calls = mockApi((call) => {
+        if (call.method === "PATCH") return { body: { ...fresh, ...(call.body as object) } };
+        if (call.path === "/api/books/b1") return { body: fresh, wait: later(120) };
+        if (call.path === "/api/series") return { body: { series: [saga] } };
+        if (call.path === "/api/progress") return { body: { entries: [] } };
+      });
+      const cache = new Map<string, unknown>([
+        [
+          "/api/books/b1",
+          { data: { ...fresh, notes: "Old" }, isValidating: false, isLoading: false },
+        ],
+      ]);
+      render(
+        <SWRConfig value={{ provider: () => cache as never, dedupingInterval: 0 }}>
+          <AuthProvider>
+            <BookPanel id="b1" closeBy="back" />
+          </AuthProvider>
+        </SWRConfig>,
+      );
+
+      const note = await screen.findByRole("textbox", { name: "My note" });
+      await waitFor(() => expect(note).toHaveFocus());
+      expect(note).toHaveValue("Written on the phone");
+      expect((note as HTMLTextAreaElement).selectionStart).toBe("Written on the phone".length);
+
+      fireEvent.keyDown(document, { key: "Escape" });
+      await waitFor(() => expect(router.back).toHaveBeenCalledOnce());
+      expect(calls.filter((call) => call.method === "PATCH")).toEqual([]);
+    });
+
+    it("does not land on a cached note when the book cannot be loaded", async () => {
+      location.search = "review";
+      const cached = book({ ...finished, notes: "Old" });
+      mockApi((call) => {
+        if (call.path === "/api/books/b1") {
+          return { status: 500, body: { error: "Failed to load book" } };
+        }
+        if (call.path === "/api/series") return { body: { series: [saga] } };
+        if (call.path === "/api/progress") return { body: { entries: [] } };
+      });
+      const cache = new Map<string, unknown>([
+        ["/api/books/b1", { data: cached, isValidating: false, isLoading: false }],
+      ]);
+      render(
+        <SWRConfig value={{ provider: () => cache as never, dedupingInterval: 0 }}>
+          <AuthProvider>
+            <BookPanel id="b1" closeBy="back" />
+          </AuthProvider>
+        </SWRConfig>,
+      );
+
+      const note = await screen.findByRole("textbox", { name: "My note" });
+      await later(200);
+      expect(note).not.toHaveFocus();
+      expect(note).toHaveValue("Old");
+    });
+
+    it("takes review out of the address once it has landed, so Back to it does not jump again", async () => {
+      window.history.replaceState(null, "", "/books/b1?review");
+      location.search = "review";
+      await open(book({ ...finished }));
+
+      await waitFor(() => expect(screen.getByRole("textbox", { name: "My note" })).toHaveFocus());
+      expect(window.location.pathname).toBe("/books/b1");
+      expect(window.location.search).toBe("");
+      window.history.replaceState(null, "", "/");
+    });
+
     it("leaves Impressions alone when the panel is opened the usual way", async () => {
       const scrolled = vi.mocked(Element.prototype.scrollIntoView);
       scrolled.mockClear();

@@ -172,6 +172,7 @@ describe("Home after sign-in", () => {
   beforeEach(() => {
     localStorage.clear();
     router.push.mockReset();
+    window.history.replaceState(null, "", "/dashboard");
     act(() => resetLocale());
   });
 
@@ -412,6 +413,28 @@ describe("Home after sign-in", () => {
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/books/priory?review"));
     expect(router.push).toHaveBeenCalledOnce();
     expect(screen.getByRole("heading", { name: "Currently reading" })).toHaveFocus();
+  });
+
+  it("does not open the finished book once the reader has left Home", async () => {
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    serve(fullStats(), (call) => {
+      if (call.method === "POST" && call.path === "/api/progress") return { status: 201, body: {} };
+      if (call.method === "PATCH" && call.path === "/api/books/priory") {
+        return { body: {}, wait: answered };
+      }
+    });
+    await renderHome();
+
+    fireEvent.click(screen.getByRole("button", { name: "Finished" }));
+    window.history.pushState(null, "", "/library");
+    answer();
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Finished" })).toBeDisabled());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   describe("a listened audiobook", () => {

@@ -169,24 +169,29 @@ stays the public page, nothing in the nav is active. Design:
 
 **Problem.** The author finishes a book on Home to write about it, and then had to find it in
 the library. **Approach.** Once both calls of "Finished" (or "Listened", from the card or from
-"Where are you now?") have succeeded, Home focuses the Currently reading heading as before and
-pushes `/books/<id>?review` (`reviewHref`, `client/lib/books.ts`). Interception matches the
-path only, so the book panel opens over Home with its usual slide-in, and Back or closing it
-returns to Home with the focus back on that heading, the Drawer's opener; the finished book has
-left the list. With `review` in the address the panel scrolls Impressions to the top of its
-scroll area (`scroll-mt-4`, a rem under the panel's header, which is outside that area) and puts
-the cursor at the end of "My note": the author's aim is to write about the book, and the rating
-is a different field. The focus waits a tick, or the opening Drawer would take it back. A
-failed finish opens nothing and keeps its error. Home
-had no toast or Undo for Finished and still has none: the panel's Status is where it is undone.
-A search parameter won over a hash, which Next scrolls to on navigation, over navigation state,
-which the App Router has none of, and over a module flag, which would outlive a navigation that
-never happened. **Trade-offs accepted.** The rating stays where it is, in the properties above
-the section, one scroll up; it is not repeated next to the note. The section is near the end of
-the panel, so on a tall screen it stops lower than the top, where the panel runs out of scroll. Quotes come before the note in
-the section, so with several of them the focus scrolls a little further, to the note itself.
-`?review` stays in the address while the panel is open, so a reload or Forward lands on the
-note again.
+"Where are you now?") have succeeded, and only if the address is still `/dashboard` (a slow
+server must not pull a reader who has gone to the library into a panel), Home focuses the
+Currently reading heading as before and pushes `/books/<id>?review` (`reviewHref`,
+`client/lib/books.ts`). Interception matches the path only, so the book panel opens over Home
+with its usual slide-in, and Back or closing it returns to Home with the focus back on that
+heading, the Drawer's opener; the finished book has left the list. With `review` in the address
+the panel first asks for the book again and lands only on the answer: the panel draws the cached
+copy at once, and a focused note keeps its text, so landing on a stale "My note" would save it
+over one written on another device when the panel closes. A failed load does not land at all.
+Then it scrolls Impressions to the top of its scroll area (`scroll-mt-4`, a rem under the
+panel's header, which is outside that area), puts the cursor at the end of "My note" (the
+author's aim is to write about the book; the rating is a different field) and takes `review` out
+of the address with `history.replaceState`, which Next follows, so Back to the panel from a
+series page or a reload does not land again. The focus waits a tick, or the opening Drawer would
+take it back. A failed finish opens nothing and keeps its error. Home had no toast or Undo for
+Finished and still has none: the panel's Status is where it is undone. A search parameter won
+over a hash, which Next scrolls to on navigation, over navigation state, which the App Router has
+none of, and over a module flag, which would outlive a navigation that never happened.
+**Trade-offs accepted.** The rating stays where it is, in the properties above the section, one
+scroll up; it is not repeated next to the note. The section is near the end of the panel, so on
+a tall screen it stops lower than the top, where the panel runs out of scroll. Quotes come before
+the note in the section, so with several of them the focus scrolls a little further, to the note
+itself. Landing costs one more request for the book, and waits for it.
 
 ## Data
 
