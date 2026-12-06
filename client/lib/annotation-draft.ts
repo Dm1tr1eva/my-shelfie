@@ -14,6 +14,7 @@ export type DraftQuery = {
   title: string;
   authors: string[];
   locale: Locale;
+  subject?: "book" | "series";
   annotation?: string;
 };
 

@@ -62,6 +62,7 @@ function serve(
     onPatch,
     onDelete,
     onLookup,
+    onDraft,
     otherSeries = [],
     listsWait,
   }: {
@@ -71,6 +72,7 @@ function serve(
     onPatch?: (call: Call) => Reply | undefined;
     onDelete?: () => Reply;
     onLookup?: (call: Call) => Reply;
+    onDraft?: (call: Call) => Reply;
   } = {},
 ) {
   let current = initial;
@@ -89,6 +91,7 @@ function serve(
     }
     if (method === "DELETE" && path === "/api/series/saga") return onDelete?.() ?? { status: 204 };
     if (method === "POST" && path === "/api/series/lookup") return onLookup?.(call);
+    if (method === "POST" && path === "/api/annotations/draft") return onDraft?.(call);
     if (path === "/api/series/saga") return { body: { series: current, books } };
     if (path === "/api/series/gone") return { status: 404, body: { error: "Series not found" } };
     if (path === "/api/series") {
@@ -1136,6 +1139,167 @@ describe("SeriesPage", () => {
         expect(
           within(form).queryByRole("button", { name: /^Accept: (Age|Genres|Tropes)/ }),
         ).toBeNull();
+      });
+    });
+
+    describe("the annotation", () => {
+      const PLAIN = series({ ...SAGA, annotation: undefined });
+      const TEXT = "A schism splits the realm while a dragon wakes under the capital.";
+      const DRAFT = {
+        result: "draft",
+        text: TEXT,
+        foundAs: { title: "Roots of Ash", author: "A. Writer" },
+        sources: [{ url: "https://example.net/roots-review", domain: "example.net" }],
+      };
+
+      function drafts(calls: Call[]) {
+        return calls.filter((call) => call.path === "/api/annotations/draft");
+      }
+
+      function acceptLabels(form: HTMLElement) {
+        return within(form)
+          .getAllByRole("button", { name: /^Accept: / })
+          .map((button) => button.getAttribute("aria-label"));
+      }
+
+      it("is asked for the series in the interface language with the lookup, and offered last with its sources", async () => {
+        const calls = await open(PLAIN, {
+          onLookup: () => ({ body: ANSWER }),
+          onDraft: () => ({ body: DRAFT }),
+        });
+        const form = await editing();
+
+        fireEvent.click(fillButton(form));
+        await within(form).findByText(/AI filled/);
+
+        expect(drafts(calls).map((call) => call.body)).toEqual([
+          { title: "Roots of Ash", authors: ["A. Writer"], locale: "en", subject: "series" },
+        ]);
+        expect(lookups(calls)).toHaveLength(1);
+        expect(acceptLabels(form).at(-1)).toBe("Accept: Annotation");
+        expect(within(form).getByText(TEXT)).toBeInTheDocument();
+        expect(within(form).getByRole("link", { name: "example.net" })).toHaveAttribute(
+          "href",
+          "https://example.net/roots-review",
+        );
+        expect(within(form).getByLabelText("Annotation")).toHaveValue("");
+      });
+
+      it("is not asked for when the series has an annotation", async () => {
+        const calls = await open(SAGA, {
+          onLookup: () => ({ body: ANSWER }),
+          onDraft: () => ({ body: DRAFT }),
+        });
+        const form = await editing();
+
+        fireEvent.click(fillButton(form));
+        await within(form).findByText(/AI filled/);
+
+        expect(drafts(calls)).toEqual([]);
+        expect(within(form).queryByRole("button", { name: "Accept: Annotation" })).toBeNull();
+      });
+
+      it("goes into the Annotation field with ✓ and is saved only with Done", async () => {
+        const calls = await open(PLAIN, {
+          onLookup: () => ({ body: ANSWER }),
+          onDraft: () => ({ body: DRAFT }),
+        });
+        const form = await editing();
+        fireEvent.click(fillButton(form));
+        await within(form).findByText(/AI filled/);
+
+        fireEvent.click(within(form).getByRole("button", { name: "Accept: Annotation" }));
+
+        expect(within(form).getByLabelText("Annotation")).toHaveValue(TEXT);
+        expect(patches(calls)).toEqual([]);
+        fireEvent.click(within(form).getByRole("button", { name: "Done" }));
+        await waitFor(() => expect(patches(calls)[0]).toMatchObject({ annotation: TEXT }));
+      });
+
+      it("never replaces an annotation typed before ✓", async () => {
+        const calls = await open(PLAIN, {
+          onLookup: () => ({ body: ANSWER }),
+          onDraft: () => ({ body: DRAFT }),
+        });
+        const form = await editing();
+        fireEvent.click(fillButton(form));
+        await within(form).findByText(/AI filled/);
+
+        fireEvent.change(within(form).getByLabelText("Annotation"), {
+          target: { value: "My own words." },
+        });
+        fireEvent.click(within(form).getByRole("button", { name: "Accept: Annotation" }));
+        fireEvent.click(within(form).getByRole("button", { name: "Done" }));
+
+        await waitFor(() =>
+          expect(patches(calls)[0]).toMatchObject({ annotation: "My own words." }),
+        );
+      });
+
+      it("waits for both answers and shows the panel once", async () => {
+        let written: () => void = () => {};
+        const wait = new Promise((resolve) => (written = () => resolve(null)));
+        await open(PLAIN, {
+          onLookup: () => ({ body: ANSWER }),
+          onDraft: () => ({ body: DRAFT, wait }),
+        });
+        const form = await editing();
+        fireEvent.click(fillButton(form));
+        await later(30);
+
+        expect(within(form).getByRole("status")).toHaveTextContent("Looking up the series…");
+        expect(within(form).queryByText(/AI filled/)).toBeNull();
+
+        await act(async () => written());
+        await within(form).findByText(/AI filled/);
+        expect(acceptLabels(form)).toContain("Accept: Annotation");
+      });
+
+      it("leaves out the row, and nothing else, when the draft fails or finds nothing", async () => {
+        let reply: Reply = { status: 429, body: { error: "Daily annotation draft limit reached" } };
+        await open(PLAIN, { onLookup: () => ({ body: ANSWER }), onDraft: () => reply });
+        const form = await editing();
+
+        fireEvent.click(fillButton(form));
+        await within(form).findByText(/AI filled/);
+        expect(within(form).queryByRole("button", { name: "Accept: Annotation" })).toBeNull();
+        expect(within(form).queryByRole("alert")).toBeNull();
+
+        reply = { body: { result: "unknown" } };
+        fireEvent.click(within(form).getByRole("button", { name: "Reject all" }));
+        await waitFor(() => expect(within(form).queryByText(/AI filled/)).toBeNull());
+        fireEvent.click(fillButton(form));
+        await within(form).findByText(/AI filled/);
+        expect(within(form).queryByRole("button", { name: "Accept: Annotation" })).toBeNull();
+      });
+
+      it("offers the annotation alone when the lookup cannot tell which series this is", async () => {
+        await open(PLAIN, {
+          onLookup: () => ({ body: { result: "unknown" } }),
+          onDraft: () => ({ body: DRAFT }),
+        });
+        const form = await editing();
+
+        fireEvent.click(fillButton(form));
+
+        expect(await within(form).findByText("AI filled 1 field")).toBeInTheDocument();
+        expect(acceptLabels(form)).toEqual(["Accept: Annotation"]);
+        expect(within(form).queryByText(/^Found:/)).toBeNull();
+      });
+
+      it("offers the annotation when the series has everything else AI knows", async () => {
+        await open(PLAIN, {
+          onLookup: () => ({
+            body: { ...ANSWER, series: { ...ANSWER.series, books: [out(1), out(2), out(3)] } },
+          }),
+          onDraft: () => ({ body: DRAFT }),
+        });
+        const form = await editing();
+
+        fireEvent.click(fillButton(form));
+
+        expect(await within(form).findByText("AI filled 1 field")).toBeInTheDocument();
+        expect(within(form).getByText("Found: Корни хаоса (Roots of Ash)")).toBeInTheDocument();
       });
     });
 

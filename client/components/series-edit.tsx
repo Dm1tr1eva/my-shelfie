@@ -14,7 +14,7 @@ import { ApiError } from "@/lib/api";
 import { useBooks, type Book } from "@/lib/books";
 import type { AgeRating } from "@/lib/catalogue-constants";
 import { tropeSuggestions } from "@/lib/genres";
-import { useT } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n";
 import { useDomain } from "@/lib/i18n/domain";
 import { failureText, translateError } from "@/lib/i18n/server-errors";
 import { isWholeIn } from "@/lib/numbers";
@@ -27,6 +27,7 @@ import {
 } from "@/lib/series";
 import {
   TOTAL_MAX,
+  annotationSuggestion,
   applySuggestion,
   draftsOf,
   expectedOf,
@@ -36,6 +37,7 @@ import {
   type Suggestion,
 } from "@/lib/series-fill";
 import { lookUpSeries } from "@/lib/series-lookup";
+import { draftAnnotation } from "@/lib/annotation-draft";
 import { useOverlayClose } from "@/lib/use-exit";
 
 const AGES: AgeRating[] = ["none", "12", "16", "18"];
@@ -120,6 +122,7 @@ function SeriesForm({
 }) {
   const t = useT();
   const domain = useDomain();
+  const locale = useLocale();
   const router = useRouter();
   const ids = useId();
   const id = (name: string) => `${ids}-${name}`;
@@ -140,7 +143,7 @@ function SeriesForm({
   const [expected, setExpected] = useState(() => draftsOf(series.expected));
   const [fill, setFill] = useState<FillState>({ state: "idle" });
   const asked = useRef<AbortController | null>(null);
-  const latest = useRef<FillForm>({ status, total, expected, age, genres, tropes });
+  const latest = useRef<FillForm>({ status, total, expected, age, genres, tropes, annotation });
   const translate = useRef(t);
   const knownTropes = useRef<string[]>([]);
   const [checked, setChecked] = useState(false);
@@ -148,10 +151,10 @@ function SeriesForm({
   const [pending, setPending] = useState(false);
   const [asking, setAsking] = useState(false);
 
-  const form: FillForm = { status, total, expected, age, genres, tropes };
+  const form: FillForm = { status, total, expected, age, genres, tropes, annotation };
 
   useEffect(() => {
-    latest.current = { status, total, expected, age, genres, tropes };
+    latest.current = { status, total, expected, age, genres, tropes, annotation };
     translate.current = t;
     knownTropes.current = [
       ...books.flatMap((item) => item.tropes),
@@ -181,11 +184,18 @@ function SeriesForm({
     const request = new AbortController();
     asked.current = request;
     setFill({ state: "thinking" });
-    lookUpSeries({ title: title.trim(), authors: [author.trim()] }, request.signal)
-      .then((result) => {
+    const query = { title: title.trim(), authors: [author.trim()] };
+    const draft =
+      latest.current.annotation.trim() === ""
+        ? draftAnnotation({ ...query, locale, subject: "series" }, request.signal).catch(() => null)
+        : Promise.resolve(null);
+    Promise.all([lookUpSeries(query, request.signal), draft])
+      .then(([result, written]) => {
         if (request.signal.aborted) return;
+        const annotation = written && annotationSuggestion(latest.current, written);
+        const extra = annotation ? [annotation] : [];
         if (result.result !== "series") {
-          setFill({ state: "unsure" });
+          setFill(extra.length > 0 ? { state: "review", pending: extra } : { state: "unsure" });
           return;
         }
         const found = {
@@ -193,13 +203,16 @@ function SeriesForm({
           originalName: result.series.originalName,
           sources: result.sources,
         };
-        const pending = suggestionsFor(
-          latest.current,
-          seriesBooks,
-          result.series,
-          result.confidence,
-          knownTropes.current,
-        );
+        const pending = [
+          ...suggestionsFor(
+            latest.current,
+            seriesBooks,
+            result.series,
+            result.confidence,
+            knownTropes.current,
+          ),
+          ...extra,
+        ];
         setFill(
           pending.length === 0 ? { state: "nothing", found } : { state: "review", found, pending },
         );
@@ -224,6 +237,7 @@ function SeriesForm({
     setAge(next.age);
     setGenres(next.genres);
     setTropes(next.tropes);
+    setAnnotation(next.annotation);
   }
 
   function accept(suggestion: Suggestion) {

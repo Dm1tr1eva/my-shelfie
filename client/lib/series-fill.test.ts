@@ -41,6 +41,7 @@ function form(overrides: Partial<FillForm> = {}): FillForm {
     age: "none",
     genres: [],
     tropes: [],
+    annotation: "",
     ...overrides,
   };
 }

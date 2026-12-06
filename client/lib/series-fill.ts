@@ -1,7 +1,8 @@
 import type { Book } from "./books";
 import type { AgeRating, ExpectedSource } from "./catalogue-constants";
 import type { ExpectedBook, SeriesStatus } from "./series";
-import type { LookupAge, LookupConfidence, LookupSeries } from "./series-lookup";
+import type { AnnotationDraft } from "./annotation-draft";
+import type { LookupAge, LookupConfidence, LookupSeries, LookupSource } from "./series-lookup";
 
 export const EXPECTED_MAX = 50;
 export const TOTAL_MAX = 200;
@@ -17,6 +18,7 @@ export type FillForm = {
   age: AgeRating;
   genres: string[];
   tropes: string[];
+  annotation: string;
 };
 
 export type Suggestion =
@@ -27,7 +29,8 @@ export type Suggestion =
   | { kind: "removeExpected"; number: number; reason: "out" | "book" }
   | { kind: "age"; age: LookupAge }
   | { kind: "genres"; genres: string[] }
-  | { kind: "tropes"; tropes: string[] };
+  | { kind: "tropes"; tropes: string[] }
+  | { kind: "annotation"; text: string; sources: LookupSource[] };
 
 export function draftsOf(expected: ExpectedBook[]): ExpectedDraft[] {
   return [...expected]
@@ -154,6 +157,11 @@ export function suggestionsFor(
   return suggestions;
 }
 
+export function annotationSuggestion(form: FillForm, draft: AnnotationDraft): Suggestion | null {
+  if (form.annotation.trim() !== "" || draft.result !== "draft") return null;
+  return { kind: "annotation", text: draft.text, sources: draft.sources };
+}
+
 function aiEntry(form: FillForm, number: number) {
   return form.expected.find((entry) => entry.number === number && entry.source === "ai");
 }
@@ -211,6 +219,8 @@ export function applySuggestion(
       return form.genres.length === 0 ? { ...form, genres: suggestion.genres } : null;
     case "tropes":
       return form.tropes.length === 0 ? { ...form, tropes: suggestion.tropes } : null;
+    case "annotation":
+      return form.annotation.trim() === "" ? { ...form, annotation: suggestion.text } : null;
   }
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { AIBadge, AIThinking, AIUnsure } from "@/components/ai-panel-parts";
 import { AutoTextarea } from "@/components/auto-textarea";
 import { CheckIcon, SparkleIcon, XIcon } from "@/components/icons";
 import { LookupSources } from "@/components/lookup-sources";
@@ -30,17 +31,6 @@ type DraftState =
   | { state: "failed"; reason: string; retry: boolean }
   | { state: "unsure" }
   | Review;
-
-function Badge() {
-  return (
-    <span
-      aria-hidden="true"
-      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-navy text-beige"
-    >
-      <SparkleIcon size={18} />
-    </span>
-  );
-}
 
 function Suggestion({
   review,
@@ -72,7 +62,7 @@ function Suggestion({
           <LookupSources sources={review.sources} />
         </div>
         <div className="flex items-center gap-3">
-          <Badge />
+          <AIBadge />
           <div>
             <p aria-live="polite" className="font-serif text-xl leading-tight font-semibold">
               {heading}
@@ -160,23 +150,12 @@ function DraftPanel({
       }`}
     >
       {draft.state === "thinking" && (
-        <div role="status" aria-busy="true" className="flex animate-fade-in flex-col gap-3 p-4">
-          <span className="flex items-center gap-3">
-            <Badge />
-            <span className="font-semibold">{t("book.panel.ai.writing")}</span>
-          </span>
-          <span aria-hidden="true" className="h-3 w-11/12 animate-pulse rounded-full bg-mist" />
-          <span aria-hidden="true" className="h-3 w-3/4 animate-pulse rounded-full bg-mist" />
-          <span aria-hidden="true" className="h-3 w-1/2 animate-pulse rounded-full bg-mist" />
-          <button
-            type="button"
-            aria-label={t("book.panel.ai.stop")}
-            onClick={() => close(onCancel)}
-            className="btn-outline self-start"
-          >
-            {t("book.panel.ai.cancel")}
-          </button>
-        </div>
+        <AIThinking
+          heading={t("book.panel.ai.writing")}
+          cancel={t("book.panel.ai.cancel")}
+          stop={t("book.panel.ai.stop")}
+          onCancel={() => close(onCancel)}
+        />
       )}
 
       {draft.state === "failed" && (
@@ -196,21 +175,13 @@ function DraftPanel({
       )}
 
       {draft.state === "unsure" && (
-        <div role="status" className="flex animate-fade-in flex-col gap-3 p-4">
-          <span className="flex items-start gap-3">
-            <Badge />
-            <span className="flex flex-col">
-              <span className="font-semibold">{t("book.panel.ai.unsure")}</span>
-              <span className="text-sm text-muted">{t("book.panel.ai.unsureHint")}</span>
-            </span>
-          </span>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={onRetry} className="btn-outline">
-              {t("book.panel.ai.retry")}
-            </button>
-            {hide}
-          </div>
-        </div>
+        <AIUnsure
+          heading={t("book.panel.ai.unsure")}
+          hint={t("book.panel.ai.unsureHint")}
+          retry={t("book.panel.ai.retry")}
+          onRetry={onRetry}
+          hide={hide}
+        />
       )}
 
       {draft.state === "review" && (

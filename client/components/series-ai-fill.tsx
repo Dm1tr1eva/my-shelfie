@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import { AIBadge, AIThinking, AIUnsure } from "@/components/ai-panel-parts";
 import { TropeChip } from "@/components/chips";
 import { CheckIcon, SparkleIcon, XIcon } from "@/components/icons";
 import { LookupSources } from "@/components/lookup-sources";
@@ -19,7 +20,7 @@ export type FillState =
   | { state: "failed"; reason: string; retry: boolean }
   | { state: "unsure" }
   | { state: "nothing"; found: Found }
-  | { state: "review"; found: Found; pending: Suggestion[] };
+  | { state: "review"; found?: Found; pending: Suggestion[] };
 
 export function AIFillButton({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
   const t = useT();
@@ -100,6 +101,13 @@ function useDescribe(form: FillForm) {
           value: suggestion.tropes.join(", "),
           chips: suggestion.tropes,
         };
+      case "annotation":
+        return {
+          label: t("series.page.form.annotation"),
+          value: suggestion.text,
+          sources: suggestion.sources,
+          named: true,
+        };
     }
   };
 }
@@ -108,6 +116,8 @@ function AISuggestionRow({
   label,
   value,
   chips,
+  sources,
+  named,
   onAccept,
   onDone,
   leaveAll,
@@ -115,6 +125,8 @@ function AISuggestionRow({
   label: string;
   value: string;
   chips?: string[];
+  sources?: LookupSource[];
+  named?: boolean;
   onAccept: () => void;
   onDone: () => void;
   leaveAll: (() => void) | null;
@@ -122,7 +134,7 @@ function AISuggestionRow({
   const t = useT();
   const row = useRef<HTMLLIElement>(null);
   const { leaving, leave, onAnimationEnd } = useExit(row, onDone);
-  const what = `${label}, ${value}`;
+  const what = named ? label : `${label}, ${value}`;
 
   function resolve(accepted: boolean) {
     if (leaving) return;
@@ -149,6 +161,11 @@ function AISuggestionRow({
               </li>
             ))}
           </ul>
+        ) : sources ? (
+          <span className="flex flex-col gap-1.5">
+            <span className="leading-relaxed text-ink">{value}</span>
+            <LookupSources sources={sources} />
+          </span>
         ) : (
           <span className="font-semibold text-ink">{value}</span>
         )}
@@ -186,17 +203,6 @@ function FoundLine({ found }: { found: Found }) {
       <p className="text-sm text-ink-soft">{t("series.page.ai.found", { name })}</p>
       <LookupSources sources={found.sources} />
     </div>
-  );
-}
-
-function Badge() {
-  return (
-    <span
-      aria-hidden="true"
-      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-navy text-beige"
-    >
-      <SparkleIcon size={18} />
-    </span>
   );
 }
 
@@ -245,23 +251,12 @@ export function AIFillPanel({
       }`}
     >
       {fill.state === "thinking" && (
-        <div role="status" aria-busy="true" className="flex animate-fade-in flex-col gap-3 p-4">
-          <span className="flex items-center gap-3">
-            <Badge />
-            <span className="font-semibold">{t("series.page.ai.looking")}</span>
-          </span>
-          <span aria-hidden="true" className="h-3 w-3/4 animate-pulse rounded-full bg-mist" />
-          <span aria-hidden="true" className="h-3 w-11/12 animate-pulse rounded-full bg-mist" />
-          <span aria-hidden="true" className="h-3 w-1/2 animate-pulse rounded-full bg-mist" />
-          <button
-            type="button"
-            aria-label={t("series.page.ai.stop")}
-            onClick={() => close(onCancel)}
-            className="btn-outline self-start"
-          >
-            {t("series.page.ai.cancel")}
-          </button>
-        </div>
+        <AIThinking
+          heading={t("series.page.ai.looking")}
+          cancel={t("series.page.ai.cancel")}
+          stop={t("series.page.ai.stop")}
+          onCancel={() => close(onCancel)}
+        />
       )}
 
       {fill.state === "failed" && (
@@ -281,28 +276,20 @@ export function AIFillPanel({
       )}
 
       {fill.state === "unsure" && (
-        <div role="status" className="flex animate-fade-in flex-col gap-3 p-4">
-          <span className="flex items-start gap-3">
-            <Badge />
-            <span className="flex flex-col">
-              <span className="font-semibold">{t("series.page.ai.unsure")}</span>
-              <span className="text-sm text-muted">{t("series.page.ai.unsureHint")}</span>
-            </span>
-          </span>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={onRetry} className="btn-outline">
-              {t("series.page.ai.retry")}
-            </button>
-            {hide}
-          </div>
-        </div>
+        <AIUnsure
+          heading={t("series.page.ai.unsure")}
+          hint={t("series.page.ai.unsureHint")}
+          retry={t("series.page.ai.retry")}
+          onRetry={onRetry}
+          hide={hide}
+        />
       )}
 
       {fill.state === "nothing" && (
         <div role="status" className="flex animate-fade-in flex-col gap-3 p-4">
           <FoundLine found={fill.found} />
           <span className="flex items-center gap-3">
-            <Badge />
+            <AIBadge />
             <span className="font-semibold">{t("series.page.ai.nothing")}</span>
           </span>
           <div>{hide}</div>
@@ -315,10 +302,10 @@ export function AIFillPanel({
           className="flex animate-fade-in flex-col"
         >
           <div className="flex flex-col gap-3 p-4">
-            <FoundLine found={fill.found} />
+            {fill.found && <FoundLine found={fill.found} />}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <Badge />
+                <AIBadge />
                 <div>
                   <p aria-live="polite" className="font-serif text-xl leading-tight font-semibold">
                     {t("series.page.ai.heading", { count: fill.pending.length })}
@@ -339,7 +326,7 @@ export function AIFillPanel({
           </div>
           <ul>
             {fill.pending.map((suggestion) => {
-              const { label, value, chips } = describe(suggestion);
+              const { label, value, chips, sources, named } = describe(suggestion);
               const last = fill.pending.length === 1;
               return (
                 <AISuggestionRow
@@ -347,6 +334,8 @@ export function AIFillPanel({
                   label={label}
                   value={value}
                   chips={chips}
+                  sources={sources}
+                  named={named}
                   onAccept={() => onAccept(suggestion)}
                   onDone={() => onResolved(suggestion)}
                   leaveAll={last ? () => close() : null}
