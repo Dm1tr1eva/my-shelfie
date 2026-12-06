@@ -146,6 +146,7 @@ function SeriesForm({
   const latest = useRef<FillForm>({ status, total, expected, age, genres, tropes, annotation });
   const translate = useRef(t);
   const knownTropes = useRef<string[]>([]);
+  const lookupOverLimit = useRef(false);
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -186,48 +187,58 @@ function SeriesForm({
     setFill({ state: "thinking" });
     const query = { title: title.trim(), authors: [author.trim()] };
     const draft =
-      latest.current.annotation.trim() === ""
+      latest.current.annotation.trim() === "" && !lookupOverLimit.current
         ? draftAnnotation({ ...query, locale, subject: "series" }, request.signal).catch(() => null)
         : Promise.resolve(null);
-    Promise.all([lookUpSeries(query, request.signal), draft])
-      .then(([result, written]) => {
-        if (request.signal.aborted) return;
-        const annotation = written && annotationSuggestion(latest.current, written);
-        const extra = annotation ? [annotation] : [];
-        if (result.result !== "series") {
-          setFill(extra.length > 0 ? { state: "review", pending: extra } : { state: "unsure" });
+    const lookup = lookUpSeries(query, request.signal).then(
+      (result) => ({ result }),
+      (error: unknown) => ({ error }),
+    );
+    void Promise.all([lookup, draft]).then(([looked, written]) => {
+      if (request.signal.aborted) return;
+      const annotation = written && annotationSuggestion(latest.current, written);
+      const extra = annotation ? [annotation] : [];
+      if ("error" in looked) {
+        const overLimit = looked.error instanceof ApiError && looked.error.status === 429;
+        lookupOverLimit.current = overLimit;
+        if (extra.length > 0) {
+          setFill({ state: "review", pending: extra });
           return;
         }
-        const found = {
-          name: result.series.name,
-          originalName: result.series.originalName,
-          sources: result.sources,
-        };
-        const pending = [
-          ...suggestionsFor(
-            latest.current,
-            seriesBooks,
-            result.series,
-            result.confidence,
-            knownTropes.current,
-          ),
-          ...extra,
-        ];
-        setFill(
-          pending.length === 0 ? { state: "nothing", found } : { state: "review", found, pending },
-        );
-      })
-      .catch((err) => {
-        if (request.signal.aborted) return;
         setFill({
           state: "failed",
-          reason:
-            err instanceof ApiError && err.status === 429
-              ? translate.current("series.page.ai.limit")
-              : translateError(err, translate.current),
-          retry: !(err instanceof ApiError && err.status === 429),
+          reason: overLimit
+            ? translate.current("series.page.ai.limit")
+            : translateError(looked.error, translate.current),
+          retry: !overLimit,
         });
-      });
+        return;
+      }
+      lookupOverLimit.current = false;
+      const { result } = looked;
+      if (result.result !== "series") {
+        setFill(extra.length > 0 ? { state: "review", pending: extra } : { state: "unsure" });
+        return;
+      }
+      const found = {
+        name: result.series.name,
+        originalName: result.series.originalName,
+        sources: result.sources,
+      };
+      const pending = [
+        ...suggestionsFor(
+          latest.current,
+          seriesBooks,
+          result.series,
+          result.confidence,
+          knownTropes.current,
+        ),
+        ...extra,
+      ];
+      setFill(
+        pending.length === 0 ? { state: "nothing", found } : { state: "review", found, pending },
+      );
+    });
   }
 
   function putIntoForm(next: FillForm) {

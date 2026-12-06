@@ -13,6 +13,7 @@ import {
   series,
   type Call,
 } from "@/test/helpers";
+import { resetLocale, setLocale } from "@/lib/i18n";
 import type { Series } from "@/lib/series";
 import { SeriesPage, SeriesPageLoading } from "./series-page";
 
@@ -1156,13 +1157,18 @@ describe("SeriesPage", () => {
         return calls.filter((call) => call.path === "/api/annotations/draft");
       }
 
+      afterEach(() => {
+        localStorage.clear();
+        act(() => resetLocale());
+      });
+
       function acceptLabels(form: HTMLElement) {
         return within(form)
           .getAllByRole("button", { name: /^Accept: / })
           .map((button) => button.getAttribute("aria-label"));
       }
 
-      it("is asked for the series in the interface language with the lookup, and offered last with its sources", async () => {
+      it("is asked for the series with the lookup, and offered last with its sources", async () => {
         const calls = await open(PLAIN, {
           onLookup: () => ({ body: ANSWER }),
           onDraft: () => ({ body: DRAFT }),
@@ -1183,6 +1189,20 @@ describe("SeriesPage", () => {
           "https://example.net/roots-review",
         );
         expect(within(form).getByLabelText("Annotation")).toHaveValue("");
+      });
+
+      it("is asked for in the interface's language", async () => {
+        setLocale("uk");
+        const calls = await open(PLAIN, {
+          onLookup: () => ({ body: ANSWER }),
+          onDraft: () => ({ body: DRAFT }),
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Редагувати серію" }));
+        const form = await screen.findByRole("form", { name: "Редагування серії" });
+
+        fireEvent.click(within(form).getByRole("button", { name: "Заповнити порожнє з ШІ" }));
+
+        await waitFor(() => expect(drafts(calls)[0]?.body).toMatchObject({ locale: "uk" }));
       });
 
       it("is not asked for when the series has an annotation", async () => {
@@ -1234,6 +1254,79 @@ describe("SeriesPage", () => {
         await waitFor(() =>
           expect(patches(calls)[0]).toMatchObject({ annotation: "My own words." }),
         );
+      });
+
+      it("is taken by Accept all and saved with Done", async () => {
+        const calls = await open(PLAIN, {
+          onLookup: () => ({ body: ANSWER }),
+          onDraft: () => ({ body: DRAFT }),
+        });
+        const form = await editing();
+        fireEvent.click(fillButton(form));
+
+        fireEvent.click(await within(form).findByRole("button", { name: "Accept all" }));
+        expect(within(form).getByLabelText("Annotation")).toHaveValue(TEXT);
+        fireEvent.click(within(form).getByRole("button", { name: "Done" }));
+
+        await waitFor(() =>
+          expect(patches(calls)[0]).toMatchObject({ status: "ongoing", annotation: TEXT }),
+        );
+      });
+
+      it("is not offered when an annotation was typed while AI thought", async () => {
+        let written: () => void = () => {};
+        const wait = new Promise((resolve) => (written = () => resolve(null)));
+        await open(PLAIN, {
+          onLookup: () => ({ body: ANSWER }),
+          onDraft: () => ({ body: DRAFT, wait }),
+        });
+        const form = await editing();
+        fireEvent.click(fillButton(form));
+        fireEvent.change(within(form).getByLabelText("Annotation"), {
+          target: { value: "My own words." },
+        });
+
+        await act(async () => written());
+        await within(form).findByText(/AI filled/);
+        expect(within(form).queryByRole("button", { name: "Accept: Annotation" })).toBeNull();
+        expect(within(form).getByLabelText("Annotation")).toHaveValue("My own words.");
+      });
+
+      it("offers the annotation alone when the lookup fails", async () => {
+        await open(PLAIN, {
+          onLookup: () => ({
+            status: 502,
+            body: { error: "Series lookup is unavailable right now" },
+          }),
+          onDraft: () => ({ body: DRAFT }),
+        });
+        const form = await editing();
+
+        fireEvent.click(fillButton(form));
+
+        expect(await within(form).findByText("AI filled 1 field")).toBeInTheDocument();
+        expect(acceptLabels(form)).toEqual(["Accept: Annotation"]);
+        expect(within(form).queryByRole("alert")).toBeNull();
+      });
+
+      it("asks for no more drafts once the lookup is over its daily limit", async () => {
+        const calls = await open(PLAIN, {
+          onLookup: () => ({ status: 429, body: { error: "Daily series lookup limit reached" } }),
+          onDraft: () => ({ body: DRAFT }),
+        });
+        const form = await editing();
+        fireEvent.click(fillButton(form));
+        expect(await within(form).findByText("AI filled 1 field")).toBeInTheDocument();
+        fireEvent.click(within(form).getByRole("button", { name: "Reject all" }));
+        await waitFor(() => expect(within(form).queryByText(/AI filled/)).toBeNull());
+
+        fireEvent.click(fillButton(form));
+
+        expect(await within(form).findByRole("alert")).toHaveTextContent(
+          "Today's search limit is used up.",
+        );
+        expect(lookups(calls)).toHaveLength(2);
+        expect(drafts(calls)).toHaveLength(1);
       });
 
       it("waits for both answers and shows the panel once", async () => {
