@@ -76,7 +76,7 @@ function createAnthropicDrafter({ model, client }) {
 
     const searchedUrls = new Set();
     collectSearchedUrls(response.content, searchedUrls);
-    return { ...readDraft(finalText(response.content), searchedUrls), usage };
+    return { ...readDraft(finalText(response.content), searchedUrls, query.fields), usage };
   }
 
   return { draft };

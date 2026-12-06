@@ -178,4 +178,4 @@ function parseAnswer(text, searchedUrls) {
   };
 }
 
-module.exports = { parseAnswer };
+module.exports = { parseAnswer, readGenres, readTropes };

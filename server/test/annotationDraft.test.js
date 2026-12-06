@@ -16,7 +16,7 @@ const { SOURCE, OTHER_SOURCE, FOUND_AS, DRAFT } = require("./helpers/annotationD
 const { api, signIn, userIdOf, addBook } = useTestApp();
 
 const SIX = { title: "Шестерка воронов", authors: ["Ли Бардуго"], locale: "ru" };
-const OWN_TEXT = "Кеттердам, город торговцев и воров.";
+const OWN_TROPE = "Невозможное ограбление в Кеттердаме";
 const USAGE = { requests: 1, inputTokens: 1000, outputTokens: 200, searches: 2 };
 
 let calls;
@@ -89,16 +89,44 @@ describe("POST /api/annotations/draft", () => {
         { url: OTHER_SOURCE, domain: "goodreads.com" },
       ],
     });
-    assert.deepEqual(calls, [{ ...SIX, subject: "book" }]);
+    assert.deepEqual(calls, [{ ...SIX, subject: "book", fields: ["annotation"] }]);
   });
 
-  it("passes the user's annotation and the interface language on, trimmed", async () => {
+  it("passes the fields asked for and the interface language on", async () => {
     const cookie = await signIn("reader@example.com");
     modelDrafts(DRAFT);
 
-    await draftFor(cookie, { ...SIX, locale: "uk", annotation: `  ${OWN_TEXT}\n` });
+    await draftFor(cookie, { ...SIX, locale: "uk", fields: ["genres", "tropes", "annotation"] });
 
-    assert.deepEqual(calls, [{ ...SIX, locale: "uk", subject: "book", annotation: OWN_TEXT }]);
+    assert.deepEqual(calls, [
+      { ...SIX, locale: "uk", subject: "book", fields: ["genres", "tropes", "annotation"] },
+    ]);
+  });
+
+  it("returns the genres and tropes found with the text", async () => {
+    const cookie = await signIn("reader@example.com");
+    modelDrafts({ ...DRAFT, genres: ["Fantasy", "Young adult"], tropes: ["Ограбление"] });
+
+    const response = await draftFor(cookie, { ...SIX, fields: ["genres", "tropes", "annotation"] });
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.body.genres, ["Fantasy", "Young adult"]);
+    assert.deepEqual(response.body.tropes, ["Ограбление"]);
+    assert.equal(response.body.text, DRAFT.text);
+  });
+
+  it("names a found book with nothing to fill, leaving out every empty field", async () => {
+    const cookie = await signIn("reader@example.com");
+    modelDrafts({ foundAs: FOUND_AS, sources: [SOURCE] });
+
+    const response = await draftFor(cookie, { ...SIX, fields: ["genres", "tropes", "annotation"] });
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.body, {
+      result: "draft",
+      foundAs: FOUND_AS,
+      sources: [{ url: SOURCE, domain: "en.wikipedia.org" }],
+    });
   });
 
   it("asks about a series when the subject says so", async () => {
@@ -112,7 +140,7 @@ describe("POST /api/annotations/draft", () => {
       subject: "series",
     });
 
-    assert.deepEqual(calls, [{ ...SIX, subject: "series" }]);
+    assert.deepEqual(calls, [{ ...SIX, subject: "series", fields: ["annotation"] }]);
   });
 
   it("answers unknown when the model found no such book", async () => {
@@ -135,18 +163,18 @@ describe("POST /api/annotations/draft", () => {
     assert.equal(calls.length, 2);
   });
 
-  it("never writes to the user's books and keeps no text it was sent or wrote", async () => {
+  it("never writes to the user's books and keeps no text or tag it wrote", async () => {
     const cookie = await signIn("reader@example.com");
     await addBook(cookie, { title: "Шестерка воронов", author: "Ли Бардуго" });
     const before = (await api("/api/books", { cookie })).body;
-    modelDrafts(DRAFT);
+    modelDrafts({ ...DRAFT, tropes: [OWN_TROPE] });
 
-    await draftFor(cookie, { ...SIX, annotation: OWN_TEXT });
+    await draftFor(cookie, { ...SIX, fields: ["tropes", "annotation"] });
 
     assert.deepEqual((await api("/api/books", { cookie })).body, before);
     for (const { name } of await mongoose.connection.db.listCollections().toArray()) {
       const stored = JSON.stringify(await mongoose.connection.db.collection(name).find().toArray());
-      assert.ok(!stored.includes(OWN_TEXT), `${name} holds the user's annotation`);
+      assert.ok(!stored.includes(OWN_TROPE), `${name} holds the trope`);
       assert.ok(!stored.includes(DRAFT.text), `${name} holds the draft`);
     }
   });
@@ -155,9 +183,9 @@ describe("POST /api/annotations/draft", () => {
     const cookie = await signIn("reader@example.com");
     const userId = await userIdOf(cookie);
     const log = mock.method(console, "log", () => {});
-    modelDrafts(DRAFT);
+    modelDrafts({ ...DRAFT, tropes: [OWN_TROPE] });
 
-    await draftFor(cookie, { ...SIX, annotation: OWN_TEXT });
+    await draftFor(cookie, { ...SIX, fields: ["genres", "tropes", "annotation"] });
 
     const lines = log.mock.calls.filter(
       (call) => call.arguments[0] === "annotation_draft.model_call",
@@ -166,13 +194,14 @@ describe("POST /api/annotations/draft", () => {
     assert.deepEqual(JSON.parse(lines[0].arguments[1]), {
       model: "claude-haiku-5-5",
       result: "draft",
+      filled: ["annotation", "tropes"],
       ...USAGE,
     });
     const logged = JSON.stringify(lines[0].arguments);
     for (const secret of [
       SIX.title,
       SIX.authors[0],
-      OWN_TEXT,
+      OWN_TROPE,
       DRAFT.text,
       userId,
       "sk-ant-test-key",
@@ -361,24 +390,34 @@ describe("POST /api/annotations/draft", () => {
         "title: Too big: expected string to have <=200 characters",
       ],
       [
-        "a blank annotation",
-        { title: "A book", authors: ["A"], locale: "en", annotation: "  " },
-        "annotation: Too small: expected string to have >=1 characters",
+        "an annotation to continue, which is never asked any more",
+        { title: "A book", authors: ["A"], locale: "en", annotation: "My own words." },
+        'body: Unrecognized key: "annotation"',
       ],
       [
-        "an annotation over 4,000 characters",
-        { title: "A book", authors: ["A"], locale: "en", annotation: "x".repeat(4001) },
-        "annotation: Too big: expected string to have <=4000 characters",
+        "no field to fill",
+        { title: "A book", authors: ["A"], locale: "en", fields: [] },
+        "fields: Too small: expected array to have >=1 items",
+      ],
+      [
+        "a field AI does not fill",
+        { title: "A book", authors: ["A"], locale: "en", fields: ["age"] },
+        'fields.0: Invalid option: expected one of "annotation"|"genres"|"tropes"',
+      ],
+      [
+        "the same field twice",
+        { title: "A book", authors: ["A"], locale: "en", fields: ["genres", "genres"] },
+        "fields: Each field can be asked for once",
+      ],
+      [
+        "a series asked for its tags",
+        { title: "A series", authors: ["A"], locale: "en", subject: "series", fields: ["genres"] },
+        "fields: A series is asked only for its annotation",
       ],
       [
         "a subject that is neither a book nor a series",
         { title: "A book", authors: ["A"], locale: "en", subject: "author" },
         'subject: Invalid option: expected one of "book"|"series"',
-      ],
-      [
-        "a series with an annotation to continue",
-        { title: "A series", authors: ["A"], locale: "en", subject: "series", annotation: "Text" },
-        "annotation: A series annotation is only written new, never continued",
       ],
       [
         "an unknown field",

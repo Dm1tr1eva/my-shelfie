@@ -1,4 +1,5 @@
 const { z } = require("zod");
+const { readGenres, readTropes } = require("../seriesLookup/answer");
 
 const MAX_SOURCES = 5;
 const MAX_TEXT = 1000;
@@ -21,6 +22,8 @@ const answerSchema = z
     foundAs: z.unknown().optional(),
     text: z.string().transform(asPlainLine).pipe(z.string().max(MAX_TEXT)).nullable(),
     sources: z.array(z.string()).max(MAX_SOURCES),
+    genres: z.unknown().optional(),
+    tropes: z.unknown().optional(),
   })
   .strict();
 
@@ -60,18 +63,35 @@ function readJsonObject(text) {
   }
 }
 
-function readDraft(text, searchedUrls) {
+function filledFields(answer, fields) {
+  const filled = {};
+  if (fields.includes("annotation") && answer.text) filled.text = answer.text;
+  if (fields.includes("genres")) {
+    const genres = readGenres(answer.genres);
+    if (genres.length > 0) filled.genres = genres;
+  }
+  if (fields.includes("tropes")) {
+    const tropes = readTropes(answer.tropes);
+    if (tropes.length > 0) filled.tropes = tropes;
+  }
+  return filled;
+}
+
+function readDraft(text, searchedUrls, fields) {
   const parsed = answerSchema.safeParse(readJsonObject(text));
   if (!parsed.success) return { draft: null, reason: "invalid_answer" };
 
   const answer = parsed.data;
   const foundAs = foundAsSchema.safeParse(answer.foundAs);
-  if (!foundAs.success || !answer.text) return { draft: null, reason: "not_found" };
+  if (!foundAs.success) return { draft: null, reason: "not_found" };
 
   const sources = verifiedSources(answer.sources, searchedUrls);
   if (sources.length === 0) return { draft: null, reason: "no_source" };
 
-  return { draft: { text: answer.text, foundAs: foundAs.data, sources }, reason: null };
+  return {
+    draft: { foundAs: foundAs.data, sources, ...filledFields(answer, fields) },
+    reason: null,
+  };
 }
 
 module.exports = { readDraft };

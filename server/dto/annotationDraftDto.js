@@ -7,7 +7,9 @@ function toAnnotationDraftDto(outcome) {
 
   return {
     result: "draft",
-    text: outcome.text,
+    ...(outcome.text !== undefined && { text: outcome.text }),
+    ...(outcome.genres !== undefined && { genres: outcome.genres }),
+    ...(outcome.tropes !== undefined && { tropes: outcome.tropes }),
     foundAs: { title: outcome.foundAs.title, author: outcome.foundAs.author },
     sources: outcome.sources.map(toSourceDto),
   };

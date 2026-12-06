@@ -12,8 +12,14 @@ const { searchErrorBlocks, fakeClient } = require("./helpers/seriesLookup");
 const { SOURCE, OTHER_SOURCE, FOUND_AS, DRAFT, draftReply } = require("./helpers/annotationDraft");
 
 const MODEL = "claude-haiku-5-5";
-const QUERY = { title: "Шестерка воронов", authors: ["Ли Бардуго"], locale: "ru" };
-const OWN_TEXT = "Кеттердам, город торговцев и воров.";
+const QUERY = {
+  title: "Шестерка воронов",
+  authors: ["Ли Бардуго"],
+  locale: "ru",
+  subject: "book",
+  fields: ["annotation"],
+};
+const EVERY_FIELD = { ...QUERY, fields: ["genres", "tropes", "annotation"] };
 
 function drafterWith(replies) {
   const client = fakeClient(replies);
@@ -52,16 +58,12 @@ describe("the Anthropic annotation drafter", () => {
     assert.deepEqual(params.output_config, { effort: "medium" });
   });
 
-  it("sends the title, the authors and the user's annotation as JSON data and nothing else", async () => {
+  it("sends the title and the authors as JSON data and nothing else", async () => {
     const { client, drafter } = drafterWith([draftReply()]);
 
-    await drafter.draft({ ...QUERY, annotation: OWN_TEXT });
+    await drafter.draft(EVERY_FIELD);
 
-    assert.deepEqual(bookJsonOf(client), {
-      title: "Шестерка воронов",
-      authors: ["Ли Бардуго"],
-      annotation: OWN_TEXT,
-    });
+    assert.deepEqual(bookJsonOf(client), { title: "Шестерка воронов", authors: ["Ли Бардуго"] });
   });
 
   for (const [locale, language] of [
@@ -77,10 +79,38 @@ describe("the Anthropic annotation drafter", () => {
       const message = userMessageOf(client);
       assert.match(message, new RegExp(`Write in ${language}\\.`));
       assert.match(message, /Write a new annotation/);
-      assert.doesNotMatch(message, /existing annotation/);
-      assert.equal(bookJsonOf(client).annotation, undefined);
+      assert.doesNotMatch(message, /Choose up to|tropes that the pages name/);
     });
   }
+
+  it("asks for genres and tropes, in the interface's language, only when they are asked for", async () => {
+    const { client, drafter } = drafterWith([draftReply()]);
+
+    await drafter.draft({ ...QUERY, locale: "uk", fields: ["genres", "tropes"] });
+
+    const message = userMessageOf(client);
+    assert.match(message, /Choose up to 3 genres for this book\./);
+    assert.match(message, /List up to 8 tropes that the pages name for this book\./);
+    assert.doesNotMatch(message, /Write a new annotation/);
+    assert.match(message, /Fields not asked for stay empty: text null, genres \[\], tropes \[\]\./);
+    assert.match(message, /Write in Ukrainian\./);
+  });
+
+  it("offers only the preset genres and takes tropes only from the pages, never from the plot", async () => {
+    const { client, drafter } = drafterWith([draftReply()]);
+
+    await drafter.draft(EVERY_FIELD);
+
+    const { system } = client.calls[0];
+    assert.match(
+      system,
+      /Fantasy, Romantasy, Romance, Science fiction, Mystery & thriller, Horror, Historical fiction, Contemporary fiction, Classics, Young adult, Non-fiction, Poetry/,
+    );
+    assert.match(
+      system,
+      /only tropes a page you found names for this book, never inferred from the plot/,
+    );
+  });
 
   it("asks for the sources before the text, as a reply that ended with the text left them out", async () => {
     const { client, drafter } = drafterWith([draftReply()]);
@@ -114,19 +144,6 @@ describe("the Anthropic annotation drafter", () => {
     assert.deepEqual(bookJsonOf(client), { title: "Шестерка воронов", authors: ["Ли Бардуго"] });
   });
 
-  it("asks to continue the user's annotation in its own language when it is not the interface's", async () => {
-    const { client, drafter } = drafterWith([draftReply()]);
-
-    await drafter.draft({ ...QUERY, locale: "en", annotation: OWN_TEXT });
-
-    const message = userMessageOf(client);
-    assert.match(message, /Continue the existing annotation/);
-    assert.match(
-      message,
-      /Write in English, unless the existing annotation is written in another language: then write in the language of the existing annotation\./,
-    );
-  });
-
   it("returns the text, the book it found, the sources a search returned and the usage", async () => {
     const { drafter } = drafterWith([draftReply()]);
 
@@ -138,6 +155,64 @@ describe("the Anthropic annotation drafter", () => {
       usage: { requests: 1, inputTokens: 1000, outputTokens: 200, searches: 1 },
     });
   });
+
+  it("returns preset genres and clean tropes for the fields asked, three genres and eight tropes at most", async () => {
+    const answer = {
+      ...DRAFT,
+      genres: ["fantasy", "Space opera", "Fantasy", "Horror", "Romance", "Poetry", 7],
+      tropes: [
+        "  Найденная семья ",
+        "найденная СЕМЬЯ",
+        "​Ограбление\u0007",
+        "",
+        "т".repeat(61),
+        3,
+        ...Array.from({ length: 8 }, (_, i) => `Троп ${i}`),
+      ],
+    };
+    const { drafter } = drafterWith([draftReply({ answer })]);
+
+    const outcome = await drafter.draft(EVERY_FIELD);
+
+    assert.deepEqual(outcome.draft.genres, ["Fantasy", "Horror", "Romance"]);
+    assert.deepEqual(outcome.draft.tropes, [
+      "Найденная семья",
+      "Ограбление",
+      ...Array.from({ length: 6 }, (_, i) => `Троп ${i}`),
+    ]);
+    assert.equal(outcome.draft.text, DRAFT.text);
+  });
+
+  it("drops what was not asked for", async () => {
+    const answer = { ...DRAFT, genres: ["Fantasy"], tropes: ["Ограбление"] };
+    const { drafter } = drafterWith([draftReply({ answer }), draftReply({ answer })]);
+
+    const onlyText = await drafter.draft(QUERY);
+    const onlyTags = await drafter.draft({ ...QUERY, fields: ["genres", "tropes"] });
+
+    assert.deepEqual(Object.keys(onlyText.draft).sort(), ["foundAs", "sources", "text"]);
+    assert.deepEqual(Object.keys(onlyTags.draft).sort(), [
+      "foundAs",
+      "genres",
+      "sources",
+      "tropes",
+    ]);
+  });
+
+  for (const [name, answer] of [
+    ["has no text and no tags", { ...DRAFT, text: null, genres: [], tropes: [] }],
+    ["has a text of invisible characters only", { ...DRAFT, text: "​\u0007 " }],
+    ["gives tags that are not lists", { ...DRAFT, text: null, genres: "Fantasy", tropes: {} }],
+  ]) {
+    it(`names the book it found with nothing to fill when the answer ${name}`, async () => {
+      const { drafter } = drafterWith([draftReply({ answer })]);
+
+      const outcome = await drafter.draft(EVERY_FIELD);
+
+      assert.deepEqual(outcome.draft, { foundAs: FOUND_AS, sources: [SOURCE, OTHER_SOURCE] });
+      assert.equal(outcome.reason, null);
+    });
+  }
 
   it("keeps only the sources a search returned", async () => {
     const { drafter } = drafterWith([
@@ -202,8 +277,6 @@ describe("the Anthropic annotation drafter", () => {
   for (const [name, answer, reason] of [
     ["no book was found", { ...DRAFT, foundAs: null }, "not_found"],
     ["the book found is malformed", { ...DRAFT, foundAs: { title: "" } }, "not_found"],
-    ["there is no text", { ...DRAFT, text: null }, "not_found"],
-    ["the text is only invisible characters", { ...DRAFT, text: "​\u0007 " }, "not_found"],
     ["no source was searched", { ...DRAFT, sources: ["https://made-up.example"] }, "no_source"],
     ["the text is over 1,000 characters", { ...DRAFT, text: "а".repeat(1001) }, "invalid_answer"],
     [

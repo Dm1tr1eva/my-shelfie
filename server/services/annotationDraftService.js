@@ -6,9 +6,20 @@ const { HttpError } = require("../errors/httpError");
 const DAY_MS = 24 * 60 * 60 * 1000;
 const USAGE_TTL_DAYS = 2;
 
+const FILLED_KEYS = { annotation: "text", genres: "genres", tropes: "tropes" };
+
+function filledFields(draft) {
+  return Object.keys(FILLED_KEYS).filter((field) => draft[FILLED_KEYS[field]] !== undefined);
+}
+
 function logModelCall(model, outcome) {
-  const result = outcome.draft ? "draft" : `unknown:${outcome.reason}`;
-  console.log("annotation_draft.model_call", JSON.stringify({ model, result, ...outcome.usage }));
+  const summary = outcome.draft
+    ? { result: "draft", filled: filledFields(outcome.draft) }
+    : { result: `unknown:${outcome.reason}` };
+  console.log(
+    "annotation_draft.model_call",
+    JSON.stringify({ model, ...summary, ...outcome.usage }),
+  );
 }
 
 async function draftAnnotation(userId, query, now = new Date()) {
