@@ -96,7 +96,7 @@ is counted); `503` "Annotation drafts are not configured" (no key; not counted).
   `annotationDraft/answer.js` (URL matching, reading the JSON object) repeat the series lookup's
   `answer.js`; about 30 lines of the adapter (the client, the search tool, the error wrapping)
   and the usage day and expiry in the service repeat their series lookup twins. The move to one
-  module is a refactor of its own (ROADMAP, step 45;
+  module is a refactor of its own (ROADMAP, step 46;
   [ADR 0002](../adr/0002-annotation-drafts-use-lookup-helpers.md)). On the client, the badge,
   thinking and "not sure" blocks are shared since 2026-12-06 (`components/ai-panel-parts.tsx`).
 - **A title or author over 200 characters gets no draft**: the endpoint answers `400`, while a

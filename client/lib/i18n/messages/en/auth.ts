@@ -39,4 +39,12 @@ export const auth = {
     signInInstead: "Sign in instead",
     checkFields: "Check the fields and try again.",
   },
+  expired: {
+    title: "Your session has ended",
+    text: "You haven't been here for a while, so please sign in again. You'll return to this same page.",
+    submit: "Sign in and continue",
+    pending: "Signing in…",
+    another: "Use another account",
+    wrongPassword: "Wrong password",
+  },
 };

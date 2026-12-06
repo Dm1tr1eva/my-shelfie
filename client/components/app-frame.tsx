@@ -5,6 +5,8 @@ import { AppNav } from "@/components/app-nav";
 import { AuthLoading } from "@/components/auth-loading";
 import { MobileHeader } from "@/components/mobile-header";
 import { PublicHeader } from "@/components/public-header";
+import { SessionExpiredDialog } from "@/components/session-expired-dialog";
+import { SessionShell } from "@/components/session-shell";
 import { SiteFooter } from "@/components/site-footer";
 import { TabBar } from "@/components/tab-bar";
 import { useAuth } from "@/lib/auth-context";
@@ -12,10 +14,20 @@ import { useAuth } from "@/lib/auth-context";
 const PUBLIC_PATHS = ["/", "/login", "/register", "/privacy"];
 
 export function AppFrame({ children }: { children: React.ReactNode }) {
-  const { status } = useAuth();
+  const { status, expired, interrupted } = useAuth();
   const pathname = usePathname();
   const signedIn = status === "authenticated";
-  const waiting = status === "loading" && !PUBLIC_PATHS.includes(pathname);
+  const isPublic = PUBLIC_PATHS.includes(pathname);
+  const waiting = status === "loading" && !isPublic;
+
+  if (status === "anonymous" && expired && !isPublic) {
+    return (
+      <>
+        <SessionShell />
+        <SessionExpiredDialog />
+      </>
+    );
+  }
 
   return (
     <>
@@ -34,6 +46,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         <SiteFooter />
       </div>
       {signedIn && <TabBar />}
+      {interrupted && <SessionExpiredDialog />}
     </>
   );
 }

@@ -1,8 +1,13 @@
 const KEY = "my-shelfie:signed-in";
 
-export function rememberSignedIn() {
+export type RememberedReader = { id: string; name: string; email: string };
+
+export function rememberSignedIn(reader: RememberedReader) {
   try {
-    localStorage.setItem(KEY, "1");
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ id: reader.id, name: reader.name, email: reader.email }),
+    );
   } catch {}
 }
 
@@ -12,10 +17,31 @@ export function forgetSignedIn() {
   } catch {}
 }
 
-export function wasSignedIn() {
+function read() {
   try {
-    return localStorage.getItem(KEY) === "1";
+    return localStorage.getItem(KEY);
   } catch {
-    return false;
+    return null;
+  }
+}
+
+export function wasSignedIn() {
+  return read() !== null;
+}
+
+function isReader(value: unknown): value is RememberedReader {
+  if (!value || typeof value !== "object") return false;
+  const { id, name, email } = value as Record<string, unknown>;
+  return typeof id === "string" && typeof name === "string" && typeof email === "string";
+}
+
+export function rememberedReader(): RememberedReader | null {
+  const raw = read();
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return isReader(parsed) ? parsed : null;
+  } catch {
+    return null;
   }
 }

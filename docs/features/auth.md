@@ -122,18 +122,51 @@ Design: [sign-in-again.md](../designs/sign-in-again.md).
   never read it as a scheme-relative address. After signing in the browser loads it afresh
   (`location.assign`): a soft navigation would let the root `@panel` slot open a book over the
   sign-in form.
+- **The remembered reader** (`lib/signed-in-flag.ts`): `localStorage` key
+  `my-shelfie:signed-in` holds `{ id, name, email }` of the last reader, written whenever `/me`,
+  sign-in or sign-up yields a user, removed by "Log out" and by "Use another account". No
+  secret. A value from before (`1`) or anything unreadable still means "someone was signed in
+  here", with nothing remembered.
 - **"Please sign in again"** (`auth.login.again`) shows above the sign-in form only when `/me`
-  answered `null` and `localStorage` holds `my-shelfie:signed-in` = `1`
-  (`lib/signed-in-flag.ts`). The flag is set whenever `/me`, sign-in or sign-up yields a user
-  and removed after a successful "Log out". It holds no secret and nothing personal. A first
-  visit, a visit after "Log out", and a `/me` that failed (Render waking up) show the plain
-  form. The line lives in a `role="status"` container that is always mounted.
+  answered `null` and the key is set. A first visit, a visit after "Log out", and a `/me` that
+  failed (Render waking up) show the plain form. The line lives in a `role="status"` container
+  that is always mounted. With the dialog below, a reader sees it only by opening `/login`.
 - **After "Log out"** the page goes to plain `/login`, without `next`: whoever signs in next
   starts at Home, not on the page the previous reader left. `useAuth().signedOut` tells
   `useRequireAuth` the reader left on purpose.
-- **A `401` in the middle of a page** is not intercepted: a failed save already says "Please
-  sign in again" and keeps the typed text in its field; a reload leads to the sign-in page and
-  back.
+
+## Session expired dialog
+
+Design: [session-expired.md](../designs/session-expired.md).
+`components/session-expired-dialog.tsx`, drawn by `AppFrame`.
+
+- **When:** (a) any request outside `/api/auth/` answers `401` while a reader is signed in in
+  this tab; (b) a page that is not public (`/`, `/login`, `/register`, `/privacy` are) loads with
+  `/me` `null` and the key set. In (b) `AppFrame` draws `components/session-shell.tsx` (header
+  and shelf placeholders) instead of the page and `useRequireAuth` does not redirect; `/login`
+  is left for a device where nobody signed in.
+- **The `401` gate** (`lib/api.ts`, `setSignInGate`): while `status` is `authenticated`,
+  `AuthProvider` registers a gate. A `401` waits on it instead of throwing; the first opens the
+  dialog (`interrupted`), later ones share the wait. After the same reader signs in, each waiting
+  request is sent once more with the same body: `requireAuth` answered before any handler ran,
+  so nothing was written. For another account or "Use another account" the original `401` is
+  thrown. Mid-use `status` and `user` stay as they were, so the page, an open panel, scroll and
+  typed text stay mounted under the dialog.
+- **The dialog:** a centred box from `md`, a bottom sheet below; the scrim blurs the page, the
+  rest of `body` is `inert`, Tab stays inside, Escape is swallowed on `window` in the capture
+  phase so it reaches no panel underneath, and there is no close button. It shows the account
+  chip of the reader in memory or, after a reload, the remembered one, with a `hidden`
+  `autocomplete="username"` input carrying the email for password managers; with nobody
+  remembered it asks for the email as well. Focus goes to the first empty field and returns to
+  where it was after the dialog leaves.
+- **Signing in:** the button shows "Signing in…" and the fields are disabled. A `401` clears the
+  password, marks it invalid and keeps focus there: "Wrong password", or "That email and
+  password do not match an account" when the email was typed. Typing removes the error.
+- **Same reader** (same id as the one in memory, else the remembered one, or nothing to
+  compare): the dialog leaves, waiting requests retry and every SWR key revalidates in place.
+  **Another id** (an account re-created with the same email): the SWR cache is cleared and
+  `/dashboard` loads afresh. **"Use another account"** forgets the reader and loads `/login`
+  afresh.
 
 ## Cross-origin cookies
 
@@ -187,9 +220,13 @@ use. Development takes the same route, so a cookie bug shows locally. Whether th
   real failure the user caused and is told about on the page; bending the status code to
   hide it would make the API lie. Only `/me`, where "nobody signed in" is the normal state,
   was changed.
-- **Another person on the same browser** sees "Please sign in again" until someone logs out
-  there; the flag cannot know who used the browser.
-- **Text typed in a save that failed after the session ran out is lost on reload.**
+- **The last reader's name and email stay on the device** until "Log out" or "Use another
+  account", so another person on the same browser sees whose account it was in the dialog. The
+  handoff chose the account chip over asking for the email every time.
+- **Requests behind the dialog wait without a timeout**: the dialog cannot be dismissed.
+- **A reader typing when the dialog opens** types on into the password field, which takes focus;
+  a wrong password costs one more try.
+- **Another tab signing in** does not close the dialog in this one.
 - **No length cap on `next`**: nothing builds a long one; a hand-made one fails harmlessly.
 - **Reader B signing in on reader A's expired form** opens A's address: A's book answers 404
   to B, and A's library search (`?q=`) shows in B's search field. Nothing new leaks: the address

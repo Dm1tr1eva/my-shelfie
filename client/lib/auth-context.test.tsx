@@ -31,6 +31,7 @@ describe("AuthProvider / useAuth", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    localStorage.clear();
   });
 
   it("throws when used outside an AuthProvider", () => {
@@ -167,6 +168,25 @@ describe("AuthProvider / useAuth", () => {
       await result.current.login("bob@example.com", "secret123");
     });
     expect((cache.get(BOOK_LIST_KEY) as { data?: unknown } | undefined)?.data).toBeUndefined();
+  });
+
+  it("remembers who signed in on this device until they log out", async () => {
+    vi.mocked(fetch).mockImplementation((url) => {
+      if (url === ME_URL) return jsonResponse(200, ALICE);
+      if (url === LOGOUT_URL) return Promise.resolve(new Response(null, { status: 204 }));
+      throw new Error(`unexpected fetch: ${url}`);
+    });
+
+    const { result } = renderAuth();
+    await waitFor(() => expect(result.current.status).toBe("authenticated"));
+    expect(JSON.parse(localStorage.getItem("my-shelfie:signed-in") ?? "null")).toEqual(ALICE);
+
+    await act(async () => {
+      await result.current.logout();
+    });
+
+    expect(localStorage.getItem("my-shelfie:signed-in")).toBeNull();
+    expect(result.current.returning).toBeNull();
   });
 
   it("logout() clears the user and sets status to anonymous", async () => {

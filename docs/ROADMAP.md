@@ -408,7 +408,14 @@ in steps, each on its own branch:
    30-day token in the same cookie. No server-side store and no absolute cap; a stolen cookie
    cannot be revoked and logout is per device, written down as accepted. No design doc: the
    decision and trade-offs are in auth.md — [features/auth.md](features/auth.md)
-45. ⬜ The following steps: the Anthropic helpers, the URL matching and the JSON reading that
+45. ✅ **The session ran out: sign in where you are, 2026-12-06** — a `401` in the middle of
+   use, or a page opened after the session ended on a device that was signed in, shows the
+   "Your session has ended" dialog over the page instead of the sign-in page: the remembered
+   reader's chip and a password field (an email field too when nobody is remembered); a save
+   that met the `401` is sent again once the same reader signs in, and the page, an open panel
+   and typed text stay — [designs/session-expired.md](designs/session-expired.md),
+   [features/auth.md](features/auth.md)
+46. ⬜ The following steps: the Anthropic helpers, the URL matching and the JSON reading that
    annotation drafts repeat from the series lookup move to one shared module, as a refactor of
    its own ([adr/0002-annotation-drafts-use-lookup-helpers.md](adr/0002-annotation-drafts-use-lookup-helpers.md));
    the rest to be planned

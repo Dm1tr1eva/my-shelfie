@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { APP_NAME } from "@/lib/brand";
 
-function LogoMark({ className }: { className: string }) {
+export function LogoMark({ className }: { className: string }) {
   return (
     <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false" className={className}>
       <rect width="48" height="48" rx="11" className="fill-navy" />

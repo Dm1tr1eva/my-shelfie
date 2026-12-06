@@ -29,7 +29,7 @@ these helpers to a neutral module now would collide with it.
 3. Step 32 has landed (2026-12-05). The six helpers move to a neutral module (for example
    `services/anthropic/`), together with the URL matching and JSON reading that
    `annotationDraft/answer.js` copies from the series lookup today, as a refactor of its own
-   after the series annotation (ROADMAP, step 45), not inside a feature change. This ADR is then
+   after the series annotation (ROADMAP, step 46), not inside a feature change. This ADR is then
    marked superseded. Amended 2026-12-06: the move was planned with the series annotation
    (step 43), which shipped without it.
 

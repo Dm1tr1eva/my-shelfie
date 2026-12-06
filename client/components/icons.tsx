@@ -243,3 +243,21 @@ export function ArrowRightIcon({ size }: IconProps) {
     </Svg>
   );
 }
+
+export function ClockIcon({ size }: IconProps) {
+  return (
+    <Svg size={size}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </Svg>
+  );
+}
+
+export function AlertCircleIcon({ size }: IconProps) {
+  return (
+    <Svg size={size}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7.5v5.5M12 16.5v.5" />
+    </Svg>
+  );
+}
