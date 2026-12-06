@@ -394,9 +394,15 @@ in steps, each on its own branch:
    shelved outside it, naming and linking the shelf book; adding is never blocked, and step 2
    holds a series book back only when title and both surnames agree —
    [designs/add-duplicate-notice.md](designs/add-duplicate-notice.md), [features/add-book.md](features/add-book.md)
-42. ⬜ The following steps: AI writes a series' annotation through "Fill empty fields with AI" in
-   series edit mode, with the same endpoint as step 33, merging the code step 33 repeats from
-   the series lookup ([features/annotation-draft.md](features/annotation-draft.md), Trade-offs accepted);
+43. ✅ **AI writes a series' annotation, 2026-12-06** — "Fill empty fields with AI" in series
+   edit mode also asks step 33's endpoint (`subject: "series"`) when the annotation is empty, in
+   the interface's language and under the same daily limit, and offers the text as one more ✓/✕
+   row, saved only with Done; the thinking and "not sure" blocks of both AI panels are now one
+   component — [designs/series-ai-annotation.md](designs/series-ai-annotation.md),
+   [features/series.md](features/series.md), [features/annotation-draft.md](features/annotation-draft.md)
+44. ⬜ The following steps: the Anthropic helpers, the URL matching and the JSON reading that
+   annotation drafts repeat from the series lookup move to one shared module, as a refactor of
+   its own ([adr/0002-annotation-drafts-use-lookup-helpers.md](adr/0002-annotation-drafts-use-lookup-helpers.md));
    the rest to be planned
 
 ## Course submission MVP — done 2026-10-09

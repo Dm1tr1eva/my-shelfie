@@ -1,6 +1,6 @@
 # Feature: series and ownership
 
-**Last verified against code:** 2026-12-04
+**Last verified against code:** 2026-12-06
 
 ## What it does
 
@@ -107,6 +107,17 @@ or wanted, is missing, and each run of them is one dashed gap tile, which shows 
     the reader's spelling, so the trope filter
     does not get it twice. The row is accepted whole; one trope is removed in the Tropes field
     after ✓. Design: [series-ai-tags.md](../designs/series-ai-tags.md).
+  - Annotation, only when the field is empty when the button is pressed: the same click also
+    asks `POST /api/annotations/draft` with the series' title and author, the interface's
+    locale and `subject: "series"` ([annotation-draft.md](annotation-draft.md)), in parallel
+    with the lookup and aborted with it. The panel waits for both and appears once. A draft
+    adds the last row: the text, wrapped, and its sources; the row's buttons are named
+    "Accept: Annotation" and "Reject: Annotation". A draft that fails, hits its own daily limit
+    or finds nothing adds no row and no error; the other rows still show. When the lookup is
+    `unknown` or `standalone` but the draft has a text, the panel shows that one row without the
+    "Found" line; when the series has nothing else to fill, the row alone follows "Found". ✓ puts
+    the text into the Annotation field only if it is still empty, where it can be edited before
+    Done. Design: [series-ai-annotation.md](../designs/series-ai-annotation.md).
 
   The panel says "Found: <name> (<original>)" with up to two sources, "AI filled N fields", the
   hint, Reject all and Accept all, one row per suggestion with ✓ and ✕ (a burgundy bar on the
@@ -164,6 +175,10 @@ Design: [../designs/custom-genres.md](../designs/custom-genres.md).
 
 ## Trade-offs accepted
 
+- **Every fill of a series without an annotation pays a draft**, about $0.02 to $0.04, also
+  when the row is rejected, and the panel waits for it: about 8 s when the lookup is cached.
+  When the lookup itself fails, the panel shows its error at once and the draft, already paid,
+  is thrown away.
 - **Counts come from one aggregation per list request**, not stored on the series, so they can
   never disagree with the books. At a few hundred books this is cheap.
 - **The wishlist's query is capped at 2,000 books** (`findForWishlist`). A personal shelf is

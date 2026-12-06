@@ -26,10 +26,12 @@ these helpers to a neutral module now would collide with it.
    `repositories/dailyUsageRepository.js` and `models/dailyUsageSchema.js` build one repository
    and one collection per feature (`series_lookup_usage`, `annotation_draft_usage`), and each
    feature reaches only its own.
-3. Step 32 has landed (2026-12-05). With the series annotation (ROADMAP, step 38), the six
-   helpers move to a neutral module (for example `services/anthropic/`), together with the URL
-   matching and JSON reading that `annotationDraft/answer.js` copies from the series lookup
-   today. This ADR is then marked superseded.
+3. Step 32 has landed (2026-12-05). The six helpers move to a neutral module (for example
+   `services/anthropic/`), together with the URL matching and JSON reading that
+   `annotationDraft/answer.js` copies from the series lookup today, as a refactor of its own
+   after the series annotation (ROADMAP, step 44), not inside a feature change. This ADR is then
+   marked superseded. Amended 2026-12-06: the move was planned with the series annotation
+   (step 43), which shipped without it.
 
 ## Consequences
 
