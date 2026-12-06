@@ -114,8 +114,10 @@ or wanted, is missing, and each run of them is one dashed gap tile, which shows 
     adds the last row: the text, wrapped, and its sources; the row's buttons are named
     "Accept: Annotation" and "Reject: Annotation". A draft that fails, hits its own daily limit
     or finds nothing adds no row and no error; the other rows still show. When the lookup is
-    `unknown` or `standalone` but the draft has a text, the panel shows that one row without the
-    "Found" line; when the series has nothing else to fill, the row alone follows "Found". ✓ puts
+    `unknown` or `standalone`, or fails, but the draft has a text, the panel shows that one row
+    without the "Found" line; when the series has nothing else to fill, the row alone follows
+    "Found". After a lookup answered `429`, the next fills ask for no draft until a lookup
+    succeeds again, so each click over the limit does not pay for one. ✓ puts
     the text into the Annotation field only if it is still empty, where it can be edited before
     Done. Design: [series-ai-annotation.md](../designs/series-ai-annotation.md).
 
@@ -177,8 +179,8 @@ Design: [../designs/custom-genres.md](../designs/custom-genres.md).
 
 - **Every fill of a series without an annotation pays a draft**, about $0.02 to $0.04, also
   when the row is rejected, and the panel waits for it: about 8 s when the lookup is cached.
-  When the lookup itself fails, the panel shows its error at once and the draft, already paid,
-  is thrown away.
+  A failed lookup also waits for the draft, so the paid text is still offered; its error shows
+  only when there is no draft.
 - **Counts come from one aggregation per list request**, not stored on the series, so they can
   never disagree with the books. At a few hundred books this is cheap.
 - **The wishlist's query is capped at 2,000 books** (`findForWishlist`). A personal shelf is

@@ -66,7 +66,8 @@ save has finished, whether it succeeded or not (see Trade-offs).
 
 Body (strict, unknown fields are `400`): `title` 1–200 characters, `authors` 1–5 names of 1–200,
 `locale` one of `en`, `ru`, `uk`, optional `annotation` 1–4,000 after trimming, optional
-`subject` one of `book`, `series` (default `book`; anything else is `400`). An absent
+`subject` one of `book`, `series` (default `book`; anything else is `400`). A series annotation
+is only written new: `subject: "series"` with an `annotation` is `400`. An absent
 `annotation` asks for a new one; an empty string is `400`, the client leaves the field out.
 
 Errors: `400` invalid body; `401` not signed in; `429` "Daily annotation draft limit reached";
