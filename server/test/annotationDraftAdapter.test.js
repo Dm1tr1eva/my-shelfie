@@ -199,6 +199,22 @@ describe("the Anthropic annotation drafter", () => {
     ]);
   });
 
+  for (const [name, text] of [
+    ["leaves the text out", undefined],
+    ["gives a text over 1,000 characters", "а".repeat(1001)],
+  ]) {
+    it(`keeps the tags it was asked for when the answer ${name}`, async () => {
+      const answer = { ...DRAFT, text, genres: ["Fantasy"], tropes: ["Ограбление"] };
+      const { drafter } = drafterWith([draftReply({ answer })]);
+
+      const outcome = await drafter.draft({ ...QUERY, fields: ["genres", "tropes"] });
+
+      assert.equal(outcome.reason, null);
+      assert.deepEqual(outcome.draft.genres, ["Fantasy"]);
+      assert.deepEqual(outcome.draft.tropes, ["Ограбление"]);
+    });
+  }
+
   for (const [name, answer] of [
     ["has no text and no tags", { ...DRAFT, text: null, genres: [], tropes: [] }],
     ["has a text of invisible characters only", { ...DRAFT, text: "​\u0007 " }],

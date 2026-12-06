@@ -17,10 +17,17 @@ const foundAsText = z.string().transform(asPlainLine).pipe(z.string().min(1).max
 
 const foundAsSchema = z.object({ title: foundAsText, author: foundAsText });
 
+const textSchema = z
+  .string()
+  .transform(asPlainLine)
+  .pipe(z.string().max(MAX_TEXT))
+  .nullable()
+  .optional();
+
 const answerSchema = z
   .object({
     foundAs: z.unknown().optional(),
-    text: z.string().transform(asPlainLine).pipe(z.string().max(MAX_TEXT)).nullable(),
+    text: z.unknown().optional(),
     sources: z.array(z.string()).max(MAX_SOURCES),
     genres: z.unknown().optional(),
     tropes: z.unknown().optional(),
@@ -63,9 +70,9 @@ function readJsonObject(text) {
   }
 }
 
-function filledFields(answer, fields) {
+function filledFields(answer, fields, text) {
   const filled = {};
-  if (fields.includes("annotation") && answer.text) filled.text = answer.text;
+  if (fields.includes("annotation") && text) filled.text = text;
   if (fields.includes("genres")) {
     const genres = readGenres(answer.genres);
     if (genres.length > 0) filled.genres = genres;
@@ -82,6 +89,8 @@ function readDraft(text, searchedUrls, fields) {
   if (!parsed.success) return { draft: null, reason: "invalid_answer" };
 
   const answer = parsed.data;
+  const annotationText = fields.includes("annotation") ? textSchema.safeParse(answer.text) : null;
+  if (annotationText && !annotationText.success) return { draft: null, reason: "invalid_answer" };
   const foundAs = foundAsSchema.safeParse(answer.foundAs);
   if (!foundAs.success) return { draft: null, reason: "not_found" };
 
@@ -89,7 +98,11 @@ function readDraft(text, searchedUrls, fields) {
   if (sources.length === 0) return { draft: null, reason: "no_source" };
 
   return {
-    draft: { foundAs: foundAs.data, sources, ...filledFields(answer, fields) },
+    draft: {
+      foundAs: foundAs.data,
+      sources,
+      ...filledFields(answer, fields, annotationText?.data),
+    },
     reason: null,
   };
 }

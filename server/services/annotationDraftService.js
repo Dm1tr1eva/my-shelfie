@@ -8,13 +8,13 @@ const USAGE_TTL_DAYS = 2;
 
 const FILLED_KEYS = { annotation: "text", genres: "genres", tropes: "tropes" };
 
-function filledFields(draft) {
+function filledNames(draft) {
   return Object.keys(FILLED_KEYS).filter((field) => draft[FILLED_KEYS[field]] !== undefined);
 }
 
 function logModelCall(model, outcome) {
   const summary = outcome.draft
-    ? { result: "draft", filled: filledFields(outcome.draft) }
+    ? { result: "draft", filled: filledNames(outcome.draft) }
     : { result: `unknown:${outcome.reason}` };
   console.log(
     "annotation_draft.model_call",
