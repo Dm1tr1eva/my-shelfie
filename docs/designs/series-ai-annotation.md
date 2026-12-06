@@ -65,7 +65,5 @@ no dependency; live check about $0.10.
 
 ## Open questions
 
-1. Wait for both calls (recommended), or show the lookup rows first and add the annotation row
-   when the draft arrives?
-2. Move the server-side duplication (ADR 0002, point 3) here too? The brief names only the
-   client blocks.
+Answered 2026-12-06: wait for both calls, no "still writing" row; the server-side move of
+ADR 0002 is its own later step, not this branch.

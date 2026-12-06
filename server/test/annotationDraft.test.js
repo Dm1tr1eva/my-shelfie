@@ -89,7 +89,7 @@ describe("POST /api/annotations/draft", () => {
         { url: OTHER_SOURCE, domain: "goodreads.com" },
       ],
     });
-    assert.deepEqual(calls, [SIX]);
+    assert.deepEqual(calls, [{ ...SIX, subject: "book" }]);
   });
 
   it("passes the user's annotation and the interface language on, trimmed", async () => {
@@ -98,7 +98,21 @@ describe("POST /api/annotations/draft", () => {
 
     await draftFor(cookie, { ...SIX, locale: "uk", annotation: `  ${OWN_TEXT}\n` });
 
-    assert.deepEqual(calls, [{ ...SIX, locale: "uk", annotation: OWN_TEXT }]);
+    assert.deepEqual(calls, [{ ...SIX, locale: "uk", subject: "book", annotation: OWN_TEXT }]);
+  });
+
+  it("asks about a series when the subject says so", async () => {
+    const cookie = await signIn("reader@example.com");
+    modelDrafts(DRAFT);
+
+    await draftFor(cookie, {
+      title: "Шестерка воронов",
+      authors: ["Ли Бардуго"],
+      locale: "ru",
+      subject: "series",
+    });
+
+    assert.deepEqual(calls, [{ ...SIX, subject: "series" }]);
   });
 
   it("answers unknown when the model found no such book", async () => {
@@ -355,6 +369,11 @@ describe("POST /api/annotations/draft", () => {
         "an annotation over 4,000 characters",
         { title: "A book", authors: ["A"], locale: "en", annotation: "x".repeat(4001) },
         "annotation: Too big: expected string to have <=4000 characters",
+      ],
+      [
+        "a subject that is neither a book nor a series",
+        { title: "A book", authors: ["A"], locale: "en", subject: "author" },
+        'subject: Invalid option: expected one of "book"|"series"',
       ],
       [
         "an unknown field",

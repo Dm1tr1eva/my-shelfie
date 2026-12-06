@@ -82,6 +82,27 @@ describe("the Anthropic annotation drafter", () => {
     });
   }
 
+  it("asks about a single book, never a series, by default", async () => {
+    const { client, drafter } = drafterWith([draftReply()]);
+
+    await drafter.draft({ ...QUERY, subject: "book" });
+
+    assert.doesNotMatch(userMessageOf(client), /series/);
+  });
+
+  it("asks about a series as a whole, confirmed by a page on it or on one of its books, with the same data", async () => {
+    const { client, drafter } = drafterWith([draftReply()]);
+
+    await drafter.draft({ ...QUERY, subject: "series" });
+
+    const message = userMessageOf(client);
+    assert.match(message, /Write a new annotation of 2 to 4 sentences for this book series./);
+    assert.match(message, /about this series or one of its books by this author/);
+    assert.match(message, /foundAs is the series' name and author/);
+    assert.match(message, /Write in Russian./);
+    assert.deepEqual(bookJsonOf(client), { title: "Шестерка воронов", authors: ["Ли Бардуго"] });
+  });
+
   it("asks to continue the user's annotation in its own language when it is not the interface's", async () => {
     const { client, drafter } = drafterWith([draftReply()]);
 
