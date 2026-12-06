@@ -26,13 +26,17 @@ fields with AI" in series edit mode: [series.md](series.md),
 - The server returns only the fields that were asked for (`fields`) and that the answer filled;
   the client also offers a field only while it is still empty, and checks that again on ✓.
 - Genres are only the series lookup's presets, at most 3; tropes only those a page found names
-  for this book, at most 8 of up to 60 characters, both read by the series lookup's
-  `readGenres` and `readTropes`. A trope the user already has elsewhere is offered in the user's
+  for this book, at most 8 tags of up to four words and 60 characters without `, ; : . ! ?`, both
+  read by the series lookup's `readGenres` and `readTropes`; a trope that reads as a description
+  is dropped, not cut. A trope the user already has elsewhere is offered in the user's
   spelling.
 - The language is the interface's (`locale`).
 - A draft names the book it found (`foundAs`) and has at least one source that was among the
   URLs the web search returned in that same call. Without either it is `unknown`, never an error.
-  A found book with nothing for the asked fields is a draft without fields: "nothing new found".
+  A found book with nothing for the asked fields is a draft without fields: "nothing new found";
+  asked for the annotation alone, it is `unknown` (`no_text`), so a page from before `fields`
+  never gets a draft without text. A text that is missing, empty or over 1,000 characters drops
+  only the text, never the genres and tropes of the same answer.
 - The model's text is reduced to one plain line before it leaves the server: control characters
   become spaces, invisible format characters are dropped, whitespace is collapsed, at most 1,000
   characters.
@@ -55,11 +59,15 @@ answer is JSON in the text (`foundAs`, `sources`, `genres`, `tropes`, `text`); s
 are not used, because they do not combine with web search citations. The prompt treats the
 title and authors as data, names one task per asked field and says the others stay empty; the
 annotation is the premise only (no spoilers, no praise, own words), facts from the pages read;
-tropes must be named by a page, never inferred from the plot. For a series it adds that the
+tropes must be named by a page, never inferred from the plot, each a tag of one to four words
+as Goodreads or LiveLib writes it, translated and never paraphrased. For a series it adds that the
 title and author name a series and that the premise is the one the first book sets up.
 
 The client: `client/components/book-ai-fill.tsx` (idle, thinking with Cancel, failed, unsure,
-limit, nothing, review with a sticky bar once the head scrolls away) and `client/lib/book-fill.ts`
+limit, nothing, review with a sticky bar once the head scrolls away; the focus moves into the
+card as it changes; a decided row folds away and is left out of Accept all at once; the card
+goes when no row is left undecided; "nothing" names only the fields still empty, and goes
+quietly when the reader filled them all meanwhile) and `client/lib/book-fill.ts`
 (which fields are empty, which suggestions to show, the change ✓ saves). The panel
 (`components/book-panel.tsx`) puts the button above the first field it fills, saves through
 `useBookAutosave`, rings a field it just filled for 1.5 s and moves focus to the next ✓, or to
@@ -123,7 +131,7 @@ is counted); `503` "Annotation drafts are not configured" (no key; not counted).
 ## Observability
 
 Each call the provider answers logs one line, `annotation_draft.model_call`, with the model, the result (`draft` or
-`unknown:<reason>`: `invalid_answer`, `not_found`, `no_source`, `search_error`, `paused`,
+`unknown:<reason>`: `invalid_answer`, `not_found`, `no_source`, `no_text`, `search_error`, `paused`,
 `refusal`, `max_tokens`), for a draft the fields it filled (`filled`), requests, searches and tokens — never the title, the text, the user or
 the key. A call the provider fails (`502`) logs `Annotation draft provider failed` with the
 error's name, status and message instead; it is counted against the limit all the same.

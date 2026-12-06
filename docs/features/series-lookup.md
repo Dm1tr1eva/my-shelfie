@@ -1,6 +1,6 @@
 # Feature: series lookup
 
-**Last verified against code:** 2026-12-04
+**Last verified against code:** 2026-12-06
 
 ## What it does
 
@@ -39,10 +39,12 @@ languages: [../designs/lookup-languages.md](../designs/lookup-languages.md); the
   the 12 presets (`LOOKUP_GENRES`, the client's `DEFAULT_GENRES`, matched ignoring case) is
   dropped, duplicates too, three at most; a trope loses control and invisible characters
   (`\p{Cc}`, `\p{Cf}`, as `foundAs`: it reaches other users through the shared cache), is
-  trimmed, dropped if empty, over 60 characters or a case-insensitive repeat, eight at most; the
+  trimmed, dropped if empty, over 60 characters, a case-insensitive repeat, more than four words
+  or holding `, ; : . ! ?` or `…` (a description of the plot, a character or a place, not a tag
+  the tag input could hold), eight at most; the
   age is the number 12, 16 or 18, read as `"12"`, `"16"`, `"18"`; 0, 6, anything else or a
   non-number is no age. A field that is not a list is empty.
-- Only entries of the current answer version (`LOOKUP_ANSWER_VERSION`, 4), series and book
+- Only entries of the current answer version (`LOOKUP_ANSWER_VERSION`, 5), series and book
   entries alike, are read; an entry of another version is replaced by the next lookup as if it had
   expired.
 - An answer is at most 60 books and 5 sources, and every name and title at most 150 characters, so the
@@ -145,7 +147,8 @@ not configured`, and `Failed to look up the series` for anything unexpected.
 
 - `series_lookups`, one per series and edition language: `seriesKey` (normalised original
   name, normalised name in the edition's language and the sorted normalised authors of the input,
-  unique), `version` (4 since the answer carries genres, tropes and age; 3 since the book found was
+  unique), `version` (5 since a trope is a tag of up to four words, 2026-12-06; 4 since the answer
+  carries genres, tropes and age; 3 since the book found was
   required; 2 carried `published`; entries without
   it, from before 2026-12-04, carry `released`; none of them is read), `name`, `originalName`, `status`, `books`, `genres`, `tropes`, `age` (`null` when none), `confidence`,
   `sources`, `titleKeys`
@@ -327,8 +330,8 @@ only fan translations exist), 16/18 in all, against 43/45 on that run's six book
 ## Recovery
 
 Entries of an older answer version are never read; to drop them at once:
-`db.series_lookups.deleteMany({ version: { $ne: 4 } })` and
-`db.series_lookup_books.deleteMany({ version: { $ne: 4 } })`.
+`db.series_lookups.deleteMany({ version: { $ne: 5 } })` and
+`db.series_lookup_books.deleteMany({ version: { $ne: 5 } })`.
 
 Delete a wrong answer so the next lookup asks the model again (mongosh, on the production
 database):

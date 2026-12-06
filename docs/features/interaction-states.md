@@ -1,6 +1,6 @@
 # Feature: interaction states and motion
 
-**Last verified against code:** 2026-12-05
+**Last verified against code:** 2026-12-06
 
 ## What it does
 
@@ -56,7 +56,8 @@ rule is in `CLAUDE.md` ("UI states and motion"); this page is what is in place.
 
 Animations, each with an `-in` and an `-out`: `fade` (scrims, expanded details), `pop` (dialogs,
 popovers, menus, list boxes), `rise` (toasts), `sheet` (bottom sheets below 768px), `panel` (side
-panels from 768px).
+panels from 768px). `collapse` (an AI suggestion row leaving: its height through `grid-template-rows`
+1fr to 0fr, and a fade) has no `-in`.
 
 **Sticky header**: `AppNav`, `MobileHeader` and `PublicHeader` are `sticky top-0 z-40` and take
 `h-header`, from the token `--spacing-header` (3.5rem, 4.25rem from 768px). z-40 puts them above
