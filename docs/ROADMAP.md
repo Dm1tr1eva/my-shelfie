@@ -419,6 +419,10 @@ in steps, each on its own branch:
    annotation drafts repeat from the series lookup move to one shared module, as a refactor of
    its own ([adr/0002-annotation-drafts-use-lookup-helpers.md](adr/0002-annotation-drafts-use-lookup-helpers.md));
    the rest to be planned
+45. ⬜ **"Fill empty fields with AI" in the book panel** — one button instead of "Write with
+   AI": empty genres, tropes and annotation of a standalone book, the annotation of a series
+   book, in the series panel's ✓/✕ review, each ✓ saved at once; design awaiting the author's
+   approval — [designs/book-ai-fill.md](designs/book-ai-fill.md)
 
 ## Course submission MVP — done 2026-10-09
 
