@@ -73,7 +73,13 @@ function NotePage() {
 }
 
 type Reader = typeof ALICE;
-type Session = { valid: boolean; who: Reader | null; signInAs?: Reader; dropNextSave?: boolean };
+type Session = {
+  valid: boolean;
+  who: Reader | null;
+  signInAs?: Reader;
+  dropNextSave?: boolean;
+  answerLogin?: Promise<unknown>;
+};
 
 function backend(session: Session, password = "secret123") {
   return (call: Call) => {
@@ -84,7 +90,7 @@ function backend(session: Session, password = "secret123") {
       }
       session.valid = true;
       session.who = session.signInAs ?? ALICE;
-      return { body: session.who };
+      return { body: session.who, wait: session.answerLogin };
     }
     if (call.path === "/api/auth/logout") return { status: 204 };
     if (!session.valid) return { status: 401, body: { error: "Invalid token" } };
@@ -119,6 +125,17 @@ function passwordField() {
   return screen.getByLabelText("Password", { selector: "input" });
 }
 
+function pageUnderTheDialog() {
+  const note = screen.getByLabelText("My note", { selector: "textarea" });
+  const holder = [...document.body.children].find((child) => child.contains(note));
+  return holder as HTMLElement & { inert?: boolean };
+}
+
+function signIn(password = "secret123") {
+  fireEvent.change(passwordField(), { target: { value: password } });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in and continue" }));
+}
+
 describe("the session-expired dialog", () => {
   beforeEach(() => {
     route.pathname = "/books/b1";
@@ -141,7 +158,7 @@ describe("the session-expired dialog", () => {
       expect(within(dialog).getByText("Alice")).toBeVisible();
       expect(within(dialog).getByText("alice@example.com")).toBeVisible();
       expect(within(dialog).queryByLabelText("Email")).not.toBeInTheDocument();
-      expect(passwordField()).toHaveFocus();
+      await waitFor(() => expect(passwordField()).toHaveFocus());
       expect(passwordField()).toHaveAttribute("autocomplete", "current-password");
       expect(
         within(dialog).getByText(
@@ -251,6 +268,79 @@ describe("the session-expired dialog", () => {
       expect(saves()).toHaveLength(3);
     });
 
+    it("holds the page still while open and lets it go after signing in", async () => {
+      const session = { valid: true, who: ALICE };
+      mockApi(backend(session), true);
+
+      await expireMidUse(session);
+      expect(pageUnderTheDialog().inert).toBe(true);
+      signIn();
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(pageUnderTheDialog().inert).toBe(false);
+    });
+
+    it("shows that it is signing in and accepts nothing else meanwhile", async () => {
+      let answer: () => void = () => {};
+      const session: Session = {
+        valid: true,
+        who: ALICE,
+        answerLogin: new Promise<void>((resolve) => {
+          answer = resolve;
+        }),
+      };
+      mockApi(backend(session), true);
+
+      const dialog = await expireMidUse(session);
+      signIn();
+
+      const button = await within(dialog).findByRole("button", { name: "Signing in…" });
+      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute("aria-busy", "true");
+      expect(passwordField()).toBeDisabled();
+      expect(within(dialog).getByRole("button", { name: "Show password" })).toBeDisabled();
+      expect(within(dialog).getByRole("button", { name: "Use another account" })).toBeDisabled();
+
+      await act(async () => answer());
+      expect(await screen.findByText("Saved: A quiet ending")).toBeInTheDocument();
+    });
+
+    it("keeps Tab and Shift+Tab inside the dialog", async () => {
+      const session = { valid: true, who: ALICE };
+      mockApi(backend(session), true);
+
+      const dialog = await expireMidUse(session);
+      const another = within(dialog).getByRole("button", { name: "Use another account" });
+      another.focus();
+      fireEvent.keyDown(another, { key: "Tab" });
+      expect(passwordField()).toHaveFocus();
+
+      fireEvent.keyDown(passwordField(), { key: "Tab", shiftKey: true });
+      expect(another).toHaveFocus();
+    });
+
+    it("gives focus back to where it was and reloads the page's data in place", async () => {
+      const session = { valid: true, who: ALICE };
+      const calls = mockApi(backend(session), true);
+      const reads = () => calls.filter((call) => call.method === "GET" && call.path === NOTE);
+
+      renderPage();
+      expect(await screen.findByText("Loaded: from Alice")).toBeInTheDocument();
+      const note = screen.getByLabelText("My note", { selector: "textarea" });
+      note.focus();
+      fireEvent.change(note, { target: { value: "Back here" } });
+      session.valid = false;
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      await screen.findByRole("dialog", { name: "Your session has ended" });
+      expect(reads()).toHaveLength(1);
+
+      signIn();
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await waitFor(() => expect(note).toHaveFocus());
+      await waitFor(() => expect(reads()).toHaveLength(2));
+    });
+
     it("keeps the field focused and says so when the password is wrong", async () => {
       const session = { valid: true, who: ALICE };
       mockApi(backend(session), true);
@@ -260,7 +350,7 @@ describe("the session-expired dialog", () => {
       fireEvent.click(screen.getByRole("button", { name: "Sign in and continue" }));
 
       expect(await screen.findByRole("alert")).toHaveTextContent("Wrong password");
-      expect(passwordField()).toHaveFocus();
+      await waitFor(() => expect(passwordField()).toHaveFocus());
       expect(passwordField()).toHaveValue("");
       expect(passwordField()).toHaveAttribute("aria-invalid", "true");
       expect(screen.getByRole("dialog", { name: "Your session has ended" })).toBeVisible();
@@ -320,7 +410,7 @@ describe("the session-expired dialog", () => {
 
       const dialog = await screen.findByRole("dialog", { name: "Your session has ended" });
       const email = within(dialog).getByLabelText("Email");
-      expect(email).toHaveFocus();
+      await waitFor(() => expect(email).toHaveFocus());
       expect(email).toHaveAttribute("autocomplete", "username");
 
       fireEvent.change(email, { target: { value: "alice@example.com" } });
@@ -329,6 +419,34 @@ describe("the session-expired dialog", () => {
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "That email and password do not match an account.",
       );
+
+      fireEvent.change(email, { target: { value: "alice@example.co" } });
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ["text that is not JSON", "{not json"],
+      ["an object of another shape", '{"id":1}'],
+    ])("asks for the email when the device holds %s", async (_, stored) => {
+      localStorage.setItem(FLAG, stored);
+      mockApi(backend({ valid: false, who: null }), false);
+      renderPage();
+
+      const dialog = await screen.findByRole("dialog", { name: "Your session has ended" });
+      expect(within(dialog).getByLabelText("Email")).toHaveValue("");
+    });
+
+    it("opens Home afresh when the account signing in is not the remembered one", async () => {
+      localStorage.setItem(FLAG, JSON.stringify(ALICE));
+      mockApi(backend({ valid: false, who: null, signInAs: BOB }), false);
+      renderPage();
+
+      await screen.findByRole("dialog", { name: "Your session has ended" });
+      signIn();
+
+      await waitFor(() => expect(opened).toHaveBeenCalledWith("/dashboard"));
+      expect(screen.queryByText(/Loaded:/)).not.toBeInTheDocument();
+      expect(JSON.parse(localStorage.getItem(FLAG) ?? "null")).toEqual(BOB);
     });
 
     it("forgets the reader and opens the sign-in page for another account", async () => {

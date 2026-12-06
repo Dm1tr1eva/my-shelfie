@@ -8,7 +8,7 @@ export class ApiError extends Error {
   }
 }
 
-export type SignInGate = () => Promise<boolean>;
+type SignInGate = () => Promise<boolean>;
 
 let signInGate: SignInGate | null = null;
 

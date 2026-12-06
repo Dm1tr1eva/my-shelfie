@@ -227,7 +227,7 @@ export function SessionExpiredDialog() {
                 aria-pressed={shown}
                 disabled={busy}
                 onClick={() => setShown((current) => !current)}
-                className="absolute top-1/2 right-1 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-control text-muted hover:bg-page hover:text-ink disabled:opacity-50"
+                className="absolute top-1/2 right-0.5 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-control text-muted hover:bg-page hover:text-ink disabled:opacity-50"
               >
                 {shown ? <EyeOffIcon size={20} /> : <EyeIcon size={20} />}
               </button>
@@ -265,7 +265,7 @@ export function SessionExpiredDialog() {
             type="button"
             disabled={busy}
             onClick={another}
-            className="rounded-control px-1 py-2 text-sm font-semibold text-navy hover:text-burgundy hover:underline disabled:opacity-50 disabled:hover:text-navy disabled:hover:no-underline"
+            className="min-h-11 rounded-control px-2 text-sm font-semibold text-navy hover:text-burgundy hover:underline disabled:opacity-50 disabled:hover:text-navy disabled:hover:no-underline"
           >
             {t("auth.expired.another")}
           </button>

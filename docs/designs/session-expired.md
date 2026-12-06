@@ -36,7 +36,7 @@ stay. The dialog is portalled to `body`, the rest of `body` gets `inert`, the sc
 Focus returns to where it was.
 
 **On a page load** with `/me` `null` and the flag set, `AppFrame` draws a skeleton shell under
-the dialog instead of the page, and `useRequireAuth` does not redirect. After sign-in the
+the dialog instead of the page, so nothing mounts to redirect. After sign-in the
 opened page mounts and loads.
 
 **Remembered reader.** `my-shelfie:signed-in` holds `{ id, name, email }` instead of `1`,
@@ -66,7 +66,7 @@ the email, as Chromium's password form guidance suggests; it stays out of the ta
 ## Cost
 
 New: `components/session-expired-dialog.tsx`, `components/session-shell.tsx`, tests. Changed:
-`lib/api.ts`, `lib/auth-context.tsx`, `lib/signed-in-flag.ts`, `lib/use-require-auth.ts`,
+`lib/api.ts`, `lib/auth-context.tsx`, `lib/signed-in-flag.ts`,
 `components/app-frame.tsx`, messages, docs. No server change or dependency; ~600 lines.
 
 ## Open questions

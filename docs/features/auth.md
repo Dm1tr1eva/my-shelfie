@@ -143,8 +143,8 @@ Design: [session-expired.md](../designs/session-expired.md).
 - **When:** (a) any request outside `/api/auth/` answers `401` while a reader is signed in in
   this tab; (b) a page that is not public (`/`, `/login`, `/register`, `/privacy` are) loads with
   `/me` `null` and the key set. In (b) `AppFrame` draws `components/session-shell.tsx` (header
-  and shelf placeholders) instead of the page and `useRequireAuth` does not redirect; `/login`
-  is left for a device where nobody signed in.
+  and shelf placeholders) instead of the page, so no `useRequireAuth` mounts to redirect;
+  `/login` is left for a device where nobody signed in.
 - **The `401` gate** (`lib/api.ts`, `setSignInGate`): while `status` is `authenticated`,
   `AuthProvider` registers a gate. A `401` waits on it instead of throwing; the first opens the
   dialog (`interrupted`), later ones share the wait. After the same reader signs in, each waiting
