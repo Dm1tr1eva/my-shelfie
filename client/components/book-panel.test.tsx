@@ -1100,13 +1100,18 @@ describe("BookPanel", () => {
     });
   });
 
-  describe("write with AI", () => {
-    const SUGGESTION = "A thief gathers a crew for an impossible heist.";
-    const DRAFT = {
+  describe("fill empty fields with AI", () => {
+    const TEXT = "A daughter of the sun is exiled to an island of herbs and spells.";
+    const FOUND = {
       result: "draft",
-      text: SUGGESTION,
-      foundAs: { title: "Six of Crows", author: "Leigh Bardugo" },
-      sources: [{ url: "https://en.wikipedia.org/wiki/Six_of_Crows", domain: "en.wikipedia.org" }],
+      foundAs: { title: "Circe", author: "Madeline Miller" },
+      sources: [{ url: "https://en.wikipedia.org/wiki/Circe", domain: "en.wikipedia.org" }],
+    };
+    const FULL = {
+      ...FOUND,
+      genres: ["Fantasy", "Historical fiction"],
+      tropes: ["Myth retelling", "Exile"],
+      text: TEXT,
     };
 
     afterEach(() => {
@@ -1118,206 +1123,234 @@ describe("BookPanel", () => {
       return calls.filter((call) => call.path === "/api/annotations/draft");
     }
 
-    function writeButton() {
-      return screen.getByRole("button", { name: "Write with AI" });
+    function fillButton() {
+      return screen.getByRole("button", { name: "Fill empty fields with AI" });
     }
 
     function annotationArea() {
       return screen.getByRole("textbox", { name: "Annotation" });
     }
 
-    it("asks with the title, the author, the interface language and the field's text, and saves nothing before ✓", async () => {
-      const calls = await open(
-        book({ id: "b1", title: "Ash", author: "A. Writer", annotation: "My own words." }),
-        { onDraft: () => ({ body: DRAFT }) },
+    async function review(initial: Book, draft: unknown = FULL) {
+      const calls = await open(initial, { onDraft: () => ({ body: draft }) });
+      fireEvent.click(fillButton());
+      await screen.findByText("Found: Circe — Madeline Miller");
+      return calls;
+    }
+
+    it("offers a standalone book to fill its empty genre, tropes and annotation, and nothing once all are filled", async () => {
+      await open(book({ id: "b1", title: "Circe" }));
+
+      expect(fillButton()).toHaveAccessibleDescription(
+        "Will fill genre, tropes, and the annotation",
+      );
+      expect(screen.queryByRole("button", { name: "Write with AI" })).toBeNull();
+      expect(annotationArea()).toHaveAttribute("placeholder", "What the book is about");
+    });
+
+    it("is not offered when every field it fills is already filled", async () => {
+      await open(
+        book({
+          id: "b1",
+          title: "Circe",
+          genres: ["Fantasy"],
+          tropes: ["Exile"],
+          annotation: "My own words.",
+        }),
       );
 
-      fireEvent.click(writeButton());
+      expect(screen.queryByRole("button", { name: "Fill empty fields with AI" })).toBeNull();
+    });
 
-      expect(await screen.findByText("AI suggests a continuation")).toBeInTheDocument();
-      expect(drafts(calls).map((call) => call.body)).toEqual([
-        { title: "Ash", authors: ["A. Writer"], locale: "en", annotation: "My own words." },
-      ]);
-      expect(screen.getByText("Found: Six of Crows — Leigh Bardugo")).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "en.wikipedia.org" })).toHaveAttribute(
+    it("offers a series book only its annotation, under the series' tags that are edited on the series page", async () => {
+      await open(
+        book({ id: "b1", title: "Ash", seriesId: "saga", genres: ["Fantasy"], tropes: [] }),
+      );
+
+      expect(
+        await screen.findByRole("button", { name: "Fill empty fields with AI" }),
+      ).toHaveAccessibleDescription("Will fill the annotation");
+      const note = screen.getByText(/edited on the series page/);
+      expect(note).toHaveTextContent("From the series “Saga of Ash”, edited on the series page");
+      expect(within(note).getByRole("link", { name: "Saga of Ash" })).toHaveAttribute(
         "href",
-        "https://en.wikipedia.org/wiki/Six_of_Crows",
-      );
-      expect(screen.getByRole("textbox", { name: "Suggested text" })).toHaveValue(SUGGESTION);
-      expect(screen.getByText(/AI can be wrong/)).toBeInTheDocument();
-      expect(annotationArea()).toHaveValue("My own words.");
-      expect(patches(calls)).toEqual([]);
-    });
-
-    it("appends the accepted text as a new paragraph, saves it once and goes away", async () => {
-      const calls = await open(book({ id: "b1", title: "Ash", annotation: "My own words." }), {
-        onDraft: () => ({ body: DRAFT }),
-      });
-      fireEvent.click(writeButton());
-
-      fireEvent.click(await screen.findByRole("button", { name: "Add to the annotation" }));
-
-      await waitFor(() =>
-        expect(patches(calls)).toEqual([{ annotation: `My own words.\n\n${SUGGESTION}` }]),
-      );
-      expect(annotationArea()).toHaveValue(`My own words.\n\n${SUGGESTION}`);
-      await waitFor(() =>
-        expect(screen.queryByRole("textbox", { name: "Suggested text" })).toBeNull(),
-      );
-      expect(writeButton()).toBeEnabled();
-    });
-
-    it("leaves the accepted text in the field with Retry when saving fails, so it cannot be added twice", async () => {
-      let failing = true;
-      const calls = await open(book({ id: "b1", title: "Ash", annotation: "My own words." }), {
-        onDraft: () => ({ body: DRAFT }),
-        onPatch: () =>
-          failing ? { status: 500, body: { error: "Failed to update book" } } : undefined,
-      });
-      fireEvent.click(writeButton());
-
-      fireEvent.click(await screen.findByRole("button", { name: "Add to the annotation" }));
-
-      expect(await screen.findByRole("button", { name: "Retry" })).toBeInTheDocument();
-      expect(annotationArea()).toHaveValue(`My own words.\n\n${SUGGESTION}`);
-      await waitFor(() =>
-        expect(screen.queryByRole("textbox", { name: "Suggested text" })).toBeNull(),
-      );
-
-      failing = false;
-      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-
-      await waitFor(() =>
-        expect(patches(calls).at(-1)).toEqual({ annotation: `My own words.\n\n${SUGGESTION}` }),
-      );
-      expect(annotationArea()).toHaveValue(`My own words.\n\n${SUGGESTION}`);
-    });
-
-    it("writes a whole annotation into an empty field and sends no annotation", async () => {
-      const calls = await open(book({ id: "b1", title: "Ash" }), {
-        onDraft: () => ({ body: DRAFT }),
-      });
-      fireEvent.click(writeButton());
-
-      expect(await screen.findByText("AI wrote an annotation")).toBeInTheDocument();
-      expect(drafts(calls)[0].body).not.toHaveProperty("annotation");
-      fireEvent.click(screen.getByRole("button", { name: "Add to the annotation" }));
-
-      await waitFor(() => expect(patches(calls)).toEqual([{ annotation: SUGGESTION }]));
-    });
-
-    it("asks in the interface's language", async () => {
-      setLocale("uk");
-      const calls = await open(book({ id: "b1", title: "Ash" }), {
-        onDraft: () => ({ body: DRAFT }),
-      });
-
-      fireEvent.click(screen.getByRole("button", { name: "Дописати з ШІ" }));
-
-      await waitFor(() => expect(drafts(calls)[0]?.body).toMatchObject({ locale: "uk" }));
-    });
-
-    it("saves the suggestion as edited before ✓, and offers no ✓ for an emptied one", async () => {
-      const calls = await open(book({ id: "b1", title: "Ash" }), {
-        onDraft: () => ({ body: DRAFT }),
-      });
-      fireEvent.click(writeButton());
-      const suggestion = await screen.findByRole("textbox", { name: "Suggested text" });
-
-      fireEvent.change(suggestion, { target: { value: "   " } });
-      expect(screen.getByRole("button", { name: "Add to the annotation" })).toBeDisabled();
-      fireEvent.change(suggestion, { target: { value: "A heist, edited by me." } });
-      fireEvent.click(screen.getByRole("button", { name: "Add to the annotation" }));
-
-      await waitFor(() =>
-        expect(patches(calls)).toEqual([{ annotation: "A heist, edited by me." }]),
+        "/series/saga",
       );
     });
 
-    it("keeps text typed while AI was writing and adds the suggestion after it", async () => {
+    it("asks once for the empty fields in the interface's language, and saves nothing before ✓", async () => {
       let answer: () => void = () => {};
       const wait = new Promise((resolve) => (answer = () => resolve(null)));
-      const calls = await open(book({ id: "b1", title: "Ash" }), {
-        onDraft: () => ({ body: DRAFT, wait }),
-      });
-      fireEvent.click(writeButton());
-      fireEvent.focus(annotationArea());
-      fireEvent.change(annotationArea(), { target: { value: "Typed meanwhile." } });
+      const calls = await open(
+        book({ id: "b1", title: "Circe", author: "Madeline Miller", tropes: ["Exile"] }),
+        {
+          onDraft: () => ({ body: FULL, wait }),
+        },
+      );
 
+      fireEvent.click(fillButton());
+
+      expect(
+        screen.getByText("Looking up the book to fill genre and the annotation…"),
+      ).toBeInTheDocument();
       await act(async () => answer());
-      fireEvent.click(await screen.findByRole("button", { name: "Add to the annotation" }));
-
-      await waitFor(() =>
-        expect(patches(calls).at(-1)).toEqual({
-          annotation: `Typed meanwhile.\n\n${SUGGESTION}`,
-        }),
-      );
-    });
-
-    it("cannot be asked again while the accepted text is saving", async () => {
-      let saved: () => void = () => {};
-      const saving = new Promise((resolve) => (saved = () => resolve(null)));
-      const calls = await open(book({ id: "b1", title: "Ash" }), {
-        onDraft: () => ({ body: DRAFT }),
-        onPatch: () => ({
-          body: book({ id: "b1", title: "Ash", annotation: SUGGESTION }),
-          wait: saving,
-        }),
-      });
-      fireEvent.click(writeButton());
-      fireEvent.click(await screen.findByRole("button", { name: "Add to the annotation" }));
-
-      expect(writeButton()).toBeDisabled();
-      fireEvent.click(writeButton());
-      await act(async () => saved());
-      await waitFor(() =>
-        expect(screen.queryByRole("textbox", { name: "Suggested text" })).toBeNull(),
-      );
-      expect(writeButton()).toBeEnabled();
-      expect(drafts(calls)).toHaveLength(1);
-    });
-
-    it("drops the suggestion with ✕ and saves nothing", async () => {
-      const calls = await open(book({ id: "b1", title: "Ash", annotation: "Mine." }), {
-        onDraft: () => ({ body: DRAFT }),
-      });
-      fireEvent.click(writeButton());
-
-      fireEvent.click(await screen.findByRole("button", { name: "Reject the suggestion" }));
-
-      await waitFor(() =>
-        expect(screen.queryByRole("textbox", { name: "Suggested text" })).toBeNull(),
-      );
-      expect(annotationArea()).toHaveValue("Mine.");
-      await later(40);
+      expect(await screen.findByText("Found: Circe — Madeline Miller")).toBeInTheDocument();
+      expect(drafts(calls).map((call) => call.body)).toEqual([
+        {
+          title: "Circe",
+          authors: ["Madeline Miller"],
+          locale: "en",
+          fields: ["genres", "annotation"],
+        },
+      ]);
+      expect(screen.getByText("AI filled 2 fields")).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Accept: Genres, Fantasy, Historical fiction" }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Accept: Annotation" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Accept: Tropes/ })).toBeNull();
+      expect(screen.getByRole("link", { name: "en.wikipedia.org" })).toBeInTheDocument();
       expect(patches(calls)).toEqual([]);
     });
 
-    it("says when it cannot tell which book this is, and asks again with Try again", async () => {
-      const calls = await open(book({ id: "b1", title: "Ash" }), {
+    it("saves a field at once with ✓, moves on to the next row, and Undo empties the field again", async () => {
+      const calls = await review(book({ id: "b1", title: "Circe" }));
+
+      fireEvent.click(
+        screen.getByRole("button", { name: "Accept: Genres, Fantasy, Historical fiction" }),
+      );
+
+      await waitFor(() =>
+        expect(patches(calls)).toEqual([{ genres: ["Fantasy", "Historical fiction"] }]),
+      );
+      expect(await screen.findByText("AI filled 2 fields")).toBeInTheDocument();
+      await waitFor(() =>
+        expect(
+          screen.getByRole("button", { name: "Accept: Tropes, Myth retelling, Exile" }),
+        ).toHaveFocus(),
+      );
+
+      fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+
+      await waitFor(() =>
+        expect(patches(calls)).toEqual([
+          { genres: ["Fantasy", "Historical fiction"] },
+          { genres: [] },
+        ]),
+      );
+    });
+
+    it("accepts every row in one change, puts the text into the field and goes away", async () => {
+      const calls = await review(book({ id: "b1", title: "Circe" }));
+
+      fireEvent.click(screen.getByRole("button", { name: "Accept all" }));
+
+      await waitFor(() =>
+        expect(patches(calls)).toEqual([
+          {
+            genres: ["Fantasy", "Historical fiction"],
+            tropes: ["Myth retelling", "Exile"],
+            annotation: TEXT,
+          },
+        ]),
+      );
+      expect(annotationArea()).toHaveValue(TEXT);
+      expect(screen.queryByText("Found: Circe — Madeline Miller")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Fill empty fields with AI" })).toBeNull();
+    });
+
+    it("leaves a field the reader filled after AI answered, and keeps the typed text", async () => {
+      const calls = await review(book({ id: "b1", title: "Circe" }));
+      const area = annotationArea();
+      fireEvent.focus(area);
+      fireEvent.change(area, { target: { value: "Typed meanwhile." } });
+
+      fireEvent.click(screen.getByRole("button", { name: "Accept: Annotation" }));
+      await later(60);
+
+      expect(patches(calls)).toEqual([]);
+      expect(area).toHaveValue("Typed meanwhile.");
+    });
+
+    it("drops a row with ✕, saves nothing and brings the button back for the field still empty", async () => {
+      const calls = await review(
+        book({ id: "b1", title: "Circe", tropes: ["Exile"], annotation: "Mine." }),
+        FULL,
+      );
+
+      fireEvent.click(
+        screen.getByRole("button", { name: "Reject: Genres, Fantasy, Historical fiction" }),
+      );
+
+      await waitFor(() => expect(fillButton()).toHaveFocus());
+      expect(fillButton()).toHaveAccessibleDescription("Will fill genre");
+      expect(patches(calls)).toEqual([]);
+    });
+
+    it("gives the focus to the field after its last row is accepted", async () => {
+      await review(book({ id: "b1", title: "Circe", genres: ["Fantasy"], tropes: ["Exile"] }));
+
+      fireEvent.click(screen.getByRole("button", { name: "Accept: Annotation" }));
+
+      await waitFor(() => expect(annotationArea()).toHaveFocus());
+      expect(annotationArea()).toHaveValue(TEXT);
+    });
+
+    it("says when it cannot tell which book this is, asks again with Try again and hides", async () => {
+      const calls = await open(book({ id: "b1", title: "Circe" }), {
         onDraft: () => ({ body: { result: "unknown" } }),
       });
-      fireEvent.click(writeButton());
+      fireEvent.click(fillButton());
 
       expect(await screen.findByText("AI is not sure which book this is")).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Try again" }));
       await waitFor(() => expect(drafts(calls)).toHaveLength(2));
+      fireEvent.click(await screen.findByRole("button", { name: "Hide" }));
+      expect(
+        await screen.findByRole("button", { name: "Fill empty fields with AI" }),
+      ).toBeInTheDocument();
     });
 
-    it("explains a failure, with Try again except over the daily limit", async () => {
-      let reply: Reply = { status: 429, body: { error: "Daily annotation draft limit reached" } };
-      await open(book({ id: "b1", title: "Ash" }), { onDraft: () => reply });
-      fireEvent.click(writeButton());
+    it("names the book it found when there is nothing to fill", async () => {
+      await open(book({ id: "b1", title: "Circe", genres: ["Fantasy"] }), {
+        onDraft: () => ({ body: FOUND }),
+      });
+      fireEvent.click(fillButton());
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Today's AI annotations are used up. Write it by hand or try again tomorrow.",
-      );
+      expect(await screen.findByText("Nothing new found")).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          "The book was found (Circe — Madeline Miller), but there was nothing to fill tropes and the annotation with.",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it("says the day's AI requests are used up, and shows that again without asking", async () => {
+      const calls = await open(book({ id: "b1", title: "Circe" }), {
+        onDraft: () => ({ status: 429, body: { error: "Daily annotation draft limit reached" } }),
+      });
+      fireEvent.click(fillButton());
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("No AI requests left for today");
       expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Hide" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Fill empty fields with AI" }));
 
-      reply = { status: 502, body: { error: "Annotation drafts are unavailable right now" } };
-      fireEvent.click(writeButton());
+      expect(await screen.findByRole("alert")).toHaveTextContent("No AI requests left for today");
+      expect(drafts(calls)).toHaveLength(1);
+    });
+
+    it("explains a failure and offers Try again", async () => {
+      await open(book({ id: "b1", title: "Circe" }), {
+        onDraft: () => ({
+          status: 502,
+          body: { error: "Annotation drafts are unavailable right now" },
+        }),
+      });
+      fireEvent.click(fillButton());
+
       expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Writing with AI is unavailable right now",
+        "Filling with AI is unavailable right now",
       );
       expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     });
@@ -1325,32 +1358,30 @@ describe("BookPanel", () => {
     it("stops with Cancel, and an answer that comes later changes nothing", async () => {
       let answer: () => void = () => {};
       const wait = new Promise((resolve) => (answer = () => resolve(null)));
-      await open(book({ id: "b1", title: "Ash" }), {
-        onDraft: () => ({ body: DRAFT, wait, late: true }),
+      const calls = await open(book({ id: "b1", title: "Circe" }), {
+        onDraft: () => ({ body: FULL, wait, late: true }),
       });
-      fireEvent.click(writeButton());
-      expect(screen.getByText("Writing the annotation…").closest("[role=status]")).toHaveAttribute(
-        "aria-busy",
-        "true",
-      );
-      expect(writeButton()).toBeDisabled();
+      fireEvent.click(fillButton());
 
-      fireEvent.click(screen.getByRole("button", { name: "Stop writing with AI" }));
+      fireEvent.click(screen.getByRole("button", { name: "Stop filling with AI" }));
       await act(async () => answer());
       await later(30);
 
-      expect(screen.queryByText("Writing the annotation…")).toBeNull();
-      expect(screen.queryByRole("textbox", { name: "Suggested text" })).toBeNull();
-      expect(writeButton()).toBeEnabled();
+      expect(screen.queryByText("Found: Circe — Madeline Miller")).toBeNull();
+      expect(fillButton()).toBeInTheDocument();
+      expect(patches(calls)).toEqual([]);
     });
 
-    it("is off for an annotation over 4,000 characters, and says why", async () => {
-      await open(book({ id: "b1", title: "Ash", annotation: "x".repeat(4001) }));
+    it("speaks Russian with plural forms", async () => {
+      act(() => setLocale("ru"));
+      const calls = await open(book({ id: "b1", title: "Circe" }), {
+        onDraft: () => ({ body: FULL }),
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Заполнить пустое с ИИ" }));
 
-      expect(writeButton()).toBeDisabled();
-      expect(writeButton()).toHaveAccessibleDescription(
-        "AI extends annotations of up to 4,000 characters",
-      );
+      expect(await screen.findByText("Найдено: Circe — Madeline Miller")).toBeInTheDocument();
+      expect(screen.getByText("ИИ заполнил 3 поля")).toBeInTheDocument();
+      expect(drafts(calls)[0].body).toMatchObject({ locale: "ru" });
     });
   });
 

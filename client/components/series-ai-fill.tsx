@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { AIBadge, AIThinking, AIUnsure } from "@/components/ai-panel-parts";
-import { TropeChip } from "@/components/chips";
+import { GenreChip, TropeChip } from "@/components/chips";
 import { CheckIcon, SparkleIcon, XIcon } from "@/components/icons";
 import { LookupSources } from "@/components/lookup-sources";
 import { useT } from "@/lib/i18n";
@@ -112,19 +112,23 @@ function useDescribe(form: FillForm) {
   };
 }
 
-function AISuggestionRow({
+export function AISuggestionRow({
   label,
   value,
   chips,
+  genres,
   sources,
   named,
+  stacked = false,
   onAccept,
   onDone,
   leaveAll,
 }: {
+  stacked?: boolean;
   label: string;
   value: string;
   chips?: string[];
+  genres?: string[];
   sources?: LookupSource[];
   named?: boolean;
   onAccept: () => void;
@@ -147,13 +151,35 @@ function AISuggestionRow({
     <li
       ref={row}
       onAnimationEnd={onAnimationEnd}
-      className={`flex items-center gap-3 border-t border-page bg-note px-4 py-2.5 shadow-[inset_3px_0_0_var(--color-burgundy)] ${
-        leaving ? "animate-fade-out" : "animate-fade-in"
-      }`}
+      className={`flex gap-3 border-t border-page bg-note px-4 py-2.5 shadow-[inset_3px_0_0_var(--color-burgundy)] ${
+        stacked ? "items-start py-3" : "items-center"
+      } ${leaving ? "animate-fade-out" : "animate-fade-in"}`}
     >
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5 md:grid md:grid-cols-[136px_minmax(0,1fr)] md:items-center md:gap-4">
-        <span className="text-sm font-medium text-muted">{label}</span>
-        {chips ? (
+      <div
+        className={
+          stacked
+            ? "flex min-w-0 flex-1 flex-col gap-1.5"
+            : "flex min-w-0 flex-1 flex-col gap-0.5 md:grid md:grid-cols-[136px_minmax(0,1fr)] md:items-center md:gap-4"
+        }
+      >
+        <span
+          className={
+            stacked
+              ? "text-xs font-semibold tracking-[0.06em] text-muted uppercase"
+              : "text-sm font-medium text-muted"
+          }
+        >
+          {label}
+        </span>
+        {genres ? (
+          <ul className="flex flex-wrap gap-1.5">
+            {genres.map((genre) => (
+              <li key={genre}>
+                <GenreChip genre={genre} />
+              </li>
+            ))}
+          </ul>
+        ) : chips ? (
           <ul className="flex flex-wrap gap-1.5">
             {chips.map((chip) => (
               <li key={chip}>
@@ -173,6 +199,7 @@ function AISuggestionRow({
       <span className="flex shrink-0 gap-1.5">
         <button
           type="button"
+          data-ai-accept
           aria-label={t("series.page.ai.accept", { what })}
           onClick={() => resolve(true)}
           className="inline-flex h-11 w-11 items-center justify-center rounded-control border border-navy bg-navy text-page hover:opacity-90 active:opacity-80 md:h-9 md:w-9"

@@ -116,6 +116,15 @@ export function SparkleIcon({ size }: IconProps) {
   );
 }
 
+export function AlertCircleIcon({ size }: IconProps) {
+  return (
+    <Svg size={size}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7.5v5.5M12 16.5h.01" />
+    </Svg>
+  );
+}
+
 export function XIcon({ size }: IconProps) {
   return (
     <Svg size={size}>

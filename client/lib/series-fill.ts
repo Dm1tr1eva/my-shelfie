@@ -79,7 +79,7 @@ function tropeKey(trope: string) {
   return trope.toLowerCase().replace(/ё/g, "е");
 }
 
-function inReaderSpelling(tropes: string[], known: string[]) {
+export function inReaderSpelling(tropes: string[], known: string[]) {
   const spelling = new Map(known.map((trope) => [tropeKey(trope), trope]));
   const result = new Map<string, string>();
   for (const trope of tropes) {
@@ -158,7 +158,7 @@ export function suggestionsFor(
 }
 
 export function annotationSuggestion(form: FillForm, draft: AnnotationDraft): Suggestion | null {
-  if (form.annotation.trim() !== "" || draft.result !== "draft") return null;
+  if (form.annotation.trim() !== "" || draft.result !== "draft" || !draft.text) return null;
   return { kind: "annotation", text: draft.text, sources: draft.sources };
 }
 

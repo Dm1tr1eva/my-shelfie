@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
-import { AnnotationAI } from "@/components/annotation-ai";
 import { AutoTextarea } from "@/components/auto-textarea";
+import { BookAIFill } from "@/components/book-ai-fill";
 import { BookCover, type LargeCover } from "@/components/book-cover";
 import { CoverPicker } from "@/components/book-cover-picker";
 import { BookImpressions } from "@/components/book-impressions";
@@ -32,6 +32,8 @@ import {
   type Book,
   type BookChanges,
 } from "@/lib/books";
+import type { DraftField } from "@/lib/annotation-draft";
+import { changesFor, type BookSuggestion } from "@/lib/book-fill";
 import { tropeSuggestions } from "@/lib/genres";
 import { useT } from "@/lib/i18n";
 import { useCachedSeriesList, useSeriesList, type Series } from "@/lib/series";
@@ -347,19 +349,17 @@ function TitleBlock({ book, save }: { book: Book; save: SaveBook }) {
   );
 }
 
-function Annotation({ book, save }: { book: Book; save: SaveBook }) {
+type AnnotationDraft = ReturnType<typeof useDraft>;
+
+const FRESH_FIELD_MS = 1500;
+
+function freshRing(fresh: boolean) {
+  return `rounded-control transition-shadow ${fresh ? "ring-2 ring-navy ring-offset-4 ring-offset-card" : ""}`;
+}
+
+function Annotation({ draft }: { draft: AnnotationDraft }) {
   const t = useT();
   const areaId = useId();
-  const commit = useCallback(
-    (text: string) => save({ annotation: text.trim() === "" ? null : text }, { optimistic: false }),
-    [save],
-  );
-  const draft = useDraft("annotation", book.annotation ?? "", commit);
-
-  function acceptDraft(text: string) {
-    draft.setValue(text);
-    return commit(text);
-  }
 
   return (
     <section className="flex flex-col gap-2">
@@ -370,72 +370,92 @@ function Annotation({ book, save }: { book: Book; save: SaveBook }) {
         id={areaId}
         maxLength={5000}
         value={draft.value}
+        placeholder={t("book.panel.annotationPlaceholder")}
         onChange={(event) => draft.setValue(event.target.value)}
         onFocus={() => draft.setEditing(true)}
         onBlur={() => {
           draft.setEditing(false);
           void draft.flush();
         }}
-        className="rounded-card border border-mist bg-card px-3 py-2.5 text-sm leading-relaxed"
-      />
-      <AnnotationAI
-        title={book.title}
-        author={book.author}
-        annotation={draft.value}
-        onAccept={acceptDraft}
+        className="rounded-card border border-mist bg-card px-3 py-2.5 text-sm leading-relaxed placeholder:text-muted"
       />
     </section>
   );
 }
 
-function SeriesTags({ book }: { book: Book }) {
+function SeriesTags({ book, series }: { book: Book; series: Series }) {
   const t = useT();
   if (book.genres.length + book.tropes.length === 0) return null;
 
   return (
-    <dl className="flex flex-col gap-2">
-      {book.genres.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <dt className="w-full text-xs font-semibold uppercase tracking-[0.06em] text-muted">
-            {t("book.genres.label")}
-          </dt>
-          {book.genres.map((genre) => (
-            <dd key={genre}>
-              <GenreChip genre={genre} />
-            </dd>
-          ))}
-        </div>
-      )}
-      {book.tropes.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <dt className="w-full text-xs font-semibold uppercase tracking-[0.06em] text-muted">
-            {t("book.panel.tropes")}
-          </dt>
-          {book.tropes.map((trope) => (
-            <dd key={trope}>
-              <TropeChip trope={trope} />
-            </dd>
-          ))}
-        </div>
-      )}
-    </dl>
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-muted">
+        {t("book.panel.seriesTagsBefore")}
+        <Link href={`/series/${series.id}`} className="link">
+          {series.title}
+        </Link>
+        {t("book.panel.seriesTagsAfter")}
+      </p>
+      <dl className="flex flex-col gap-2">
+        {book.genres.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <dt className="w-full text-xs font-semibold uppercase tracking-[0.06em] text-muted">
+              {t("book.genres.label")}
+            </dt>
+            {book.genres.map((genre) => (
+              <dd key={genre}>
+                <GenreChip genre={genre} />
+              </dd>
+            ))}
+          </div>
+        )}
+        {book.tropes.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <dt className="w-full text-xs font-semibold uppercase tracking-[0.06em] text-muted">
+              {t("book.panel.tropes")}
+            </dt>
+            {book.tropes.map((trope) => (
+              <dd key={trope}>
+                <TropeChip trope={trope} />
+              </dd>
+            ))}
+          </div>
+        )}
+      </dl>
+    </div>
   );
 }
 
-function OwnTags({ book, save }: { book: Book; save: SaveBook }) {
+function OwnTags({
+  book,
+  save,
+  fresh,
+  genresRef,
+  tropesRef,
+}: {
+  book: Book;
+  save: SaveBook;
+  fresh: DraftField[];
+  genresRef: React.RefObject<HTMLDivElement | null>;
+  tropesRef: React.RefObject<HTMLDivElement | null>;
+}) {
   const t = useT();
   const { books } = useBooks();
   const suggestions = tropeSuggestions(books);
 
   return (
     <div className="flex flex-col gap-4">
-      <GenreMultiSelect value={book.genres} onChange={(genres) => void save({ genres })} />
-      <TagInput
-        label={t("book.panel.tropes")}
-        value={book.tropes}
-        onChange={(tropes) => void save({ tropes })}
-        suggestions={suggestions}
-      />
+      <div ref={genresRef} className={freshRing(fresh.includes("genres"))}>
+        <GenreMultiSelect value={book.genres} onChange={(genres) => void save({ genres })} />
+      </div>
+      <div ref={tropesRef} className={freshRing(fresh.includes("tropes"))}>
+        <TagInput
+          label={t("book.panel.tropes")}
+          value={book.tropes}
+          onChange={(tropes) => void save({ tropes })}
+          suggestions={suggestions}
+        />
+      </div>
     </div>
   );
 }
@@ -501,14 +521,80 @@ function PanelContent({
 }) {
   const t = useT();
   const { save, toast, show, dismiss } = useBookAutosave(book.id);
+  const { books } = useBooks();
+  const { series: seriesList } = useSeriesList();
+  const commitAnnotation = useCallback(
+    (text: string) => save({ annotation: text.trim() === "" ? null : text }, { optimistic: false }),
+    [save],
+  );
+  const annotation = useDraft("annotation", book.annotation ?? "", commitAnnotation);
+  const [fresh, setFresh] = useState<DraftField[]>([]);
+  const genresField = useRef<HTMLDivElement>(null);
+  const tropesField = useRef<HTMLDivElement>(null);
+  const annotationField = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (fresh.length === 0) return;
+    const timer = window.setTimeout(() => setFresh([]), FRESH_FIELD_MS);
+    return () => window.clearTimeout(timer);
+  }, [fresh]);
+
+  const target = { genres: book.genres, tropes: book.tropes, annotation: annotation.value };
+  const knownTropes = [
+    ...books.flatMap((item) => item.tropes),
+    ...seriesList.flatMap((item) => item.tropes),
+  ];
+
+  function applyFill(suggestions: BookSuggestion[]) {
+    const changes = changesFor(target, suggestions);
+    const applied = Object.keys(changes) as DraftField[];
+    if (applied.length === 0) return applied;
+    if (changes.annotation !== undefined) annotation.setValue(changes.annotation);
+    void save(changes);
+    setFresh(applied);
+    return applied;
+  }
+
+  const focusField = useCallback((field: DraftField) => {
+    const fieldRefs = { genres: genresField, tropes: tropesField, annotation: annotationField };
+    fieldRefs[field].current?.querySelector<HTMLElement>("textarea, input, button")?.focus();
+  }, []);
+
+  const aiFill = (
+    <BookAIFill
+      title={book.title}
+      author={book.author}
+      target={target}
+      inSeries={series !== undefined}
+      knownTropes={knownTropes}
+      onApply={applyFill}
+      onFocusField={focusField}
+    />
+  );
 
   return (
     <div className="flex flex-col gap-6 pb-6">
       <TitleBlock book={book} save={save} />
       <BookProperties book={book} save={save} />
-      {series ? <SeriesTags book={book} /> : <OwnTags book={book} save={save} />}
-      <div className="border-t border-mist pt-5">
-        <Annotation book={book} save={save} />
+      {series ? (
+        <SeriesTags book={book} series={series} />
+      ) : (
+        <div className="flex flex-col gap-5 border-t border-mist pt-5">
+          {aiFill}
+          <OwnTags
+            book={book}
+            save={save}
+            fresh={fresh}
+            genresRef={genresField}
+            tropesRef={tropesField}
+          />
+        </div>
+      )}
+      <div className="flex flex-col gap-5 border-t border-mist pt-5">
+        {series && aiFill}
+        <div ref={annotationField} className={freshRing(fresh.includes("annotation"))}>
+          <Annotation draft={annotation} />
+        </div>
       </div>
       <div className="border-t border-mist pt-5">
         <BookLinks links={book.links} onChange={(links) => void save({ links })} />

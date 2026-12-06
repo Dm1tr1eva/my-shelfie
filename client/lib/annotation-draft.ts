@@ -2,12 +2,19 @@ import { apiFetch } from "./api";
 import type { Locale } from "./i18n";
 import type { LookupSource } from "./series-lookup";
 
-export const DRAFT_INPUT_MAX = 4000;
-
 export type FoundBook = { title: string; author: string };
 
+export type DraftField = "genres" | "tropes" | "annotation";
+
 export type AnnotationDraft =
-  | { result: "draft"; text: string; foundAs: FoundBook; sources: LookupSource[] }
+  | {
+      result: "draft";
+      foundAs: FoundBook;
+      sources: LookupSource[];
+      text?: string;
+      genres?: string[];
+      tropes?: string[];
+    }
   | { result: "unknown" };
 
 export type DraftQuery = {
@@ -15,7 +22,7 @@ export type DraftQuery = {
   authors: string[];
   locale: Locale;
   subject?: "book" | "series";
-  annotation?: string;
+  fields?: DraftField[];
 };
 
 export function draftAnnotation(query: DraftQuery, signal?: AbortSignal) {
@@ -24,10 +31,4 @@ export function draftAnnotation(query: DraftQuery, signal?: AbortSignal) {
     body: JSON.stringify(query),
     signal,
   });
-}
-
-export function withDraft(current: string, draft: string) {
-  const addition = draft.trim();
-  if (current.trim() === "") return addition;
-  return `${current.trimEnd()}\n\n${addition}`;
 }
