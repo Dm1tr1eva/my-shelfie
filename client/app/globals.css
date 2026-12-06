@@ -61,6 +61,7 @@
   --animate-panel-in: panel-in var(--duration-slow) var(--ease-standard) both;
   --animate-panel-out: panel-out var(--duration-base) var(--ease-exit) both;
   --animate-still: still var(--duration-fast) var(--ease-standard) both;
+  --animate-collapse: collapse var(--duration-base) var(--ease-exit) both;
 
   @keyframes fade-in {
     from {
@@ -69,6 +70,15 @@
   }
   @keyframes fade-out {
     to {
+      opacity: 0;
+    }
+  }
+  @keyframes collapse {
+    from {
+      grid-template-rows: 1fr;
+    }
+    to {
+      grid-template-rows: 0fr;
       opacity: 0;
     }
   }

@@ -1393,7 +1393,7 @@ describe("BookPanel", () => {
       expect(await screen.findByText("Nothing new found")).toBeInTheDocument();
       expect(
         screen.getByText(
-          "The book was found (Circe — Madeline Miller), but there was nothing to fill tropes and the annotation with.",
+          "The book was found (Circe — Madeline Miller), but there was nothing to fill tropes and the annotation with",
         ),
       ).toBeInTheDocument();
     });
@@ -1465,6 +1465,212 @@ describe("BookPanel", () => {
       expect(screen.queryByText("Found: Circe — Madeline Miller")).toBeNull();
       expect(fillButton()).toBeInTheDocument();
       expect(patches(calls)).toEqual([]);
+    });
+
+    function finishExits() {
+      act(() => {
+        document
+          .querySelectorAll('[class*="animate-fade-out"], [class*="animate-collapse"]')
+          .forEach(finishAnimation);
+      });
+    }
+
+    it("leaves a row rejected a moment ago out of Accept all", async () => {
+      pretendAnimations();
+      const calls = await review(book({ id: "b1", title: "Circe" }));
+
+      fireEvent.click(
+        screen.getByRole("button", { name: "Reject: Genres, Fantasy, Historical fiction" }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Accept all" }));
+
+      await waitFor(() =>
+        expect(patches(calls)).toEqual([{ tropes: ["Myth retelling", "Exile"], annotation: TEXT }]),
+      );
+    });
+
+    it("goes away once the last row is decided while another is still leaving", async () => {
+      pretendAnimations();
+      const calls = await review(book({ id: "b1", title: "Circe", annotation: "Mine." }));
+
+      fireEvent.click(
+        screen.getByRole("button", { name: "Reject: Genres, Fantasy, Historical fiction" }),
+      );
+      fireEvent.click(
+        screen.getByRole("button", { name: "Accept: Tropes, Myth retelling, Exile" }),
+      );
+      finishExits();
+      finishExits();
+
+      await waitFor(() => expect(screen.queryByText("Found: Circe — Madeline Miller")).toBeNull());
+      expect(screen.queryByText("AI filled 0 fields")).toBeNull();
+      expect(patches(calls)).toEqual([{ tropes: ["Myth retelling", "Exile"] }]);
+    });
+
+    it("folds a decided row away and moves the focus to the next row's ✓", async () => {
+      pretendAnimations();
+      await review(book({ id: "b1", title: "Circe" }));
+      const tropes = screen.getByRole("button", { name: "Accept: Tropes, Myth retelling, Exile" });
+
+      fireEvent.click(tropes);
+
+      expect(screen.getByRole("button", { name: "Accept: Annotation" })).toHaveFocus();
+      expect(tropes.closest("li")).toHaveClass("animate-collapse");
+      finishExits();
+      expect(screen.queryByRole("button", { name: /Accept: Tropes/ })).toBeNull();
+    });
+
+    it("keeps the focus in the card from the button to the answer, and on Try again", async () => {
+      let answer: () => void = () => {};
+      const wait = new Promise((resolve) => (answer = () => resolve(null)));
+      let asked = 0;
+      await open(book({ id: "b1", title: "Circe" }), {
+        onDraft: () => {
+          asked += 1;
+          if (asked === 1)
+            return { status: 502, body: { error: "Annotation drafts are unavailable right now" } };
+          return { body: FULL, wait };
+        },
+      });
+      fillButton().focus();
+
+      fireEvent.click(fillButton());
+      expect(screen.getByRole("button", { name: "Stop filling with AI" })).toHaveFocus();
+      await waitFor(() => expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus());
+
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      expect(screen.getByRole("button", { name: "Stop filling with AI" })).toHaveFocus();
+      await act(async () => answer());
+      await waitFor(() => expect(screen.getByText("AI filled 3 fields")).toHaveFocus());
+    });
+
+    it("hides quietly when the reader filled every asked field while AI was looking", async () => {
+      let answer: () => void = () => {};
+      const wait = new Promise((resolve) => (answer = () => resolve(null)));
+      await open(book({ id: "b1", title: "Circe", genres: ["Fantasy"], tropes: ["Exile"] }), {
+        onDraft: () => ({ body: FOUND, wait }),
+      });
+      fireEvent.click(fillButton());
+
+      const area = annotationArea();
+      fireEvent.focus(area);
+      fireEvent.change(area, { target: { value: "Typed meanwhile." } });
+      await act(async () => answer());
+      await later(30);
+
+      expect(screen.queryByText("Nothing new found")).toBeNull();
+      expect(screen.queryByText("Looking up the book to fill the annotation…")).toBeNull();
+      expect(area).toHaveValue("Typed meanwhile.");
+    });
+
+    it("names only the fields still empty when nothing new was found", async () => {
+      let answer: () => void = () => {};
+      const wait = new Promise((resolve) => (answer = () => resolve(null)));
+      await open(book({ id: "b1", title: "Circe" }), { onDraft: () => ({ body: FOUND, wait }) });
+      fireEvent.click(fillButton());
+
+      const area = annotationArea();
+      fireEvent.focus(area);
+      fireEvent.change(area, { target: { value: "Typed meanwhile." } });
+      await act(async () => answer());
+
+      expect(
+        await screen.findByText(
+          "The book was found (Circe — Madeline Miller), but there was nothing to fill genre and tropes with",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it("does not offer an annotation typed while AI was looking, and keeps the typed text", async () => {
+      let answer: () => void = () => {};
+      const wait = new Promise((resolve) => (answer = () => resolve(null)));
+      const calls = await open(book({ id: "b1", title: "Circe" }), {
+        onDraft: () => ({ body: FULL, wait }),
+      });
+      fireEvent.click(fillButton());
+
+      const area = annotationArea();
+      fireEvent.focus(area);
+      fireEvent.change(area, { target: { value: "Typed meanwhile." } });
+      await act(async () => answer());
+
+      expect(await screen.findByText("AI filled 2 fields")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Accept: Annotation" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Accept all" }));
+      await waitFor(() =>
+        expect(patches(calls)).toEqual([
+          { genres: ["Fantasy", "Historical fiction"], tropes: ["Myth retelling", "Exile"] },
+        ]),
+      );
+      expect(area).toHaveValue("Typed meanwhile.");
+    });
+
+    it("stops the request when the panel goes away while AI is looking", async () => {
+      serve(book({ id: "b1", title: "Circe" }), {
+        onDraft: () => ({ body: FULL, wait: new Promise(() => {}) }),
+      });
+      const view = renderApp(<BookPanel id="b1" closeBy="back" />);
+      await screen.findByRole("heading", { name: "Circe" });
+      fireEvent.click(fillButton());
+
+      view.unmount();
+
+      const draftCall = vi
+        .mocked(fetch)
+        .mock.calls.find(([path]) => path === "/api/annotations/draft");
+      expect((draftCall?.[1] as RequestInit).signal?.aborted).toBe(true);
+    });
+
+    it("asks once for a double click", async () => {
+      const calls = await open(book({ id: "b1", title: "Circe" }), {
+        onDraft: () => ({ body: FULL }),
+      });
+      const button = fillButton();
+
+      fireEvent.click(button);
+      fireEvent.click(button);
+
+      await screen.findByText("Found: Circe — Madeline Miller");
+      expect(drafts(calls)).toHaveLength(1);
+    });
+
+    it("marks the field it has just filled", async () => {
+      await review(book({ id: "b1", title: "Circe" }));
+
+      fireEvent.click(
+        screen.getByRole("button", { name: "Accept: Genres, Fantasy, Historical fiction" }),
+      );
+
+      await waitFor(() =>
+        expect(document.querySelector("[data-ai-filled]")).toHaveTextContent("Genres"),
+      );
+    });
+
+    it("shows a compact bar with the same actions once the card's head scrolls away", async () => {
+      let notify: (entries: Partial<IntersectionObserverEntry>[]) => void = () => {};
+      vi.stubGlobal(
+        "IntersectionObserver",
+        class {
+          constructor(callback: (entries: Partial<IntersectionObserverEntry>[]) => void) {
+            notify = callback;
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+      const calls = await review(book({ id: "b1", title: "Circe" }));
+
+      act(() => notify([{ isIntersecting: false, boundingClientRect: { top: -200 } as DOMRect }]));
+
+      expect(await screen.findByText("AI · 3 fields")).toBeInTheDocument();
+      const [barAccept] = screen.getAllByRole("button", { name: "Accept all" });
+      fireEvent.click(barAccept);
+      await waitFor(() => expect(patches(calls)).toHaveLength(1));
+      expect(patches(calls)[0]).toEqual({
+        genres: ["Fantasy", "Historical fiction"],
+        tropes: ["Myth retelling", "Exile"],
+        annotation: TEXT,
+      });
     });
 
     it("speaks Russian with plural forms", async () => {

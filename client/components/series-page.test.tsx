@@ -1348,7 +1348,7 @@ describe("SeriesPage", () => {
         expect(acceptLabels(form)).toContain("Accept: Annotation");
       });
 
-      it("leaves out the row, and nothing else, when the draft fails or finds nothing", async () => {
+      it("leaves out the row, and nothing else, when the draft fails, finds nothing or has no text", async () => {
         let reply: Reply = { status: 429, body: { error: "Daily annotation draft limit reached" } };
         await open(PLAIN, { onLookup: () => ({ body: ANSWER }), onDraft: () => reply });
         const form = await editing();
@@ -1359,6 +1359,13 @@ describe("SeriesPage", () => {
         expect(within(form).queryByRole("alert")).toBeNull();
 
         reply = { body: { result: "unknown" } };
+        fireEvent.click(within(form).getByRole("button", { name: "Reject all" }));
+        await waitFor(() => expect(within(form).queryByText(/AI filled/)).toBeNull());
+        fireEvent.click(fillButton(form));
+        await within(form).findByText(/AI filled/);
+        expect(within(form).queryByRole("button", { name: "Accept: Annotation" })).toBeNull();
+
+        reply = { body: { ...DRAFT, text: undefined } };
         fireEvent.click(within(form).getByRole("button", { name: "Reject all" }));
         await waitFor(() => expect(within(form).queryByText(/AI filled/)).toBeNull());
         fireEvent.click(fillButton(form));

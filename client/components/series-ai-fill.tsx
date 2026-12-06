@@ -121,6 +121,7 @@ export function AISuggestionRow({
   named,
   stacked = false,
   onAccept,
+  onReject,
   onDone,
   leaveAll,
 }: {
@@ -132,6 +133,7 @@ export function AISuggestionRow({
   sources?: LookupSource[];
   named?: boolean;
   onAccept: () => void;
+  onReject?: () => void;
   onDone: () => void;
   leaveAll: (() => void) | null;
 }) {
@@ -143,6 +145,7 @@ export function AISuggestionRow({
   function resolve(accepted: boolean) {
     if (leaving) return;
     if (accepted) onAccept();
+    else onReject?.();
     if (leaveAll) leaveAll();
     else leave();
   }
@@ -151,70 +154,78 @@ export function AISuggestionRow({
     <li
       ref={row}
       onAnimationEnd={onAnimationEnd}
-      className={`flex gap-3 border-t border-page bg-note px-4 py-2.5 shadow-[inset_3px_0_0_var(--color-burgundy)] ${
-        stacked ? "items-start py-3" : "items-center"
-      } ${leaving ? "animate-fade-out" : "animate-fade-in"}`}
+      className={`grid grid-rows-[1fr] ${leaving ? "animate-collapse" : "animate-fade-in"}`}
     >
-      <div
-        className={
-          stacked
-            ? "flex min-w-0 flex-1 flex-col gap-1.5"
-            : "flex min-w-0 flex-1 flex-col gap-0.5 md:grid md:grid-cols-[136px_minmax(0,1fr)] md:items-center md:gap-4"
-        }
-      >
-        <span
-          className={
-            stacked
-              ? "text-xs font-semibold tracking-[0.06em] text-muted uppercase"
-              : "text-sm font-medium text-muted"
-          }
+      <div className="min-h-0 overflow-hidden">
+        <div
+          className={`flex gap-3 border-t border-page bg-note px-4 py-2.5 shadow-[inset_3px_0_0_var(--color-burgundy)] ${
+            stacked ? "items-start py-3" : "items-center"
+          }`}
         >
-          {label}
-        </span>
-        {genres ? (
-          <ul className="flex flex-wrap gap-1.5">
-            {genres.map((genre) => (
-              <li key={genre}>
-                <GenreChip genre={genre} />
-              </li>
-            ))}
-          </ul>
-        ) : chips ? (
-          <ul className="flex flex-wrap gap-1.5">
-            {chips.map((chip) => (
-              <li key={chip}>
-                <TropeChip trope={chip} />
-              </li>
-            ))}
-          </ul>
-        ) : sources ? (
-          <span className="flex flex-col gap-1.5">
-            <span className={`leading-relaxed text-ink ${stacked ? "text-sm" : ""}`}>{value}</span>
-            <LookupSources sources={sources} />
+          <div
+            className={
+              stacked
+                ? "flex min-w-0 flex-1 flex-col gap-1.5"
+                : "flex min-w-0 flex-1 flex-col gap-0.5 md:grid md:grid-cols-[136px_minmax(0,1fr)] md:items-center md:gap-4"
+            }
+          >
+            <span
+              className={
+                stacked
+                  ? "text-xs font-semibold tracking-[0.06em] text-muted uppercase"
+                  : "text-sm font-medium text-muted"
+              }
+            >
+              {label}
+            </span>
+            {genres ? (
+              <ul className="flex flex-wrap gap-1.5">
+                {genres.map((genre) => (
+                  <li key={genre}>
+                    <GenreChip genre={genre} />
+                  </li>
+                ))}
+              </ul>
+            ) : chips ? (
+              <ul className="flex flex-wrap gap-1.5">
+                {chips.map((chip) => (
+                  <li key={chip}>
+                    <TropeChip trope={chip} />
+                  </li>
+                ))}
+              </ul>
+            ) : sources ? (
+              <span className="flex flex-col gap-1.5">
+                <span className={`leading-relaxed text-ink ${stacked ? "text-sm" : ""}`}>
+                  {value}
+                </span>
+                <LookupSources sources={sources} />
+              </span>
+            ) : (
+              <span className="font-semibold text-ink">{value}</span>
+            )}
+          </div>
+          <span className="flex shrink-0 gap-1.5">
+            <button
+              type="button"
+              data-ai-accept
+              aria-label={t("series.page.ai.accept", { what })}
+              onClick={() => resolve(true)}
+              className="inline-flex h-11 w-11 scroll-mt-16 items-center justify-center rounded-control border border-navy bg-navy text-page hover:opacity-90 active:opacity-80 md:h-9 md:w-9"
+            >
+              <CheckIcon size={18} />
+            </button>
+            <button
+              type="button"
+              aria-label={t("series.page.ai.reject", { what })}
+              onClick={() => resolve(false)}
+              className="inline-flex h-11 w-11 scroll-mt-16 items-center justify-center rounded-control border border-mist bg-card text-ink hover:border-slate hover:bg-beige active:bg-mist md:h-9 md:w-9"
+            >
+              <XIcon size={18} />
+            </button>
           </span>
-        ) : (
-          <span className="font-semibold text-ink">{value}</span>
-        )}
+        </div>
       </div>
-      <span className="flex shrink-0 gap-1.5">
-        <button
-          type="button"
-          data-ai-accept
-          aria-label={t("series.page.ai.accept", { what })}
-          onClick={() => resolve(true)}
-          className="inline-flex h-11 w-11 items-center justify-center rounded-control border border-navy bg-navy text-page hover:opacity-90 active:opacity-80 md:h-9 md:w-9"
-        >
-          <CheckIcon size={18} />
-        </button>
-        <button
-          type="button"
-          aria-label={t("series.page.ai.reject", { what })}
-          onClick={() => resolve(false)}
-          className="inline-flex h-11 w-11 items-center justify-center rounded-control border border-mist bg-card text-ink hover:border-slate hover:bg-beige active:bg-mist md:h-9 md:w-9"
-        >
-          <XIcon size={18} />
-        </button>
-      </span>
     </li>
   );
 }

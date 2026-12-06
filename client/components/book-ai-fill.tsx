@@ -26,7 +26,15 @@ type FillState =
   | { state: "unsure" }
   | { state: "limit" }
   | { state: "nothing"; found: FoundBook; fields: DraftField[] }
-  | { state: "review"; found: FoundBook; sources: LookupSource[]; pending: BookSuggestion[] };
+  | {
+      state: "review";
+      found: FoundBook;
+      sources: LookupSource[];
+      pending: BookSuggestion[];
+      decided: DraftField[];
+    };
+
+type Bar = "hidden" | "shown" | "leaving";
 
 type Props = {
   title: string;
@@ -103,20 +111,41 @@ function useDescribe() {
   };
 }
 
-function useStuck(head: React.RefObject<HTMLElement | null>, watching: boolean) {
-  const [stuck, setStuck] = useState(false);
+function animates(node: HTMLElement | null) {
+  if (!node) return false;
+  const name = getComputedStyle(node).animationName;
+  return Boolean(name) && name !== "none";
+}
+
+function useStickyBar(
+  head: React.RefObject<HTMLElement | null>,
+  bar: React.RefObject<HTMLElement | null>,
+  watching: boolean,
+) {
+  const [state, setState] = useState<Bar>("hidden");
 
   useEffect(() => {
     const node = head.current;
     if (!watching || !node || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(([entry]) => {
-      setStuck(!entry.isIntersecting && entry.boundingClientRect.top < window.innerHeight / 2);
+      const away = !entry.isIntersecting && entry.boundingClientRect.top < window.innerHeight / 2;
+      setState((current) => {
+        if (away) return "shown";
+        if (current === "shown" && animates(bar.current)) return "leaving";
+        return "hidden";
+      });
     });
     observer.observe(node);
     return () => observer.disconnect();
-  }, [head, watching]);
+  }, [head, bar, watching]);
 
-  return watching && stuck;
+  function onAnimationEnd(event: React.AnimationEvent<HTMLElement>) {
+    if (event.target === event.currentTarget) {
+      setState((current) => (current === "leaving" ? "hidden" : current));
+    }
+  }
+
+  return { bar: watching ? state : "hidden", onAnimationEnd };
 }
 
 export function BookAIFill({
@@ -139,11 +168,12 @@ export function BookAIFill({
   const latest = useRef({ target, knownTropes });
   const card = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLParagraphElement>(null);
+  const barNode = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const afterClose = useRef<DraftField | "button" | null>(null);
-  const nextAccept = useRef(false);
   const { leaving, leaveThen, onAnimationEnd } = useExit(card, () => setFill({ state: "idle" }));
-  const stuck = useStuck(head, fill.state === "review");
+  const sticky = useStickyBar(head, barNode, fill.state === "review");
 
   useEffect(() => {
     latest.current = { target, knownTropes };
@@ -162,10 +192,10 @@ export function BookAIFill({
   }, [fill.state, onFocusField]);
 
   useEffect(() => {
-    if (fill.state !== "review" || !nextAccept.current) return;
-    nextAccept.current = false;
-    card.current?.querySelector<HTMLButtonElement>("[data-ai-accept]")?.focus();
-  }, [fill]);
+    if (fill.state === "idle" || document.activeElement !== document.body) return;
+    if (fill.state === "review") heading.current?.focus();
+    else card.current?.querySelector<HTMLButtonElement>("button")?.focus();
+  }, [fill.state]);
 
   function ask() {
     if (overLimit.current) {
@@ -194,11 +224,21 @@ export function BookAIFill({
           draft,
           latest.current.knownTropes,
         );
-        setFill(
-          pending.length === 0
-            ? { state: "nothing", found: draft.foundAs, fields: wanted }
-            : { state: "review", found: draft.foundAs, sources: draft.sources, pending },
+        if (pending.length > 0) {
+          setFill({
+            state: "review",
+            found: draft.foundAs,
+            sources: draft.sources,
+            pending,
+            decided: [],
+          });
+          return;
+        }
+        const stillEmpty = fillableFields(latest.current.target, inSeries).filter((field) =>
+          wanted.includes(field),
         );
+        if (stillEmpty.length === 0) close();
+        else setFill({ state: "nothing", found: draft.foundAs, fields: stillEmpty });
       },
       (error: unknown) => {
         if (request.signal.aborted) return;
@@ -227,12 +267,25 @@ export function BookAIFill({
   }
 
   function remove(suggestion: BookSuggestion) {
-    nextAccept.current = true;
     setFill((current) =>
       current.state === "review"
         ? { ...current, pending: current.pending.filter((item) => item !== suggestion) }
         : current,
     );
+  }
+
+  function decide(suggestion: BookSuggestion) {
+    if (fill.state !== "review") return;
+    const decided = [...fill.decided, suggestion.kind];
+    const open = (item: BookSuggestion) => !decided.includes(item.kind);
+    const at = fill.pending.indexOf(suggestion);
+    const next =
+      fill.pending.slice(at + 1).find(open) ?? fill.pending.slice(0, at).reverse().find(open);
+    if (next) {
+      const accepts = card.current?.querySelectorAll<HTMLButtonElement>("[data-ai-accept]");
+      accepts?.[fill.pending.indexOf(next)]?.focus();
+    }
+    setFill({ ...fill, decided });
   }
 
   if (fill.state === "idle") {
@@ -272,9 +325,13 @@ export function BookAIFill({
     </button>
   );
 
-  const acceptAll = () =>
-    fill.state === "review" &&
-    close(fill.pending[0]?.kind ?? "button", () => onApply(fill.pending));
+  const undecided =
+    fill.state === "review" ? fill.pending.filter((item) => !fill.decided.includes(item.kind)) : [];
+
+  const acceptAll = () => {
+    if (undecided.length === 0) return close();
+    close(undecided[0].kind, () => onApply(undecided));
+  };
 
   return (
     <div
@@ -328,12 +385,18 @@ export function BookAIFill({
 
       {fill.state === "review" && (
         <section
-          aria-label={t("series.page.ai.heading", { count: fill.pending.length })}
+          aria-label={t("series.page.ai.heading", { count: undecided.length })}
           className="flex animate-fade-in flex-col"
         >
           <div className="sticky top-0 z-10 h-0">
-            {stuck && (
-              <div className="absolute inset-x-0 top-0 flex animate-fade-in items-center gap-1.5 border-b border-mist bg-input-strong px-3 py-2 shadow-[0_8px_16px_-12px_rgb(46_24_25/0.45)]">
+            {sticky.bar !== "hidden" && (
+              <div
+                ref={barNode}
+                onAnimationEnd={sticky.onAnimationEnd}
+                className={`absolute inset-x-0 top-0 flex items-center gap-1.5 border-b border-mist bg-input-strong px-3 py-2 shadow-[0_8px_16px_-12px_rgb(46_24_25/0.45)] ${
+                  sticky.bar === "leaving" ? "animate-fade-out" : "animate-fade-in"
+                }`}
+              >
                 <span
                   aria-hidden="true"
                   className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-control bg-navy text-beige"
@@ -341,13 +404,13 @@ export function BookAIFill({
                   <SparkleIcon size={14} />
                 </span>
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold whitespace-nowrap">
-                  {t("book.panel.ai.bar", { count: fill.pending.length })}
+                  {t("book.panel.ai.bar", { count: undecided.length })}
                 </span>
                 <button
                   type="button"
                   aria-label={t("series.page.ai.rejectAll")}
                   onClick={() => close()}
-                  className="btn-outline min-h-9 px-2.5 text-xs md:min-h-9 md:text-sm"
+                  className="btn-outline min-h-11 px-2.5 text-xs md:min-h-9 md:text-sm"
                 >
                   <span className="md:hidden">{t("book.panel.ai.rejectShort")}</span>
                   <span className="hidden md:inline">{t("series.page.ai.rejectAll")}</span>
@@ -356,7 +419,7 @@ export function BookAIFill({
                   type="button"
                   aria-label={t("series.page.ai.acceptAll")}
                   onClick={acceptAll}
-                  className="btn-primary min-h-9 gap-1.5 px-2.5 text-xs md:min-h-9 md:text-sm"
+                  className="btn-primary min-h-11 gap-1.5 px-2.5 text-xs md:min-h-9 md:text-sm"
                 >
                   <CheckIcon size={16} />
                   <span className="md:hidden">{t("book.panel.ai.acceptShort")}</span>
@@ -375,8 +438,13 @@ export function BookAIFill({
             <div className="flex items-start gap-3">
               <AIBadge />
               <div>
-                <p aria-live="polite" className="font-serif text-xl leading-tight font-semibold">
-                  {t("series.page.ai.heading", { count: fill.pending.length })}
+                <p
+                  ref={heading}
+                  tabIndex={-1}
+                  aria-live="polite"
+                  className="font-serif text-xl leading-tight font-semibold"
+                >
+                  {t("series.page.ai.heading", { count: undecided.length })}
                 </p>
                 <p className="text-sm text-muted">{t("book.panel.ai.hint")}</p>
               </div>
@@ -393,7 +461,7 @@ export function BookAIFill({
           </div>
           <ul>
             {fill.pending.map((suggestion) => {
-              const last = fill.pending.length === 1;
+              const last = undecided.length === 1 && undecided[0] === suggestion;
               return (
                 <AISuggestionRow
                   key={suggestion.kind}
@@ -402,6 +470,10 @@ export function BookAIFill({
                   onAccept={() => {
                     onApply([suggestion]);
                     if (last) afterClose.current = suggestion.kind;
+                    else decide(suggestion);
+                  }}
+                  onReject={() => {
+                    if (!last) decide(suggestion);
                   }}
                   onDone={() => remove(suggestion)}
                   leaveAll={last ? () => close(afterClose.current ?? "button") : null}

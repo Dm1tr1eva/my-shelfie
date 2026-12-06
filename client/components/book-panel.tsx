@@ -445,10 +445,18 @@ function OwnTags({
 
   return (
     <div className="flex flex-col gap-4">
-      <div ref={genresRef} className={freshRing(fresh.includes("genres"))}>
+      <div
+        ref={genresRef}
+        data-ai-filled={fresh.includes("genres") || undefined}
+        className={freshRing(fresh.includes("genres"))}
+      >
         <GenreMultiSelect value={book.genres} onChange={(genres) => void save({ genres })} />
       </div>
-      <div ref={tropesRef} className={freshRing(fresh.includes("tropes"))}>
+      <div
+        ref={tropesRef}
+        data-ai-filled={fresh.includes("tropes") || undefined}
+        className={freshRing(fresh.includes("tropes"))}
+      >
         <TagInput
           label={t("book.panel.tropes")}
           value={book.tropes}
@@ -549,7 +557,6 @@ function PanelContent({
     const changes = changesFor(target, suggestions);
     const applied = Object.keys(changes) as DraftField[];
     if (applied.length === 0) return;
-    if (changes.annotation !== undefined) annotation.setValue(changes.annotation);
     void save(changes);
     setFresh(applied);
   }
@@ -592,7 +599,11 @@ function PanelContent({
       )}
       <div className="flex flex-col gap-5 border-t border-mist pt-5">
         {inSeries && aiFill}
-        <div ref={annotationField} className={freshRing(fresh.includes("annotation"))}>
+        <div
+          ref={annotationField}
+          data-ai-filled={fresh.includes("annotation") || undefined}
+          className={freshRing(fresh.includes("annotation"))}
+        >
           <Annotation draft={annotation} />
         </div>
       </div>
