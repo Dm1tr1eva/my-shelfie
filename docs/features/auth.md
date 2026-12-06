@@ -57,8 +57,11 @@ Added 2026-12-06, at the author's request: seven days from sign-in was too short
 - **Unchanged:** an expired, tampered or missing token is signed out (`/me` answers `null`, other
   routes `401`), with no cookie set; logout clears the cookie. A token signed before this change
   (7 days) is renewed to 30 on its first use after a day.
-- `authService.readSession(token)` verifies the token and decides on renewal; the middleware
-  only writes the cookie. No server-side store, no new dependency.
+- **Only an existing user is renewed.** When a token is due, `authService.readSession(token)`
+  looks the user up once (`userRepository.findById`) and renews only if the user is there; a
+  younger token costs no database read. Without this, `/me` on every page load would keep a
+  deleted user's token alive for ever. The middleware only writes the cookie. No server-side
+  store, no new dependency.
 
 ## Shape
 
@@ -173,6 +176,10 @@ use. Development takes the same route, so a cookie bug shows locally. Whether th
   incident (principle 2).
 - **Logout is per device.** It clears the cookie in that browser only; there is no "sign out
   everywhere", for the same reason.
+- **A request racing "Log out" can sign the reader back in.** On the first visit of a day, a
+  request already in flight when `POST /logout` is sent (an SWR revalidation on focus, say) may
+  be answered later and set a renewed cookie after the cleared one. It needs both on the same
+  second and a day-old token; the result is a reader still signed in, who can log out again.
 - **No absolute cap.** A reader who visits at least once every 30 days is never asked to sign in
   again. The author chose this; a cap would mean a second claim in the token and a forced
   sign-in for the one reader the app has.
@@ -195,9 +202,8 @@ use. Development takes the same route, so a cookie bug shows locally. Whether th
 ## Recovery
 
 No known drift scenario yet — no user-deletion endpoint, no way for a `token` to outlive the
-user it names except the JWT's own 30-day expiry, which self-heals. (A token for a user that no
-longer exists is still renewed while used, since renewal does not read the database; `/me`
-answers `null` for it, and every books route finds nothing.)
+user it names except the JWT's own 30-day expiry, which self-heals: renewal checks that
+the user still exists.
 
 ## ADRs
 

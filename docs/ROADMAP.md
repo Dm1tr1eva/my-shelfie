@@ -403,12 +403,12 @@ in steps, each on its own branch:
    row, saved only with Done; the thinking and "not sure" blocks of both AI panels are now one
    component — [designs/series-ai-annotation.md](designs/series-ai-annotation.md),
    [features/series.md](features/series.md), [features/annotation-draft.md](features/annotation-draft.md)
-46. ✅ **A session that slides, 2026-12-06** — a session lives 30 days after the last visit
+45. ✅ **A session that slides, 2026-12-06** — a session lives 30 days after the last visit
    instead of 7 from sign-in: a signed-in request with a token older than a day gets a new
    30-day token in the same cookie. No server-side store and no absolute cap; a stolen cookie
-   cannot be revoked and logout is per device, written down as accepted —
-   [features/auth.md](features/auth.md)
-47. ⬜ The following steps: the Anthropic helpers, the URL matching and the JSON reading that
+   cannot be revoked and logout is per device, written down as accepted. No design doc: the
+   decision and trade-offs are in auth.md — [features/auth.md](features/auth.md)
+46. ⬜ The following steps: the Anthropic helpers, the URL matching and the JSON reading that
    annotation drafts repeat from the series lookup move to one shared module, as a refactor of
    its own ([adr/0002-annotation-drafts-use-lookup-helpers.md](adr/0002-annotation-drafts-use-lookup-helpers.md));
    the rest to be planned
