@@ -1,22 +1,46 @@
-const jwt = require("jsonwebtoken");
+const authService = require("../services/authService");
+const { SESSION_LIFETIME_SECONDS } = require("../constants/session");
 
-function readUserId(req) {
-  const token = req.cookies.token;
+const SESSION_COOKIE = "token";
+
+function sessionCookieOptions() {
+  return {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+  };
+}
+
+function setSessionCookie(res, token) {
+  res.cookie(SESSION_COOKIE, token, {
+    ...sessionCookieOptions(),
+    maxAge: SESSION_LIFETIME_SECONDS * 1000,
+  });
+}
+
+function clearSessionCookie(res) {
+  res.clearCookie(SESSION_COOKIE, sessionCookieOptions());
+}
+
+function authenticate(req, res) {
+  const token = req.cookies[SESSION_COOKIE];
   if (!token) return null;
 
-  try {
-    return jwt.verify(token, process.env.JWT_SECRET).userId;
-  } catch (err) {
-    return null;
+  const session = authService.readSession(token);
+  if (!session) return null;
+
+  if (session.renewedToken) {
+    setSessionCookie(res, session.renewedToken);
   }
+  return session.userId;
 }
 
 function requireAuth(req, res, next) {
-  if (!req.cookies.token) {
+  if (!req.cookies[SESSION_COOKIE]) {
     return res.status(401).json({ error: "Not authenticated" });
   }
 
-  const userId = readUserId(req);
+  const userId = authenticate(req, res);
   if (!userId) {
     return res.status(401).json({ error: "Invalid token" });
   }
@@ -26,8 +50,8 @@ function requireAuth(req, res, next) {
 }
 
 function optionalAuth(req, res, next) {
-  req.userId = readUserId(req) ?? undefined;
+  req.userId = authenticate(req, res) ?? undefined;
   next();
 }
 
-module.exports = { requireAuth, optionalAuth };
+module.exports = { requireAuth, optionalAuth, setSessionCookie, clearSessionCookie };

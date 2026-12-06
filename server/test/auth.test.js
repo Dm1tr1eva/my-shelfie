@@ -10,6 +10,9 @@ const User = require("../models/user");
 const { connectTestDb, clearTestDb, disconnectTestDb } = require("./helpers/db");
 
 const PASSWORD = "secret123";
+const HOUR = 60 * 60;
+const DAY = 24 * HOUR;
+const THIRTY_DAYS = 30 * DAY;
 
 let server;
 let baseUrl;
@@ -232,13 +235,13 @@ describe("auth API", () => {
     assert.deepEqual(again.body, { error: "User already exists" });
   });
 
-  it("keeps a session for seven days, in the cookie and in the token", async () => {
+  it("keeps a session for thirty days, in the cookie and in the token", async () => {
     const cookie = (await loginCookies("alice@example.com"))[0];
     const token = cookie.split(";")[0].replace("token=", "");
     const { iat, exp } = jwt.decode(token);
 
-    assert.match(cookie, /Max-Age=604800/);
-    assert.equal(exp - iat, 7 * 24 * 60 * 60);
+    assert.match(cookie, /Max-Age=2592000/);
+    assert.equal(exp - iat, THIRTY_DAYS);
   });
 
   it("sets the session cookie HttpOnly and SameSite=Lax, without Secure outside production", async () => {
@@ -278,5 +281,135 @@ describe("auth API", () => {
 
     assert.equal(afterLogout.status, 200);
     assert.equal(afterLogout.body, null);
+  });
+});
+
+describe("sliding session", () => {
+  async function registeredUserId(email) {
+    const response = await api("/api/auth/register", {
+      method: "POST",
+      body: { email, password: PASSWORD, name: "Alice" },
+    });
+    return response.body.id;
+  }
+
+  function nowSeconds() {
+    return Math.floor(Date.now() / 1000);
+  }
+
+  function tokenIssued(userId, secondsAgo, lifetime = THIRTY_DAYS) {
+    const iat = nowSeconds() - secondsAgo;
+    return jwt.sign({ userId, iat, exp: iat + lifetime }, process.env.JWT_SECRET);
+  }
+
+  function tokenCookies(setCookie) {
+    return setCookie.filter((cookie) => cookie.startsWith("token="));
+  }
+
+  function tokenOf(cookie) {
+    return cookie.split(";")[0].replace("token=", "");
+  }
+
+  function attributesOf(cookie) {
+    return cookie
+      .split(";")
+      .slice(1)
+      .map((part) => part.trim())
+      .filter((part) => !/^Expires=/i.test(part))
+      .sort();
+  }
+
+  it("renews a session signed in more than a day ago, on /me, for thirty more days", async () => {
+    const userId = await registeredUserId("alice@example.com");
+    const oldToken = tokenIssued(userId, 25 * HOUR);
+
+    const response = await api("/api/auth/me", { cookie: `token=${oldToken}` });
+
+    assert.equal(response.status, 200);
+    assert.equal(response.body.id, userId);
+    const renewed = tokenCookies(response.setCookie);
+    assert.equal(renewed.length, 1);
+    assert.match(renewed[0], /Max-Age=2592000/);
+    const {
+      userId: renewedUserId,
+      iat,
+      exp,
+    } = jwt.verify(tokenOf(renewed[0]), process.env.JWT_SECRET);
+    assert.equal(renewedUserId, userId);
+    assert.ok(iat >= nowSeconds() - 5, "the renewed token was not issued now");
+    assert.equal(exp - iat, THIRTY_DAYS);
+    assert.ok(exp > jwt.decode(oldToken).exp, "the renewed token does not live longer");
+  });
+
+  it("renews a session on any signed-in request, not only on /me", async () => {
+    const userId = await registeredUserId("alice@example.com");
+    const oldToken = tokenIssued(userId, 2 * DAY);
+
+    const response = await api("/api/books", { cookie: `token=${oldToken}` });
+
+    assert.equal(response.status, 200);
+    assert.equal(tokenCookies(response.setCookie).length, 1);
+  });
+
+  it("does not renew a session signed in less than a day ago", async () => {
+    const userId = await registeredUserId("alice@example.com");
+    const youngToken = tokenIssued(userId, 23 * HOUR);
+
+    const me = await api("/api/auth/me", { cookie: `token=${youngToken}` });
+    const books = await api("/api/books", { cookie: `token=${youngToken}` });
+
+    assert.equal(me.body.id, userId);
+    assert.deepEqual(me.setCookie, []);
+    assert.equal(books.status, 200);
+    assert.deepEqual(books.setCookie, []);
+  });
+
+  it("treats an expired session as signed out and does not renew it", async () => {
+    const userId = await registeredUserId("alice@example.com");
+    const expiredToken = tokenIssued(userId, THIRTY_DAYS + HOUR);
+
+    const me = await api("/api/auth/me", { cookie: `token=${expiredToken}` });
+    const books = await api("/api/books", { cookie: `token=${expiredToken}` });
+
+    assert.equal(me.status, 200);
+    assert.equal(me.body, null);
+    assert.deepEqual(me.setCookie, []);
+    assert.equal(books.status, 401);
+    assert.deepEqual(books.setCookie, []);
+  });
+
+  it("does not renew an old token signed with another secret", async () => {
+    const userId = await registeredUserId("alice@example.com");
+    const iat = nowSeconds() - 2 * DAY;
+    const forged = jwt.sign({ userId, iat, exp: iat + THIRTY_DAYS }, "not-the-secret");
+
+    const me = await api("/api/auth/me", { cookie: `token=${forged}` });
+
+    assert.equal(me.body, null);
+    assert.deepEqual(me.setCookie, []);
+  });
+
+  it("sets the renewed cookie with the same attributes as sign-in, in and out of production", async () => {
+    const previous = process.env.NODE_ENV;
+
+    try {
+      for (const environment of [undefined, "production"]) {
+        if (environment === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = environment;
+        await clearTestDb();
+
+        const loginCookie = tokenCookies(await loginCookies("alice@example.com"))[0];
+        const userId = jwt.decode(tokenOf(loginCookie)).userId;
+        const oldToken = tokenIssued(userId, 2 * DAY);
+        const me = await api("/api/auth/me", { cookie: `token=${oldToken}` });
+        const renewedCookie = tokenCookies(me.setCookie)[0];
+
+        assert.ok(renewedCookie, `no renewed cookie with NODE_ENV=${environment}`);
+        assert.deepEqual(attributesOf(renewedCookie), attributesOf(loginCookie));
+      }
+    } finally {
+      if (previous === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previous;
+    }
   });
 });
