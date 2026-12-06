@@ -7,6 +7,7 @@ const {
   LOOKUP_GENRES_MAX,
   LOOKUP_TROPES_MAX,
   LOOKUP_TROPE_MAX,
+  LOOKUP_TROPE_WORDS_MAX,
   LOOKUP_AGE_MARKS,
   isOutAnywhere,
 } = require("../../constants/seriesLookup");
@@ -50,10 +51,16 @@ const foundAsSchema = z.object({
   author: foundAsText,
 });
 
+function readsAsTag(trope) {
+  return (
+    !/[,;:.!?…，；：。！？]/u.test(trope) && trope.split(/\s+/u).length <= LOOKUP_TROPE_WORDS_MAX
+  );
+}
+
 const tropeText = z
   .string()
   .transform(withoutInvisibleCharacters)
-  .pipe(z.string().trim().min(1).max(LOOKUP_TROPE_MAX));
+  .pipe(z.string().trim().min(1).max(LOOKUP_TROPE_MAX).refine(readsAsTag));
 
 const answerSchema = z
   .object({

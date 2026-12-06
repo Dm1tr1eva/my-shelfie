@@ -16,7 +16,7 @@ const { SOURCE, OTHER_SOURCE, FOUND_AS, DRAFT } = require("./helpers/annotationD
 const { api, signIn, userIdOf, addBook } = useTestApp();
 
 const SIX = { title: "Шестерка воронов", authors: ["Ли Бардуго"], locale: "ru" };
-const OWN_TROPE = "Невозможное ограбление в Кеттердаме";
+const OWN_TROPE = "Невозможное ограбление";
 const USAGE = { requests: 1, inputTokens: 1000, outputTokens: 200, searches: 2 };
 
 let calls;
@@ -412,6 +412,17 @@ describe("POST /api/annotations/draft", () => {
       [
         "a series asked for its tags",
         { title: "A series", authors: ["A"], locale: "en", subject: "series", fields: ["genres"] },
+        "fields: A series is asked only for its annotation",
+      ],
+      [
+        "a series asked for its annotation and tags",
+        {
+          title: "A series",
+          authors: ["A"],
+          locale: "en",
+          subject: "series",
+          fields: ["annotation", "genres"],
+        },
         "fields: A series is asked only for its annotation",
       ],
       [

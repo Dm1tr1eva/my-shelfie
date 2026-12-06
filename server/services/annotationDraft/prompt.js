@@ -25,7 +25,7 @@ Rules:
 - No praise, ratings, awards, sales, comparisons with other books or calls to read it. Do not start with the title or the author's name: the reader already sees them.
 - text is one paragraph of plain text of at most ${MAX_TEXT_ASKED} characters, without line breaks, quotation marks around it, markdown or links.
 - genres lists at most ${LOOKUP_GENRES_MAX} genres of this very book as the pages describe it, chosen only from this list and spelt exactly as in it: ${LOOKUP_GENRES.join(", ")}. [] when the pages do not say.
-- tropes lists at most ${LOOKUP_TROPES_MAX} tropes as short labels a reader would filter by, such as "enemies to lovers" or "found family", each at most ${LOOKUP_TROPE_MAX} characters: only tropes a page you found names for this book, never inferred from the plot or taken from memory. Write them in the language the message names. [] when no page names one.
+- tropes lists at most ${LOOKUP_TROPES_MAX} tropes as short labels a reader would filter by, such as "enemies to lovers" or "found family", each a tag of 1 to 4 words, no commas, as a tag list on Goodreads or LiveLib writes it; a description of the plot, a character or a place is not a trope; translate a named tag, never paraphrase it, at most ${LOOKUP_TROPE_MAX} characters: only tropes a page you found names for this book, never inferred from the plot or taken from memory. Write them in the language the message names. [] when no page names one.
 - sources lists up to 5 URLs from your search results about this very book that you relied on. sources is required: write it before text, and as [] when foundAs is null.
 
 Reply with only a JSON object in exactly this shape, with no explanation, prose or code fences before or after it and no other fields:

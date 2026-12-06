@@ -17,12 +17,7 @@ const foundAsText = z.string().transform(asPlainLine).pipe(z.string().min(1).max
 
 const foundAsSchema = z.object({ title: foundAsText, author: foundAsText });
 
-const textSchema = z
-  .string()
-  .transform(asPlainLine)
-  .pipe(z.string().max(MAX_TEXT))
-  .nullable()
-  .optional();
+const textSchema = z.string().transform(asPlainLine).pipe(z.string().min(1).max(MAX_TEXT));
 
 const answerSchema = z
   .object({
@@ -70,9 +65,12 @@ function readJsonObject(text) {
   }
 }
 
-function filledFields(answer, fields, text) {
+function filledFields(answer, fields) {
   const filled = {};
-  if (fields.includes("annotation") && text) filled.text = text;
+  if (fields.includes("annotation")) {
+    const text = textSchema.safeParse(answer.text);
+    if (text.success) filled.text = text.data;
+  }
   if (fields.includes("genres")) {
     const genres = readGenres(answer.genres);
     if (genres.length > 0) filled.genres = genres;
@@ -89,22 +87,17 @@ function readDraft(text, searchedUrls, fields) {
   if (!parsed.success) return { draft: null, reason: "invalid_answer" };
 
   const answer = parsed.data;
-  const annotationText = fields.includes("annotation") ? textSchema.safeParse(answer.text) : null;
-  if (annotationText && !annotationText.success) return { draft: null, reason: "invalid_answer" };
   const foundAs = foundAsSchema.safeParse(answer.foundAs);
   if (!foundAs.success) return { draft: null, reason: "not_found" };
 
   const sources = verifiedSources(answer.sources, searchedUrls);
   if (sources.length === 0) return { draft: null, reason: "no_source" };
 
-  return {
-    draft: {
-      foundAs: foundAs.data,
-      sources,
-      ...filledFields(answer, fields, annotationText?.data),
-    },
-    reason: null,
-  };
+  const filled = filledFields(answer, fields);
+  const onlyAnnotation = fields.length === 1 && fields[0] === "annotation";
+  if (onlyAnnotation && filled.text === undefined) return { draft: null, reason: "no_text" };
+
+  return { draft: { foundAs: foundAs.data, sources, ...filled }, reason: null };
 }
 
 module.exports = { readDraft };

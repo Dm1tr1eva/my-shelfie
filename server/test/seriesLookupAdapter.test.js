@@ -249,6 +249,29 @@ describe("the Anthropic series lookup adapter", () => {
     assert.deepEqual(answer.tropes, ["Найденная семья", "Ограбление", "y".repeat(60)]);
   });
 
+  it("drops a trope that reads as a description, with punctuation or more than four words", async () => {
+    const answer = await lookUpTags({
+      tropes: [
+        "женщина, открывшая дар колдовства",
+        "Изгнанная на остров дочь титана…",
+        "found family; slow burn",
+        "Heist: the impossible job",
+        "Who did it?",
+        "The end.",
+        "Невозможное ограбление в старом Кеттердаме",
+        "Невозможное ограбление в Кеттердаме",
+        "enemies-to-lovers",
+        "Found family",
+      ],
+    });
+
+    assert.deepEqual(answer.tropes, [
+      "Невозможное ограбление в Кеттердаме",
+      "enemies-to-lovers",
+      "Found family",
+    ]);
+  });
+
   it("keeps eight tropes at most", async () => {
     const tropes = Array.from({ length: 10 }, (_, index) => `Trope ${index + 1}`);
 
@@ -299,7 +322,7 @@ describe("the Anthropic series lookup adapter", () => {
     );
     assert.ok(
       system.includes(
-        "each a short phrase of at most 60 characters in the input edition's language",
+        "each a tag of 1 to 4 words, no commas, as a tag list on Goodreads or LiveLib writes it; a description of the plot, a character or a place is not a trope; translate a named tag, never paraphrase it",
       ),
     );
     assert.ok(system.includes("Never guess tropes from the title."));
