@@ -41,7 +41,7 @@ export const errors: Localized<typeof en> = {
     failedLookup: "Не получилось найти серию",
     annotationUnavailable: "Заполнить с ИИ сейчас не получится. Попробуйте чуть позже",
     annotationNotConfigured: "Заполнить с ИИ сейчас нельзя",
-    failedAnnotation: "Не получилось написать аннотацию",
+    failedAnnotation: "Не получилось заполнить поля",
     unknownSeries: "такой серии нет",
     needsSeriesId: "сначала нужно выбрать серию",
   },

@@ -40,7 +40,7 @@ export const errors: Localized<typeof en> = {
     failedLookup: "Не вийшло знайти серію",
     annotationUnavailable: "Заповнити з ШІ зараз не вийде. Спробуйте трохи пізніше",
     annotationNotConfigured: "Заповнити з ШІ зараз не можна",
-    failedAnnotation: "Не вийшло написати анотацію",
+    failedAnnotation: "Не вийшло заповнити поля",
     unknownSeries: "такої серії немає",
     needsSeriesId: "спочатку потрібно вибрати серію",
   },

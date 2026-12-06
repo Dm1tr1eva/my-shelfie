@@ -37,7 +37,7 @@ export const errors = {
     failedLookup: "Failed to look up the series",
     annotationUnavailable: "Filling with AI is unavailable right now",
     annotationNotConfigured: "Filling with AI is not available right now",
-    failedAnnotation: "Failed to write the annotation",
+    failedAnnotation: "Couldn't fill the fields",
     unknownSeries: "unknown series",
     needsSeriesId: "needs a seriesId",
   },
