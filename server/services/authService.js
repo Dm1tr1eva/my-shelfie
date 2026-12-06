@@ -11,7 +11,7 @@ function issueToken(userId) {
   });
 }
 
-function readSession(token) {
+async function readSession(token) {
   let payload;
   try {
     payload = jwt.verify(token, process.env.JWT_SECRET);
@@ -19,10 +19,12 @@ function readSession(token) {
     return null;
   }
 
-  const ageSeconds = Math.floor(Date.now() / 1000) - payload.iat;
-  const renewedToken = ageSeconds > SESSION_RENEWAL_AGE_SECONDS ? issueToken(payload.userId) : null;
+  const { userId, iat } = payload;
+  const isDueForRenewal = Math.floor(Date.now() / 1000) - iat > SESSION_RENEWAL_AGE_SECONDS;
+  const renewedToken =
+    isDueForRenewal && (await userRepository.findById(userId)) ? issueToken(userId) : null;
 
-  return { userId: payload.userId, renewedToken };
+  return { userId, renewedToken };
 }
 
 async function register({ email, password, name }) {

@@ -341,6 +341,30 @@ describe("sliding session", () => {
     assert.ok(exp > jwt.decode(oldToken).exp, "the renewed token does not live longer");
   });
 
+  it("puts nothing but the user id and the two times into a renewed token", async () => {
+    const userId = await registeredUserId("alice@example.com");
+    const oldToken = tokenIssued(userId, 2 * DAY);
+
+    const response = await api("/api/auth/me", { cookie: `token=${oldToken}` });
+    const payload = jwt.decode(tokenOf(tokenCookies(response.setCookie)[0]));
+
+    assert.deepEqual(Object.keys(payload).sort(), ["exp", "iat", "userId"]);
+  });
+
+  it("does not renew the session of a user that no longer exists", async () => {
+    const userId = await registeredUserId("alice@example.com");
+    const oldToken = tokenIssued(userId, 2 * DAY);
+    await User.deleteOne({ email: "alice@example.com" });
+
+    const me = await api("/api/auth/me", { cookie: `token=${oldToken}` });
+    const books = await api("/api/books", { cookie: `token=${oldToken}` });
+
+    assert.equal(me.status, 200);
+    assert.equal(me.body, null);
+    assert.deepEqual(me.setCookie, []);
+    assert.deepEqual(books.setCookie, []);
+  });
+
   it("renews a session on any signed-in request, not only on /me", async () => {
     const userId = await registeredUserId("alice@example.com");
     const oldToken = tokenIssued(userId, 2 * DAY);

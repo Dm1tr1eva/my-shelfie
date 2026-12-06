@@ -22,11 +22,11 @@ function clearSessionCookie(res) {
   res.clearCookie(SESSION_COOKIE, sessionCookieOptions());
 }
 
-function authenticate(req, res) {
+async function authenticate(req, res) {
   const token = req.cookies[SESSION_COOKIE];
   if (!token) return null;
 
-  const session = authService.readSession(token);
+  const session = await authService.readSession(token);
   if (!session) return null;
 
   if (session.renewedToken) {
@@ -35,12 +35,12 @@ function authenticate(req, res) {
   return session.userId;
 }
 
-function requireAuth(req, res, next) {
+async function requireAuth(req, res, next) {
   if (!req.cookies[SESSION_COOKIE]) {
     return res.status(401).json({ error: "Not authenticated" });
   }
 
-  const userId = authenticate(req, res);
+  const userId = await authenticate(req, res);
   if (!userId) {
     return res.status(401).json({ error: "Invalid token" });
   }
@@ -49,8 +49,8 @@ function requireAuth(req, res, next) {
   next();
 }
 
-function optionalAuth(req, res, next) {
-  req.userId = authenticate(req, res) ?? undefined;
+async function optionalAuth(req, res, next) {
+  req.userId = (await authenticate(req, res)) ?? undefined;
   next();
 }
 
