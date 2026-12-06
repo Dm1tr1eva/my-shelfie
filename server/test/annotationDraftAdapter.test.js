@@ -82,6 +82,17 @@ describe("the Anthropic annotation drafter", () => {
     });
   }
 
+  it("asks for the sources before the text, as a reply that ended with the text left them out", async () => {
+    const { client, drafter } = drafterWith([draftReply()]);
+
+    await drafter.draft(QUERY);
+
+    const { system } = client.calls[0];
+    const shape = system.slice(system.lastIndexOf("{"));
+    assert.ok(shape.indexOf('"sources"') < shape.indexOf('"text"'));
+    assert.match(system, /sources is required/);
+  });
+
   it("asks about a single book, never a series, by default", async () => {
     const { client, drafter } = drafterWith([draftReply()]);
 

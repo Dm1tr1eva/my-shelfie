@@ -2,7 +2,7 @@ const LANGUAGE_NAMES = { en: "English", ru: "Russian", uk: "Ukrainian" };
 const MAX_TEXT_ASKED = 700;
 
 const ANSWER_SHAPE =
-  '{"foundAs": {"title": string, "author": string}|null, "text": string|null, "sources": [string]}';
+  '{"foundAs": {"title": string, "author": string}|null, "sources": [string], "text": string|null}';
 
 const SYSTEM_PROMPT = `You write short annotations for a personal book catalogue: what a book is about, as a reader wants to know it before reading.
 
@@ -17,7 +17,7 @@ Rules:
 - Write in your own words. Never copy a sentence from a page or a publisher's blurb.
 - No praise, ratings, awards, sales, comparisons with other books or calls to read it. Do not start with the title or the author's name: the reader already sees them.
 - text is one paragraph of plain text of at most ${MAX_TEXT_ASKED} characters, without line breaks, quotation marks around it, markdown or links.
-- sources lists up to 5 URLs from your search results about this very book that you relied on.
+- sources lists up to 5 URLs from your search results about this very book that you relied on. sources is required: write it before text, and as [] when foundAs is null.
 
 Reply with only a JSON object in exactly this shape, with no explanation, prose or code fences before or after it and no other fields:
 ${ANSWER_SHAPE}`;
