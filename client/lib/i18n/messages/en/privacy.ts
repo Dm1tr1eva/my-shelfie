@@ -1,6 +1,6 @@
 export const privacy = {
   title: "Privacy",
-  intro: "What My Shelfie keeps about you, and why. Last updated 26 November 2026.",
+  intro: "What My Shelfie keeps about you, and why. Last updated 6 December 2026.",
   onThisPage: "On this page",
   store: {
     title: "What we store",
@@ -12,7 +12,7 @@ export const privacy = {
     written: "what you write: notes, your own annotations and links to books;",
     cookieBefore: "one cookie, ",
     cookieAfter:
-      ", that keeps you signed in for seven days. Scripts on the page cannot read it. There are no analytics and no advertising cookies.",
+      ", that keeps you signed in for 30 days after your last visit. Scripts on the page cannot read it. There are no analytics and no advertising cookies.",
     private: "Your shelves are private. Other users cannot see them.",
   },
   search: {
