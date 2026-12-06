@@ -14,7 +14,7 @@ import { useAuth } from "@/lib/auth-context";
 const PUBLIC_PATHS = ["/", "/login", "/register", "/privacy"];
 
 export function AppFrame({ children }: { children: React.ReactNode }) {
-  const { status, expired, interrupted } = useAuth();
+  const { status, expired, interrupted, interruption } = useAuth();
   const pathname = usePathname();
   const signedIn = status === "authenticated";
   const isPublic = PUBLIC_PATHS.includes(pathname);
@@ -46,7 +46,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         <SiteFooter />
       </div>
       {signedIn && <TabBar />}
-      {interrupted && <SessionExpiredDialog />}
+      {interrupted && <SessionExpiredDialog key={interruption} />}
     </>
   );
 }

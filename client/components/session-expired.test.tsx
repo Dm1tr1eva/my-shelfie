@@ -73,7 +73,7 @@ function NotePage() {
 }
 
 type Reader = typeof ALICE;
-type Session = { valid: boolean; who: Reader | null; signInAs?: Reader };
+type Session = { valid: boolean; who: Reader | null; signInAs?: Reader; dropNextSave?: boolean };
 
 function backend(session: Session, password = "secret123") {
   return (call: Call) => {
@@ -88,6 +88,11 @@ function backend(session: Session, password = "secret123") {
     }
     if (call.path === "/api/auth/logout") return { status: 204 };
     if (!session.valid) return { status: 401, body: { error: "Invalid token" } };
+    if (call.method === "PATCH" && session.dropNextSave) {
+      session.dropNextSave = false;
+      session.valid = false;
+      return { status: 401, body: { error: "Invalid token" } };
+    }
     if (call.method === "PATCH") return { body: call.body };
     return { body: { note: `from ${session.who?.name}` } };
   };
@@ -192,6 +197,58 @@ describe("the session-expired dialog", () => {
       expect(screen.queryByText("Save failed")).not.toBeInTheDocument();
       expect(calls.filter((call) => call.method === "PATCH")).toHaveLength(2);
       expect(opened).not.toHaveBeenCalled();
+    });
+
+    it("holds parallel requests behind one sign-in and sends each again once", async () => {
+      const session: Session = { valid: true, who: ALICE };
+      const calls = mockApi(backend(session), true);
+
+      renderPage();
+      expect(await screen.findByText("Loaded: from Alice")).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText("My note"), { target: { value: "Twice" } });
+      session.valid = false;
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(await screen.findAllByRole("dialog", { name: "Your session has ended" })).toHaveLength(
+        1,
+      );
+      await waitFor(() => expect(calls.filter((call) => call.method === "PATCH")).toHaveLength(2));
+      fireEvent.change(passwordField(), { target: { value: "secret123" } });
+      fireEvent.click(screen.getByRole("button", { name: "Sign in and continue" }));
+
+      expect(await screen.findByText("Saved: Twice")).toBeInTheDocument();
+      await waitFor(() => expect(calls.filter((call) => call.method === "PATCH")).toHaveLength(4));
+      expect(calls.filter((call) => call.path === "/api/auth/login")).toHaveLength(1);
+      expect(screen.queryByText("Save failed")).not.toBeInTheDocument();
+    });
+
+    it("asks again instead of looping when the repeated request meets another 401", async () => {
+      const session: Session = { valid: true, who: ALICE, dropNextSave: true };
+      const calls = mockApi(backend(session), true);
+      const saves = () => calls.filter((call) => call.method === "PATCH");
+
+      renderPage();
+      expect(await screen.findByText("Loaded: from Alice")).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText("My note"), { target: { value: "Again" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      await screen.findByRole("dialog", { name: "Your session has ended" });
+      session.dropNextSave = true;
+
+      fireEvent.change(passwordField(), { target: { value: "secret123" } });
+      fireEvent.click(screen.getByRole("button", { name: "Sign in and continue" }));
+      await waitFor(() => expect(saves()).toHaveLength(2));
+      expect(
+        await screen.findByRole("dialog", { name: "Your session has ended" }),
+      ).toBeInTheDocument();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(saves()).toHaveLength(2);
+      expect(screen.queryByText(/Saved:/)).not.toBeInTheDocument();
+
+      fireEvent.change(passwordField(), { target: { value: "secret123" } });
+      fireEvent.click(screen.getByRole("button", { name: "Sign in and continue" }));
+      expect(await screen.findByText("Saved: Again")).toBeInTheDocument();
+      expect(saves()).toHaveLength(3);
     });
 
     it("keeps the field focused and says so when the password is wrong", async () => {

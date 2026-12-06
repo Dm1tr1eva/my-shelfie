@@ -21,6 +21,7 @@ type AuthContextValue = {
   status: Status;
   expired: boolean;
   interrupted: boolean;
+  interruption: number;
   returning: RememberedReader | null;
   signedOut: boolean;
   login: (email: string, password: string) => Promise<void>;
@@ -38,6 +39,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [expired, setExpired] = useState(false);
   const [signedOut, setSignedOut] = useState(false);
   const [interrupted, setInterrupted] = useState(false);
+  const [interruption, setInterruption] = useState(0);
   const [remembered, setRemembered] = useState<RememberedReader | null>(null);
   const waiting = useRef<{ promise: Promise<boolean>; release: (retry: boolean) => void } | null>(
     null,
@@ -63,6 +65,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         });
         waiting.current = { promise, release };
         setInterrupted(true);
+        setInterruption((count) => count + 1);
       }
       return waiting.current.promise;
     });
@@ -178,6 +181,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         status,
         expired,
         interrupted,
+        interruption,
         returning: user ?? remembered,
         signedOut,
         login,

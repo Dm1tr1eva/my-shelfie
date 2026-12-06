@@ -150,7 +150,8 @@ Design: [session-expired.md](../designs/session-expired.md).
   dialog (`interrupted`), later ones share the wait. After the same reader signs in, each waiting
   request is sent once more with the same body: `requireAuth` answered before any handler ran,
   so nothing was written. For another account or "Use another account" the original `401` is
-  thrown. Mid-use `status` and `user` stay as they were, so the page, an open panel, scroll and
+  thrown. A repeat that meets another `401` waits again behind a fresh dialog; it is never sent
+  twice without a sign-in in between. Mid-use `status` and `user` stay as they were, so the page, an open panel, scroll and
   typed text stay mounted under the dialog.
 - **The dialog:** a centred box from `md`, a bottom sheet below; the scrim blurs the page, the
   rest of `body` is `inert`, Tab stays inside, Escape is swallowed on `window` in the capture
