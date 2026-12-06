@@ -18,12 +18,13 @@ import { BOOK_LIST_KEY, useBook, useBooks, type Book } from "@/lib/books";
 import { BookPanel, BookPanelLoading } from "./book-panel";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }));
-const location = vi.hoisted(() => ({ pathname: "/books/b1" }));
+const location = vi.hoisted(() => ({ pathname: "/books/b1", search: "" }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => router,
   usePathname: () => location.pathname,
   useParams: () => ({ id: location.pathname.split("/")[2] }),
+  useSearchParams: () => new URLSearchParams(location.search),
 }));
 
 const saga = series({ id: "saga", title: "Saga of Ash" });
@@ -113,12 +114,52 @@ describe("BookPanel", () => {
     router.back.mockReset();
     router.replace.mockReset();
     location.pathname = "/books/b1";
+    location.search = "";
   });
 
   afterEach(async () => {
     await act(() => later(80));
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  describe("opened for a review", () => {
+    const finished = { id: "b1", title: "Ash", status: "read" as const, rating: 4 };
+
+    it("scrolls the rating to the top and gives it the focus", async () => {
+      const scrolled = vi.mocked(Element.prototype.scrollIntoView);
+      scrolled.mockClear();
+      location.search = "review";
+      await open(book(finished));
+
+      const star = screen.getByRole("button", { name: "Rate 4 out of 5" });
+      await waitFor(() => expect(star).toHaveFocus());
+      const rating = screen.getByRole("group", { name: "Rating" });
+      const target = scrolled.mock.contexts.at(-1) as Element;
+      expect(target.contains(rating)).toBe(true);
+      expect(target.contains(screen.getByRole("heading", { name: "Ash" }))).toBe(false);
+      expect(scrolled).toHaveBeenLastCalledWith({ block: "start" });
+    });
+
+    it("gives the first star the focus when the book has no rating yet", async () => {
+      location.search = "review";
+      await open(book({ ...finished, rating: undefined }));
+
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Rate 1 out of 5" })).toHaveFocus(),
+      );
+    });
+
+    it("leaves the rating alone when the panel is opened the usual way", async () => {
+      const scrolled = vi.mocked(Element.prototype.scrollIntoView);
+      scrolled.mockClear();
+      await open(book(finished));
+      await later(30);
+
+      const rating = screen.getByRole("group", { name: "Rating" });
+      expect(rating.contains(document.activeElement)).toBe(false);
+      expect(scrolled).not.toHaveBeenCalled();
+    });
   });
 
   describe("fields by status", () => {

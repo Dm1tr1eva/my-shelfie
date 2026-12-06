@@ -1,6 +1,6 @@
 # Feature: books
 
-**Last verified against code:** 2026-12-05
+**Last verified against code:** 2026-12-06
 
 ## What it does
 
@@ -217,7 +217,9 @@ client.
   catch-all `@panel/[...catchAll]` page instead; that slot matched every address, and an unknown
   one answered `200` with an empty page instead of `404` (checked with `next start`, 2026-11-26). A
   direct visit or a reload of `/books/<id>` renders the library with the panel open
-  (`app/books/[id]/page.tsx`); closing it replaces the address with `/library`. The panel is
+  (`app/books/[id]/page.tsx`); closing it replaces the address with `/library`. With `?review`
+  in the address (Finished on Home, [home-stats.md](home-stats.md)) the panel scrolls the
+  rating to its top and focuses a star once the rating shows; without it nothing moves. The panel is
   the `Drawer` at 460 px from 768 px and 500 px from 1024 px over a lighter scrim
   (`scrim-light`, 0.28), and a sheet from 32 px below the top with a grab handle on phones.
   Inside, while loading: a skeleton; a `404` (another user's, deleted or malformed id): "Book

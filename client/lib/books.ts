@@ -190,6 +190,12 @@ export function bookKey(id: string) {
   return `/api/books/${id}`;
 }
 
+export const REVIEW_PARAM = "review";
+
+export function reviewHref(id: string) {
+  return `/books/${id}?${REVIEW_PARAM}`;
+}
+
 export function useBooks() {
   const { status: authStatus } = useAuth();
 

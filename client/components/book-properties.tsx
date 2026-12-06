@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { StarRating } from "@/components/form-controls";
 import { XIcon } from "@/components/icons";
 import { ProgressBar } from "@/components/progress-bar";
@@ -25,10 +25,12 @@ const OWNERSHIPS: Ownership[] = ["owned", "wanted"];
 function Row({
   label,
   labelId,
+  ref,
   children,
 }: {
   label: string;
   labelId?: string;
+  ref?: React.Ref<HTMLElement>;
   children: React.ReactNode;
 }) {
   return (
@@ -36,7 +38,9 @@ function Row({
       <dt id={labelId} className="flex min-h-11 items-center text-sm text-muted">
         {label}
       </dt>
-      <dd className="flex min-h-11 min-w-0 items-center">{children}</dd>
+      <dd ref={ref} className="flex min-h-11 min-w-0 scroll-mt-4 items-center">
+        {children}
+      </dd>
     </>
   );
 }
@@ -333,7 +337,15 @@ function Progress({ book, labelId }: { book: Book; labelId: string }) {
   );
 }
 
-export function BookProperties({ book, save }: { book: Book; save: SaveBook }) {
+export function BookProperties({
+  book,
+  save,
+  review = false,
+}: {
+  book: Book;
+  save: SaveBook;
+  review?: boolean;
+}) {
   const t = useT();
   const domain = useDomain();
   const ids = useId();
@@ -344,6 +356,23 @@ export function BookProperties({ book, save }: { book: Book; save: SaveBook }) {
   const showProgress = owned && (status === "reading" || status === "dropped");
   const showRating = owned && (status === "read" || status === "dropped");
   const showDates = owned && status !== "want";
+  const rating = useRef<HTMLElement>(null);
+  const landed = useRef(false);
+
+  useEffect(() => {
+    if (!review || !showRating || landed.current) return;
+    const timer = window.setTimeout(() => {
+      const row = rating.current;
+      if (!row) return;
+      landed.current = true;
+      row.scrollIntoView({ block: "start" });
+      const star =
+        row.querySelector<HTMLElement>('[aria-pressed="true"]') ??
+        row.querySelector<HTMLElement>("button");
+      star?.focus({ preventScroll: true });
+    });
+    return () => window.clearTimeout(timer);
+  }, [review, showRating]);
 
   return (
     <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 md:gap-x-6">
@@ -394,7 +423,7 @@ export function BookProperties({ book, save }: { book: Book; save: SaveBook }) {
         </Row>
       )}
       {showRating && (
-        <Row label={t("book.panel.rating")}>
+        <Row label={t("book.panel.rating")} ref={rating}>
           <StarRating
             compact
             value={book.rating}

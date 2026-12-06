@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { BookCover } from "@/components/book-cover";
 import { Muted, Section } from "@/components/dashboard/section";
 import { Popover } from "@/components/popover";
+import { reviewHref } from "@/lib/books";
 import { useLocale, useT } from "@/lib/i18n";
 import { translateError } from "@/lib/i18n/server-errors";
 import { seriesLabel, useHomeActions, type ReadingBook } from "@/lib/stats";
@@ -162,6 +164,7 @@ function WhereAreYou({
 function ReadingRow({ book, headingId }: { book: ReadingBook; headingId: string }) {
   const t = useT();
   const locale = useLocale();
+  const router = useRouter();
   const { finishBook } = useHomeActions();
   const [open, setOpen] = useState(false);
   const [finishing, setFinishing] = useState(false);
@@ -177,6 +180,7 @@ function ReadingRow({ book, headingId }: { book: ReadingBook; headingId: string 
     try {
       await finishBook(book.id);
       document.getElementById(headingId)?.focus();
+      router.push(reviewHref(book.id));
     } catch (failure) {
       setError(translateError(failure, t));
       setFinishing(false);

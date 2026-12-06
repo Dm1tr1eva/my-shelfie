@@ -13,8 +13,10 @@ import { resetLocale, setLocale } from "@/lib/i18n";
 import { localDate, type HomeStats } from "@/lib/stats";
 import { Dashboard } from "./dashboard";
 
+const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
+
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => router,
 }));
 
 function emptyMonths() {
@@ -169,6 +171,7 @@ function useWideScreen() {
 describe("Home after sign-in", () => {
   beforeEach(() => {
     localStorage.clear();
+    router.push.mockReset();
     act(() => resetLocale());
   });
 
@@ -397,6 +400,58 @@ describe("Home after sign-in", () => {
     );
   });
 
+  it("opens the finished book for a review over Home", async () => {
+    serve(fullStats(), (call) => {
+      if (call.method === "POST" && call.path === "/api/progress") return { status: 201, body: {} };
+      if (call.method === "PATCH" && call.path === "/api/books/priory") return { body: {} };
+    });
+    await renderHome();
+
+    fireEvent.click(screen.getByRole("button", { name: "Finished" }));
+
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/books/priory?review"));
+    expect(router.push).toHaveBeenCalledOnce();
+    expect(screen.getByRole("heading", { name: "Currently reading" })).toHaveFocus();
+  });
+
+  describe("a listened audiobook", () => {
+    const audiobook = {
+      ...PRIORY,
+      id: "audio",
+      format: "audio" as const,
+      progress: { percent: 40, date: "2026-11-20T10:00:00.000Z" },
+    };
+
+    function serveListening() {
+      serve(fullStats({ currentlyReading: [audiobook] }), (call) => {
+        if (call.method === "POST" && call.path === "/api/progress") {
+          return { status: 201, body: {} };
+        }
+        if (call.method === "PATCH" && call.path === "/api/books/audio") return { body: {} };
+      });
+    }
+
+    it("opens for a review from the card's Listened", async () => {
+      serveListening();
+      await renderHome();
+
+      fireEvent.click(screen.getByRole("button", { name: "Listened" }));
+
+      await waitFor(() => expect(router.push).toHaveBeenCalledWith("/books/audio?review"));
+    });
+
+    it("opens for a review from Listened in Where are you now", async () => {
+      serveListening();
+      await renderHome();
+
+      fireEvent.click(screen.getByRole("button", { name: "Mark progress" }));
+      const dialog = screen.getByRole("dialog", { name: "Where are you now?" });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Listened" }));
+
+      await waitFor(() => expect(router.push).toHaveBeenCalledWith("/books/audio?review"));
+    });
+  });
+
   it("says what went wrong when finishing fails, translated", async () => {
     act(() => setLocale("ru"));
     const calls = serve(fullStats(), (call) => {
@@ -411,6 +466,7 @@ describe("Home after sign-in", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Не получилось сохранить книгу");
     expect(screen.getByRole("button", { name: "Дочитано" })).toBeEnabled();
     await waitFor(() => expect(statsLoads(calls)).toBe(2));
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it("closes Where are you now on Escape or a click outside, and gives focus back to its button", async () => {

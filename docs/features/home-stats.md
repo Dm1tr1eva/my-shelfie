@@ -1,6 +1,6 @@
 # Feature: Home stats
 
-**Last verified against code:** 2026-11-26
+**Last verified against code:** 2026-12-06
 
 ## What it does
 
@@ -164,6 +164,26 @@ stays the public page, nothing in the nav is active. Design:
 - While a book is being finished its Mark page and Finished buttons, and an open popover's
   Finished and Save, are disabled, so it is finished once. The installed app opens on
   `/dashboard` (`app/manifest.ts`).
+
+### Finished opens the book for a review
+
+**Problem.** The author finishes a book on Home to write about it, and then had to find it in
+the library. **Approach.** Once both calls of "Finished" (or "Listened", from the card or from
+"Where are you now?") have succeeded, Home focuses the Currently reading heading as before and
+pushes `/books/<id>?review` (`reviewHref`, `client/lib/books.ts`). Interception matches the
+path only, so the book panel opens over Home with its usual slide-in, and Back or closing it
+returns to Home with the focus back on that heading, the Drawer's opener; the finished book has
+left the list. With `review` in the address the panel scrolls the rating row to the top of its
+scroll area (`scroll-mt-4`, a rem under the panel's header, which is outside that area) and
+focuses the chosen star, or the first. A failed finish opens nothing and keeps its error. Home
+had no toast or Undo for Finished and still has none: the panel's Status is where it is undone.
+A search parameter won over a hash, which Next scrolls to on navigation, over navigation state,
+which the App Router has none of, and over a module flag, which would outlive a navigation that
+never happened. **Trade-offs accepted.** "My note" is not on screen with the rating: genres,
+tropes, the annotation and links sit between them, about 1,100 px at 1440 × 900 and 375 × 812,
+so the reader scrolls to it. `?review` stays in the address while the panel is open, so a reload
+or Forward lands on the rating again. A star focused after a mouse click shows no ring
+(`:focus-visible`); after Enter it does.
 
 ## Data
 

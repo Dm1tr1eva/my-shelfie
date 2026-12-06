@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, usePathname, useRouter } from "next/navigation";
+import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { AnnotationAI } from "@/components/annotation-ai";
 import { AutoTextarea } from "@/components/auto-textarea";
@@ -26,6 +26,7 @@ import {
   useBooks,
   useCachedBooks,
   parseYear,
+  REVIEW_PARAM,
   YEAR_MAX,
   YEAR_MIN,
   type Book,
@@ -489,14 +490,14 @@ function DeleteBook({
   );
 }
 
-function PanelContent({ book, series }: { book: Book; series?: Series }) {
+function PanelContent({ book, series, review }: { book: Book; series?: Series; review: boolean }) {
   const t = useT();
   const { save, toast, show, dismiss } = useBookAutosave(book.id);
 
   return (
     <div className="flex flex-col gap-6 pb-6">
       <TitleBlock book={book} save={save} />
-      <BookProperties book={book} save={save} />
+      <BookProperties book={book} save={save} review={review} />
       {series ? <SeriesTags book={book} /> : <OwnTags book={book} save={save} />}
       <div className="border-t border-mist pt-5">
         <Annotation book={book} save={save} />
@@ -555,6 +556,7 @@ export function BookPanel({ id, closeBy }: { id: string; closeBy: CloseBy }) {
   const { book, error, isLoading, reload } = useBook(id);
   const { series: seriesList } = useSeriesList();
   const { register, flushAll } = useFlushRegistry();
+  const review = useSearchParams().has(REVIEW_PARAM);
   const shown = useRef(false);
 
   const close = useCallback(() => {
@@ -607,7 +609,9 @@ export function BookPanel({ id, closeBy }: { id: string; closeBy: CloseBy }) {
             onRetry={reload}
           />
         )}
-        {book && !notFound && <PanelContent key={book.id} book={book} series={series} />}
+        {book && !notFound && (
+          <PanelContent key={book.id} book={book} series={series} review={review} />
+        )}
       </FlushContext.Provider>
     </Drawer>
   );
