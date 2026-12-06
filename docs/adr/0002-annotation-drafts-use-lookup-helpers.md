@@ -22,6 +22,10 @@ these helpers to a neutral module now would collide with it.
    `services/seriesLookup/anthropicAdapter.js`: `ANTHROPIC_API_URL`, `addUsage`,
    `collectSearchedUrls`, `finalText`, `hasFailedSearch`, `reasonForStop`. Nothing in series
    lookup imports from annotation drafts.
+   Amended 2026-12-06: `services/annotationDraft/answer.js` may also import, one way,
+   `readGenres` and `readTropes` from `services/seriesLookup/answer.js`, so a book's genres and
+   tropes from the book panel's fill pass the same presets and limits as a series'
+   ([designs/book-ai-fill.md](../designs/book-ai-fill.md)). They move with the rest in point 3.
 2. The per-user daily counter is shared code, not a shared feature:
    `repositories/dailyUsageRepository.js` and `models/dailyUsageSchema.js` build one repository
    and one collection per feature (`series_lookup_usage`, `annotation_draft_usage`), and each
@@ -29,7 +33,7 @@ these helpers to a neutral module now would collide with it.
 3. Step 32 has landed (2026-12-05). The six helpers move to a neutral module (for example
    `services/anthropic/`), together with the URL matching and JSON reading that
    `annotationDraft/answer.js` copies from the series lookup today, as a refactor of its own
-   after the series annotation (ROADMAP, step 46), not inside a feature change. This ADR is then
+   after the series annotation (ROADMAP, step 47), not inside a feature change. This ADR is then
    marked superseded. Amended 2026-12-06: the move was planned with the series annotation
    (step 43), which shipped without it.
 

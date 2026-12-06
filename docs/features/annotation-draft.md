@@ -1,15 +1,18 @@
-# Feature: write an annotation with AI
+# Feature: fill a book's empty fields with AI
 
 **Last verified against code:** 2026-12-06
 
 ## What it does
 
-"Write with AI" under a book's annotation in the book panel asks a model with web search for a
-short annotation of the book: two to four sentences for an empty field, one to three that
-continue the text already there. The suggestion appears below the field with the book the model
-found, the pages it read, and an editable text; ✓ appends it to the annotation as a new paragraph
-and saves the field, ✕ drops it. Nothing reaches the user's shelf before ✓. Design:
-[../designs/ai-write-annotation.md](../designs/ai-write-annotation.md).
+"Fill empty fields with AI" in the book panel asks a model with web search about the book and
+offers what it found for the fields that are empty: genres, tropes and the annotation of a
+standalone book, only the annotation of a series book (its genres and tropes belong to the
+series). The offer is a ✓/✕ review with the book the model found and the pages it read; each ✓
+saves its field at once with Undo in the toast, "Accept all" saves every row in one change with
+one Undo. A field the user has filled is never offered or changed, and nothing reaches the
+shelf before ✓. It replaced "Write with AI" on 2026-12-06, and an annotation is no longer
+continued. Design: [../designs/book-ai-fill.md](../designs/book-ai-fill.md); the earlier one,
+[../designs/ai-write-annotation.md](../designs/ai-write-annotation.md), is history.
 
 The same endpoint writes a series' annotation, asked with `subject: "series"` by "Fill empty
 fields with AI" in series edit mode: [series.md](series.md),
@@ -17,21 +20,25 @@ fields with AI" in series edit mode: [series.md](series.md),
 
 ## Invariants
 
-- The endpoint writes nothing but the caller's usage counter. The text is not cached, not
+- The endpoint writes nothing but the caller's usage counter. The answer is not cached, not
   logged and not stored on the server; it becomes part of the book only through the ordinary
   book `PATCH` after ✓.
-- The suggestion is appended, never replaces: the field's text is kept as typed, trailing blank
-  lines are trimmed and one blank line separates it from the suggestion (`withDraft` in
-  `client/lib/annotation-draft.ts`).
-- The language is the interface's (`locale`), unless the field already holds an annotation in
-  another language: then the continuation is in that language.
+- The server returns only the fields that were asked for (`fields`) and that the answer filled;
+  the client also offers a field only while it is still empty, and checks that again on ✓.
+- Genres are only the series lookup's presets, at most 3; tropes only those a page found names
+  for this book, at most 8 of up to 60 characters, both read by the series lookup's
+  `readGenres` and `readTropes`. A trope the user already has elsewhere is offered in the user's
+  spelling.
+- The language is the interface's (`locale`).
 - A draft names the book it found (`foundAs`) and has at least one source that was among the
   URLs the web search returned in that same call. Without either it is `unknown`, never an error.
+  A found book with nothing for the asked fields is a draft without fields: "nothing new found".
 - The model's text is reduced to one plain line before it leaves the server: control characters
   become spaces, invisible format characters are dropped, whitespace is collapsed, at most 1,000
   characters.
 - A user makes at most `ANNOTATION_DRAFT_DAILY_LIMIT` calls a UTC day, counted separately from
   series lookups; an invalid value stops the server at boot. A server without `ANTHROPIC_API_KEY` answers `503` before anything is counted.
+  After a `429` the panel shows the limit again without a request until it is closed.
 - The API key is sent only to `https://api.anthropic.com`, as for series lookup.
 
 ## Shape
@@ -44,31 +51,31 @@ series lookup counter (`repositories/dailyUsageRepository.js`, schema `models/da
 
 The Anthropic call: the series lookup model (`SERIES_LOOKUP_MODEL`, default `claude-haiku-5-5`),
 effort `medium`, `max_tokens` 3000, web search at most 3 times, no retries, 45 s timeout. The
-answer is JSON in the text (`foundAs`, `text`, `sources`); structured outputs are not used,
-because they do not combine with web search citations. The prompt treats the title, authors and
-annotation as data, asks for the premise only (no spoilers, no praise, own words) and for facts
-taken from the pages it read. For a series it adds that the title and author name a series, that
-a page about the series or one of its books confirms it, and that the premise is the one the
-first book sets up; the rest of the prompt is the same.
+answer is JSON in the text (`foundAs`, `sources`, `genres`, `tropes`, `text`); structured outputs
+are not used, because they do not combine with web search citations. The prompt treats the
+title and authors as data, names one task per asked field and says the others stay empty; the
+annotation is the premise only (no spoilers, no praise, own words), facts from the pages read;
+tropes must be named by a page, never inferred from the plot. For a series it adds that the
+title and author name a series and that the premise is the one the first book sets up.
 
-The client is `client/components/annotation-ai.tsx`: idle, thinking (skeleton, Cancel aborts the
-request), failed (Try again, except over the daily limit), unsure (Try again, Hide) and review.
-The button is off while a request runs and when the field holds more than 4,000 characters, with
-a hint saying why, and stays off from ✓ until the panel has gone, so a second request cannot
-reopen it. The panel appears and leaves with the motion tokens; after ✓ it leaves once the
-save has finished, whether it succeeded or not (see Trade-offs).
+The client: `client/components/book-ai-fill.tsx` (idle, thinking with Cancel, failed, unsure,
+limit, nothing, review with a sticky bar once the head scrolls away) and `client/lib/book-fill.ts`
+(which fields are empty, which suggestions to show, the change ✓ saves). The panel
+(`components/book-panel.tsx`) puts the button above the first field it fills, saves through
+`useBookAutosave`, rings a field it just filled for 1.5 s and moves focus to the next ✓, or to
+the field after the last one.
 
 ## Endpoints
 
 | Method and path | Who may call it | Answers |
 |---|---|---|
-| `POST /api/annotations/draft` | a signed-in user | `200` `{ result: "draft", text, foundAs: { title, author }, sources: [{ url, domain }] }` or `{ result: "unknown" }` |
+| `POST /api/annotations/draft` | a signed-in user | `200` `{ result: "draft", foundAs: { title, author }, sources: [{ url, domain }], text?, genres?, tropes? }` or `{ result: "unknown" }` |
 
 Body (strict, unknown fields are `400`): `title` 1–200 characters, `authors` 1–5 names of 1–200,
-`locale` one of `en`, `ru`, `uk`, optional `annotation` 1–4,000 after trimming, optional
-`subject` one of `book`, `series` (default `book`; anything else is `400`). A series annotation
-is only written new: `subject: "series"` with an `annotation` is `400`. An absent
-`annotation` asks for a new one; an empty string is `400`, the client leaves the field out.
+`locale` one of `en`, `ru`, `uk`, optional `subject` one of `book`, `series` (default `book`),
+optional `fields`: a non-empty list of distinct `annotation`, `genres`, `tropes` (default
+`["annotation"]`). A series is asked only for its annotation: other fields are `400`. The old
+`annotation` field (text to continue) is now an unknown field, `400`.
 
 Errors: `400` invalid body; `401` not signed in; `429` "Daily annotation draft limit reached";
 `502` "Annotation drafts are unavailable right now" (the provider failed or timed out; the call
@@ -88,15 +95,20 @@ is counted); `503` "Annotation drafts are not configured" (no key; not counted).
   `text` and says it is required; three Ukrainian reruns then passed. The user sees "AI is not
   sure which book this is" with Try again; the reason is in the log. A structured-output retry
   would double the cost of every failure for a rare case.
-- **A failed save after ✓ still closes the panel.** ✓ puts the suggestion into the field first,
-  then saves the field; if the save fails, the text stays in the field with the field's usual
-  error toast and Retry, exactly as typed text does. Keeping the panel open would offer ✓ again
-  and append the same text twice.
+- **No continuation.** An annotation the user started is left alone; "Write with AI" could add
+  sentences to it, and the author agreed on 2026-12-06 to drop that for one button over the
+  empty fields.
+- **A failed save after ✓ still removes the row.** ✓ puts the value into the field and saves it;
+  if the save fails, the field's usual error toast offers Retry, as for anything typed. Keeping
+  the row would offer ✓ again for a field that already holds the value.
+- **Tropes are often missing.** The prompt forbids tropes a page does not name, so most answers
+  bring none; of the four live calls on 2026-12-06 one had tropes. An empty tropes field is
+  better than invented ones.
 - **Server duplication with series lookup, to merge in its own step**: about 35 lines of
   `annotationDraft/answer.js` (URL matching, reading the JSON object) repeat the series lookup's
   `answer.js`; about 30 lines of the adapter (the client, the search tool, the error wrapping)
   and the usage day and expiry in the service repeat their series lookup twins. The move to one
-  module is a refactor of its own (ROADMAP, step 46;
+  module is a refactor of its own (ROADMAP, step 47;
   [ADR 0002](../adr/0002-annotation-drafts-use-lookup-helpers.md)). On the client, the badge,
   thinking and "not sure" blocks are shared since 2026-12-06 (`components/ai-panel-parts.tsx`).
 - **A title or author over 200 characters gets no draft**: the endpoint answers `400`, while a
@@ -112,7 +124,7 @@ is counted); `503` "Annotation drafts are not configured" (no key; not counted).
 
 Each call the provider answers logs one line, `annotation_draft.model_call`, with the model, the result (`draft` or
 `unknown:<reason>`: `invalid_answer`, `not_found`, `no_source`, `search_error`, `paused`,
-`refusal`, `max_tokens`), requests, searches and tokens — never the title, the text, the user or
+`refusal`, `max_tokens`), for a draft the fields it filled (`filled`), requests, searches and tokens — never the title, the text, the user or
 the key. A call the provider fails (`502`) logs `Annotation draft provider failed` with the
 error's name, status and message instead; it is counted against the limit all the same.
 
@@ -139,6 +151,15 @@ Series drafts, 2026-12-06, the same model: seven calls from a script and two fro
 | A made-up series | `unknown:not_found` | 3 | $0.034 | 5 s |
 | UK interface, a series, before the `sources` fix | `unknown:invalid_answer` twice | 2 | $0.023 each | 8 s |
 | UK interface, after the fix | drafts in Ukrainian, three of three | 2–3 | $0.023–0.036 | 9–12 s |
+
+Book panel fill, 2026-12-06, the same model, four calls from the panel at 1440 and 375 px:
+
+| Case | Result | Searches | Time |
+|---|---|---|---|
+| RU interface, Circe, genres, tropes and annotation empty | genres and annotation, three times | 2 | about 20 s |
+| The same | genres, five tropes and annotation | 2 | about 20 s |
+
+About 22,000 input and 2,100 output tokens a call: the same two searches as an annotation alone.
 
 About $0.023 a draft, $0.036 at most; 30 drafts a day cost a user at most about $1.10.
 

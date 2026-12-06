@@ -69,8 +69,8 @@ since 2026-10-08: frontend `https://my-shelfie-ecru.vercel.app`, backend
 starts and `POST /api/series/lookup` answers `503`), and in the Claude Console set a monthly
 spend limit on the key's workspace: registration is open, and the per-user daily limit
 (`SERIES_LOOKUP_DAILY_LIMIT`, default 30) does not stop many accounts. About $0.03 a model call;
-details in [features/series-lookup.md](features/series-lookup.md). "Write with AI" for an
-annotation uses the same key and model with its own per-user limit
+details in [features/series-lookup.md](features/series-lookup.md). "Fill empty fields with AI" in
+the book panel uses the same key and model with its own per-user limit
 (`ANNOTATION_DRAFT_DAILY_LIMIT`, default 30; `0` turns only it off), about $0.023 a draft —
 [features/annotation-draft.md](features/annotation-draft.md).
 

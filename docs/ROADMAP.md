@@ -415,14 +415,16 @@ in steps, each on its own branch:
    that met the `401` is sent again once the same reader signs in, and the page, an open panel
    and typed text stay — [designs/session-expired.md](designs/session-expired.md),
    [features/auth.md](features/auth.md)
-46. ⬜ The following steps: the Anthropic helpers, the URL matching and the JSON reading that
+46. ✅ **"Fill empty fields with AI" in the book panel, 2026-12-06** — one button instead of
+   "Write with AI": the empty genres, tropes and annotation of a standalone book, the annotation
+   of a series book, offered in the series panel's ✓/✕ review; each ✓ saves its field at once
+   with Undo, "Accept all" saves them in one change; the draft endpoint takes `fields`, and an
+   annotation is no longer continued — [designs/book-ai-fill.md](designs/book-ai-fill.md),
+   [features/annotation-draft.md](features/annotation-draft.md), [features/books.md](features/books.md)
+47. ⬜ The following steps: the Anthropic helpers, the URL matching and the JSON reading that
    annotation drafts repeat from the series lookup move to one shared module, as a refactor of
    its own ([adr/0002-annotation-drafts-use-lookup-helpers.md](adr/0002-annotation-drafts-use-lookup-helpers.md));
    the rest to be planned
-45. ⬜ **"Fill empty fields with AI" in the book panel** — one button instead of "Write with
-   AI": empty genres, tropes and annotation of a standalone book, the annotation of a series
-   book, in the series panel's ✓/✕ review, each ✓ saved at once; design awaiting the author's
-   approval — [designs/book-ai-fill.md](designs/book-ai-fill.md)
 
 ## Course submission MVP — done 2026-10-09
 

@@ -295,12 +295,19 @@ client.
     book (0% without one), shown as a bar and a percent and never entered here; entering it is
     Home's job. The rating is five stars; pressing the chosen one again clears it. Dates are
     "Pick a date" until set, a native date field while editing (Enter or leaving it saves,
-    Escape cancels), and have a clear button.  - Genre and Tropes, right under the properties: a standalone book edits them with
+    Escape cancels), and have a clear button.
+  - "Fill empty fields with AI", above the first field it fills while one is empty: a standalone
+    book's genres, tropes and annotation, a series book's annotation. It names the fields it
+    will fill, and offers what it found as ✓/✕ rows; ✓ saves the field at once with Undo,
+    "Accept all" saves every row in one change. A filled field is never touched:
+    [annotation-draft.md](annotation-draft.md).
+  - Genre and Tropes, right under the properties: a standalone book edits them with
     `GenreMultiSelect` and `TagInput` (saved at once, trope suggestions from the library); a
-    series book shows the series' genres and tropes read-only, edited on the series.
+    series book shows the series' genres and tropes read-only under "From the series “X”, edited
+    on the series page", the series name linking to it.
   - Annotation: an auto-growing field holding the book's own annotation, for a series book too
-    (the series' description stays on the series page). "Write with AI" under it suggests a
-    text to append: [annotation-draft.md](annotation-draft.md).
+    (the series' description stays on the series page), with "What the book is about" while
+    empty.
   - Links: one row per link (kind, domain, every language code, an open button, a remove
     button); "+ link" opens a form with Type, Link and a language picker (search, several
     languages, removable codes). A link needs an `http(s)` address and at least one language;
