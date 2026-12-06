@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AutoTextarea } from "@/components/auto-textarea";
 import { ADD_PILL } from "@/components/book-links";
 import { PlusIcon, XIcon } from "@/components/icons";
@@ -332,9 +332,8 @@ function Quotes({ book, save }: { book: Book; save: SaveBook }) {
   );
 }
 
-function Note({ book, save }: { book: Book; save: SaveBook }) {
+function Note({ book, save, noteId }: { book: Book; save: SaveBook; noteId: string }) {
   const t = useT();
-  const noteId = useId();
   const commit = useCallback(
     (text: string) => save({ notes: text.trim() === "" ? null : text }, { optimistic: false }),
     [save],
@@ -363,18 +362,46 @@ function Note({ book, save }: { book: Book; save: SaveBook }) {
   );
 }
 
-export function BookImpressions({ book, save }: { book: Book; save: SaveBook }) {
+export function BookImpressions({
+  book,
+  save,
+  review = false,
+}: {
+  book: Book;
+  save: SaveBook;
+  review?: boolean;
+}) {
   const t = useT();
+  const noteId = useId();
+  const section = useRef<HTMLElement>(null);
+  const landed = useRef(false);
+
+  useEffect(() => {
+    if (!review || landed.current) return;
+    const timer = window.setTimeout(() => {
+      const note = document.getElementById(noteId);
+      if (!section.current || !(note instanceof HTMLTextAreaElement)) return;
+      landed.current = true;
+      section.current.scrollIntoView({ block: "start" });
+      note.focus();
+      note.setSelectionRange(note.value.length, note.value.length);
+    });
+    return () => window.clearTimeout(timer);
+  }, [review, noteId]);
 
   return (
-    <section aria-labelledby="book-impressions-heading" className="flex flex-col gap-5">
+    <section
+      ref={section}
+      aria-labelledby="book-impressions-heading"
+      className="flex scroll-mt-4 flex-col gap-5"
+    >
       <h2 id="book-impressions-heading" className="text-xl font-semibold">
         {t("book.panel.impressions.heading")}
       </h2>
       <Moods book={book} save={save} />
       <Recommend book={book} save={save} />
       <Quotes book={book} save={save} />
-      <Note book={book} save={save} />
+      <Note book={book} save={save} noteId={noteId} />
     </section>
   );
 }

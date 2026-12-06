@@ -173,17 +173,20 @@ the library. **Approach.** Once both calls of "Finished" (or "Listened", from th
 pushes `/books/<id>?review` (`reviewHref`, `client/lib/books.ts`). Interception matches the
 path only, so the book panel opens over Home with its usual slide-in, and Back or closing it
 returns to Home with the focus back on that heading, the Drawer's opener; the finished book has
-left the list. With `review` in the address the panel scrolls the rating row to the top of its
-scroll area (`scroll-mt-4`, a rem under the panel's header, which is outside that area) and
-focuses the chosen star, or the first. A failed finish opens nothing and keeps its error. Home
+left the list. With `review` in the address the panel scrolls Impressions to the top of its
+scroll area (`scroll-mt-4`, a rem under the panel's header, which is outside that area) and puts
+the cursor at the end of "My note": the author's aim is to write about the book, and the rating
+is a different field. The focus waits a tick, or the opening Drawer would take it back. A
+failed finish opens nothing and keeps its error. Home
 had no toast or Undo for Finished and still has none: the panel's Status is where it is undone.
 A search parameter won over a hash, which Next scrolls to on navigation, over navigation state,
 which the App Router has none of, and over a module flag, which would outlive a navigation that
-never happened. **Trade-offs accepted.** "My note" is not on screen with the rating: genres,
-tropes, the annotation and links sit between them, about 1,100 px at 1440 × 900 and 375 × 812,
-so the reader scrolls to it. `?review` stays in the address while the panel is open, so a reload
-or Forward lands on the rating again. A star focused after a mouse click shows no ring
-(`:focus-visible`); after Enter it does.
+never happened. **Trade-offs accepted.** The rating stays where it is, in the properties above
+the section, one scroll up; it is not repeated next to the note. The section is near the end of
+the panel, so on a tall screen it stops lower than the top, where the panel runs out of scroll. Quotes come before the note in
+the section, so with several of them the focus scrolls a little further, to the note itself.
+`?review` stays in the address while the panel is open, so a reload or Forward lands on the
+note again.
 
 ## Data
 

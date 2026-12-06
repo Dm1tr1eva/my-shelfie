@@ -126,38 +126,38 @@ describe("BookPanel", () => {
   describe("opened for a review", () => {
     const finished = { id: "b1", title: "Ash", status: "read" as const, rating: 4 };
 
-    it("scrolls the rating to the top and gives it the focus", async () => {
+    it("scrolls Impressions to the top and puts the cursor at the end of My note", async () => {
       const scrolled = vi.mocked(Element.prototype.scrollIntoView);
       scrolled.mockClear();
       location.search = "review";
-      await open(book(finished));
+      await open(book({ ...finished, notes: "Half way" }));
 
-      const star = screen.getByRole("button", { name: "Rate 4 out of 5" });
-      await waitFor(() => expect(star).toHaveFocus());
-      const rating = screen.getByRole("group", { name: "Rating" });
+      const note = screen.getByRole("textbox", { name: "My note" });
+      await waitFor(() => expect(note).toHaveFocus());
+      expect((note as HTMLTextAreaElement).selectionStart).toBe("Half way".length);
+      expect((note as HTMLTextAreaElement).selectionEnd).toBe("Half way".length);
       const target = scrolled.mock.contexts.at(-1) as Element;
-      expect(target.contains(rating)).toBe(true);
-      expect(target.contains(screen.getByRole("heading", { name: "Ash" }))).toBe(false);
+      expect(target.contains(screen.getByRole("heading", { name: "Impressions" }))).toBe(true);
+      expect(target.contains(screen.getByRole("group", { name: "Rating" }))).toBe(false);
       expect(scrolled).toHaveBeenLastCalledWith({ block: "start" });
     });
 
-    it("gives the first star the focus when the book has no rating yet", async () => {
+    it("focuses an empty note too, and leaves the rating where it is", async () => {
       location.search = "review";
       await open(book({ ...finished, rating: undefined }));
 
-      await waitFor(() =>
-        expect(screen.getByRole("button", { name: "Rate 1 out of 5" })).toHaveFocus(),
-      );
+      await waitFor(() => expect(screen.getByRole("textbox", { name: "My note" })).toHaveFocus());
+      const rating = screen.getByRole("group", { name: "Rating" });
+      expect(rating.contains(document.activeElement)).toBe(false);
     });
 
-    it("leaves the rating alone when the panel is opened the usual way", async () => {
+    it("leaves Impressions alone when the panel is opened the usual way", async () => {
       const scrolled = vi.mocked(Element.prototype.scrollIntoView);
       scrolled.mockClear();
       await open(book(finished));
       await later(30);
 
-      const rating = screen.getByRole("group", { name: "Rating" });
-      expect(rating.contains(document.activeElement)).toBe(false);
+      expect(screen.getByRole("textbox", { name: "My note" })).not.toHaveFocus();
       expect(scrolled).not.toHaveBeenCalled();
     });
   });

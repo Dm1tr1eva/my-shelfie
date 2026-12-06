@@ -497,7 +497,7 @@ function PanelContent({ book, series, review }: { book: Book; series?: Series; r
   return (
     <div className="flex flex-col gap-6 pb-6">
       <TitleBlock book={book} save={save} />
-      <BookProperties book={book} save={save} review={review} />
+      <BookProperties book={book} save={save} />
       {series ? <SeriesTags book={book} /> : <OwnTags book={book} save={save} />}
       <div className="border-t border-mist pt-5">
         <Annotation book={book} save={save} />
@@ -506,7 +506,7 @@ function PanelContent({ book, series, review }: { book: Book; series?: Series; r
         <BookLinks links={book.links} onChange={(links) => void save({ links })} />
       </div>
       <div className="border-t border-mist pt-5">
-        <BookImpressions book={book} save={save} />
+        <BookImpressions book={book} save={save} review={review} />
       </div>
       <DeleteBook
         book={book}

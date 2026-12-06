@@ -395,8 +395,8 @@ in steps, each on its own branch:
    holds a series book back only when title and both surnames agree —
    [designs/add-duplicate-notice.md](designs/add-duplicate-notice.md), [features/add-book.md](features/add-book.md)
 42. ✅ **Finished on Home opens the book for a review, 2026-12-06** — after "Finished" or
-   "Listened" succeeds, the book panel opens over Home (`/books/<id>?review`) with the rating
-   scrolled to its top and focused; Back returns to Home — [features/home-stats.md](features/home-stats.md)
+   "Listened" succeeds, the book panel opens over Home (`/books/<id>?review`) on Impressions,
+   the cursor in "My note"; Back returns to Home — [features/home-stats.md](features/home-stats.md)
 43. ✅ **AI writes a series' annotation, 2026-12-06** — "Fill empty fields with AI" in series
    edit mode also asks step 33's endpoint (`subject: "series"`) when the annotation is empty, in
    the interface's language and under the same daily limit, and offers the text as one more ✓/✕
