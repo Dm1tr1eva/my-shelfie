@@ -211,7 +211,7 @@ export function AISuggestionRow({
               data-ai-accept
               aria-label={t("series.page.ai.accept", { what })}
               onClick={() => resolve(true)}
-              className="inline-flex h-11 w-11 scroll-mt-16 items-center justify-center rounded-control border border-navy bg-navy text-page hover:opacity-90 active:opacity-80 md:h-9 md:w-9"
+              className="inline-flex h-11 w-11 scroll-mt-24 items-center justify-center rounded-control border border-navy bg-navy text-page hover:opacity-90 active:opacity-80 md:h-9 md:w-9"
             >
               <CheckIcon size={18} />
             </button>
@@ -219,7 +219,7 @@ export function AISuggestionRow({
               type="button"
               aria-label={t("series.page.ai.reject", { what })}
               onClick={() => resolve(false)}
-              className="inline-flex h-11 w-11 scroll-mt-16 items-center justify-center rounded-control border border-mist bg-card text-ink hover:border-slate hover:bg-beige active:bg-mist md:h-9 md:w-9"
+              className="inline-flex h-11 w-11 scroll-mt-24 items-center justify-center rounded-control border border-mist bg-card text-ink hover:border-slate hover:bg-beige active:bg-mist md:h-9 md:w-9"
             >
               <XIcon size={18} />
             </button>
